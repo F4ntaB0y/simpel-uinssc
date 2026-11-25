@@ -16,7 +16,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/user.css?v=20261118_hd">
+    <link rel="stylesheet" href="css/user.css?v=20261110_mobiledesktop">
     <!-- Mobile Desktop Mode Dynamic Detector -->
     <script>
         (function detectMobileDesktop() {
@@ -96,7 +96,7 @@
     <!-- Blurred Background Overlay & Interactive WebGL Campus Tour (UIN Siber Syekh Nurjati Cirebon) -->
     <div class="login-bg-overlay">
         <canvas id="canvas" class="login-webgl-canvas"></canvas>
-        <div class="login-bg-image" style="background-image: url('assets/img/gedungCyber.png?v=20261118_hd');"></div>
+        <div class="login-bg-image" style="background-image: url('assets/img/gedungCyber.png');"></div>
         <div class="login-bg-tint"></div>
     </div>
 
@@ -128,8 +128,8 @@
             </a>
 
             <div class="nav-links">
-                <span class="system-status-pill">
-                    <span class="status-pulse-dot"></span> Layanan Online
+                <span class="system-status-pill" id="indexServerBadge" onclick="checkServerHealthStatus(true)" style="cursor:pointer;" title="Status Koneksi Server Backend & Basis Data. Klik untuk diagnosa.">
+                    <span class="status-pulse-dot"></span> <span class="badge-text">Layanan Online</span>
                 </span>
                 <button type="button" class="nav-link-btn" onclick="openHelpModal()" title="Panduan Peran & Akses">
                     <i class="fa-solid fa-circle-info" style="color:var(--gold);"></i> <span
@@ -905,6 +905,40 @@
                 }
             };
 
+            // 0. Coba Autentikasi Dinamis Server-Side via API Backend MySQL (jika server aktif)
+            try {
+                const apiAuthRes = await fetch('api/auth.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: uname, password: pass })
+                }).catch(() => fetch('api/index.php?resource=auth', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: uname, password: pass })
+                }));
+
+                if (apiAuthRes && apiAuthRes.ok) {
+                    const authJson = await apiAuthRes.json();
+                    if (authJson && authJson.status === 'success' && authJson.user) {
+                        setBtnLoading('Autentikasi database berhasil...');
+                        const sUser = authJson.user;
+                        const targetRedirect = (sUser.role === 'admin' || sUser.role === 'superadmin') ? 'pages/admin.html' : 'pages/user.html';
+                        saveSessionAndRedirect({
+                            username: sUser.username || uname,
+                            role: sUser.role,
+                            name: sUser.nama,
+                            bidang: sUser.bidang,
+                            wa: sUser.wa,
+                            wilayah: sUser.wilayah,
+                            redirect: targetRedirect
+                        });
+                        return;
+                    }
+                }
+            } catch(authErr) {
+                // Server backend offline, beralih ke verifikasi akun lokal
+            }
+
             // 1. Cek Akun Internal / Demo Cepat (Super Admin, Admin, Mitra, User)
             if (uname.toLowerCase() === 'superadmin' && pass === 'superadmin123') {
                 setBtnLoading('Memverifikasi Hak Super Admin...');
@@ -1473,7 +1507,78 @@
             generateCaptcha();
             applyLoginPortalContent();
             initLoginTypedAnimation();
+            checkServerHealthStatus(false);
         });
+
+        async function checkServerHealthStatus(isManualClick = false) {
+            const badge = document.getElementById('indexServerBadge');
+            if (!badge) return;
+            const dot = badge.querySelector('.status-pulse-dot');
+            const txt = badge.querySelector('.badge-text');
+
+            try {
+                const res = await fetch('api/health.php').catch(() => fetch('api/index.php?resource=health'));
+                if (res && res.ok) {
+                    const data = await res.json();
+                    if (data && data.database && data.database.status === 'connected') {
+                        if (dot) dot.style.background = '#22c55e';
+                        if (txt) txt.innerText = 'MySQL Terhubung';
+                        badge.title = `MySQL Online (${data.database.counts.reports || 0} Laporan). Klik untuk detail diagnosa.`;
+
+                        if (isManualClick && typeof Swal !== 'undefined') {
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Koneksi Server MySQL Aktif',
+                                html: `
+                                    <div style="font-size:13px; line-height:1.6; text-align:left; color:var(--text-main);">
+                                        <div style="background:rgba(34,197,94,0.1); border:1px solid rgba(34,197,94,0.3); border-radius:8px; padding:10px; margin-bottom:12px;">
+                                            <strong>Status:</strong> Terhubung ke database <code>${data.database.database}</code> di <code>${data.database.host}</code>.<br>
+                                            <strong>Versi PHP:</strong> ${data.environment.php_version} (${data.environment.os})<br>
+                                            <strong>Folder Unggahan:</strong> ${data.storage.uploads_writable ? 'Siap (Dapat Ditulis)' : 'Terbatas'}
+                                        </div>
+                                        <table style="width:100%; font-size:12px; border-collapse:collapse;">
+                                            <tr style="border-bottom:1px solid var(--border-color);"><td style="padding:4px 0;">Total Laporan:</td><td style="font-weight:700; text-align:right;">${data.database.counts.reports || 0}</td></tr>
+                                            <tr style="border-bottom:1px solid var(--border-color);"><td style="padding:4px 0;">Akun Personil:</td><td style="font-weight:700; text-align:right;">${data.database.counts.staff_accounts || 0}</td></tr>
+                                            <tr style="border-bottom:1px solid var(--border-color);"><td style="padding:4px 0;">Zona Geofence:</td><td style="font-weight:700; text-align:right;">${data.database.counts.campus_zones || 0}</td></tr>
+                                            <tr><td style="padding:4px 0;">Kategori:</td><td style="font-weight:700; text-align:right;">${data.database.counts.categories || 0}</td></tr>
+                                        </table>
+                                    </div>
+                                `,
+                                confirmButtonText: 'Tutup Diagnosa',
+                                confirmButtonColor: '#005a36'
+                            });
+                        }
+                        return;
+                    }
+                }
+                throw new Error('Database server not connected');
+            } catch (e) {
+                if (dot) dot.style.background = '#f59e0b';
+                if (txt) txt.innerText = 'Mode Offline (PWA)';
+                badge.title = 'Server MySQL lokal belum aktif. Aplikasi berjalan dalam mode offline lokal PWA. Klik untuk bantuan.';
+
+                if (isManualClick && typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        icon: 'info',
+                        title: 'Mode Offline (PWA Aktif)',
+                        html: `
+                            <div style="font-size:13px; line-height:1.6; text-align:left; color:var(--text-main);">
+                                <p style="margin-bottom:8px;">Aplikasi saat ini berjalan dalam <strong>Mode Offline Mandiri (PWA)</strong>.</p>
+                                <div style="background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.3); border-radius:8px; padding:10px; margin-bottom:10px; font-size:12px;">
+                                    <strong>Untuk Mengaktifkan Database MySQL:</strong>
+                                    <ol style="margin:6px 0 0 16px; padding:0;">
+                                        <li>Buka Laragon / XAMPP lalu klik <strong>Start All</strong>.</li>
+                                        <li>Jalankan skrip inisialisasi: <a href="api/install.php" target="_blank" style="color:var(--gold); font-weight:700;">api/install.php</a></li>
+                                    </ol>
+                                </div>
+                            </div>
+                        `,
+                        confirmButtonText: 'Mengerti',
+                        confirmButtonColor: '#005a36'
+                    });
+                }
+            }
+        }
         window.addEventListener('load', () => {
             generateCaptcha();
             applyLoginPortalContent();
@@ -1497,7 +1602,7 @@
         }
     </script>
     <!-- WebGL Zoom-Blur Campus Script -->
-    <script src="js/webgl-tour.js?v=20261118_hd"></script>
+    <script src="js/webgl-tour.js?v=20261110_tour"></script>
     <script src="js/site-builder.js?v=20261110_navwidth"></script>
 </body>
 

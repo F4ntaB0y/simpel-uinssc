@@ -192,15 +192,11 @@
       uUVOffset.value.set(0, 0);
       uUVScale.value.set(1, 1);
       if (iRatio > three.size.ratio) {
-        // Layar portrait/mobile: fokuskan framing pada arsitektur utama gedung & motif batik
         uUVScale.value.x = three.size.ratio / iRatio;
-        uUVOffset.value.x = (1 - uUVScale.value.x) * 0.45;
-        uUVOffset.value.y = 0;
+        uUVOffset.value.x = (1 - uUVScale.value.x) / 2;
       } else {
-        // Layar widescreen desktop/ultrawide: pertahankan atap & langit agar gedung tidak terpotong
         uUVScale.value.y = iRatio / three.size.ratio;
-        uUVOffset.value.y = (1 - uUVScale.value.y) * 0.70;
-        uUVOffset.value.x = 0;
+        uUVOffset.value.y = (1 - uUVScale.value.y) / 2;
       }
     }
 

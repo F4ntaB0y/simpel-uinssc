@@ -51,12 +51,18 @@ c:\Users\ASUS\OneDrive\Desktop\Kerja Praktik 2026\
 ├── schema.sql                    # Skema Basis Data Relasional MySQL
 ├── api.php                       # REST API Dispatcher Shortcut
 ├── api/                          # Direktori Endpoint RESTful API Backend
-│   ├── index.php                 # Central API Router
-│   ├── reports.php               # Handler CRUD & Sinkronisasi Laporan Sarpras
+│   ├── index.php                 # Central API Gateway & Router
+│   ├── auth.php                  # Handler Autentikasi & Sesi Server Multi-Role
+│   ├── upload.php                # Handler Unggah Berkas Bukti Fisik (Batas 5 MB)
+│   ├── health.php                # Endpoint Pemeriksaan Status Server & Database
+│   ├── reports.php               # Handler CRUD (POST, GET, PUT, DELETE) Laporan Sarpras
 │   ├── zones.php                 # Handler Koordinat Poligon Geofencing Kawasan
 │   ├── categories.php            # Handler Master Kategori Fasilitas & Waktu SLA
 │   ├── staff.php                 # Handler Personil Staf & Penugasan Wilayah Kerja
 │   └── Bridge API v2 (...).json  # Koleksi Spesifikasi API Endpoint
+├── uploads/                      # Direktori Penyimpanan Berkas Fisik Unggahan
+│   ├── .htaccess                 # Proteksi Keamanan Eksekusi Skrip Berbahaya
+│   └── bukti/                    # Folder Foto Bukti Fisik Pelaporan Kerusakan
 ├── config/                       # Konfigurasi Koneksi Sistem
 │   └── database.php              # Koneksi Basis Data MySQL via PHP PDO
 ├── assets/                       # Aset Media & Identitas Kampus
@@ -152,13 +158,20 @@ Buka peramban pada alamat: `http://localhost:8080/index.html`
 
 | Metode | Endpoint | Deskripsi Fungsi |
 | :--- | :--- | :--- |
+| `GET` | `/api/health.php` | Memeriksa status kesehatan koneksi database MySQL, versi PHP, dan ketersediaan folder upload |
+| `POST` | `/api/auth.php?action=login` | Autentikasi server-side dan pembuatan sesi pengguna (Admin, Petugas, Mitra) |
+| `POST` | `/api/auth.php?action=logout` | Mengakhiri sesi pengguna aktif di sisi server |
+| `POST` | `/api/upload.php` | Mengunggah foto bukti fisik (JPG/PNG/WEBP, maksimal 5 MB) ke penyimpanan fisik server |
 | `GET` | `/api/reports.php` | Mengambil daftar seluruh pengaduan fasilitas dari database |
-| `POST` | `/api/reports.php` | Menyimpan atau memperbarui data laporan sarpras |
-| `GET` | `/api/zones.php` | Mengambil titik koordinat poligon geofencing 5 kawasan kampus |
+| `GET` | `/api/reports.php?id=TRK-...` | Mengambil detail laporan real-time berdasarkan kode tiket tertentu |
+| `POST` | `/api/reports.php?action=create` | Membuat dan menyimpan satu laporan baru ke database MySQL |
+| `PUT` | `/api/reports.php` | Memperbarui status disposisi, teknisi penanggung jawab, atau catatan tindak lanjut sarpras |
+| `DELETE` | `/api/reports.php?id=TRK-...` | Menghapus data laporan dari database MySQL |
+| `GET` | `/api/zones.php` | Mengambil titik koordinat poligon geofencing 5 kawasan kampus dari database |
 | `POST` | `/api/zones.php` | Menyimpan pembaruan koordinat poligon geofencing kampus |
 | `GET` | `/api/categories.php` | Mengambil daftar kategori fasilitas dan standar durasi SLA |
 | `POST` | `/api/categories.php` | Memperbarui master data kategori fasilitas |
-| `GET` | `/api/staff.php` | Mengambil data staf teknisi beserta pembagian zonasi wilayah |
+| `GET` | `/api/staff.php` | Mengambil data staf teknisi beserta pembagian zonasi wilayah penugasan |
 | `POST` | `/api/staff.php` | Menyimpan pembaruan personil dan wilayah penugasan |
 
 ---

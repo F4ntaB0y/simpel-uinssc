@@ -18,7 +18,7 @@
     <!-- Leaflet.js Interactive Map CSS & JS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <link rel="stylesheet" href="../css/user.css?v=20261118_hd">
+    <link rel="stylesheet" href="../css/user.css?v=20261110_quotalimit">
     <!-- SweetAlert2 Latest CDN -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <!-- DOMPurify Security Sanitizer -->
@@ -33,7 +33,7 @@
 
     <!-- Static Campus Building Background Overlay (Gedung Cyber UINSSC) -->
     <div class="login-bg-overlay">
-        <div class="login-bg-image" style="background-image: url('../assets/img/gedungCyber.png?v=20261118_hd');"></div>
+        <div class="login-bg-image" style="background-image: url('../assets/img/gedungCyber.png');"></div>
         <div class="login-bg-tint"></div>
     </div>
 
@@ -66,6 +66,9 @@
             </a>
 
             <div class="nav-links">
+                <span class="system-status-pill" id="userServerBadge" onclick="checkServerHealthStatus(true)" style="cursor:pointer; display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; padding:5px 12px; border-radius:20px; border:1px solid var(--border-color); background:rgba(255,255,255,0.05); color:var(--text-muted);" title="Status Server Backend & Database. Klik untuk diagnosa.">
+                    <span class="badge-dot" style="width:7px; height:7px; border-radius:50%; background:#94a3b8; display:inline-block;"></span> <span class="badge-text">Cek Server...</span>
+                </span>
                 <button type="button" class="nav-link-btn" onclick="openHelpModal()"
                     title="Panduan Alur Pengaduan Sarpras">
                     <i class="fa-solid fa-circle-question" style="color:var(--gold);"></i> <span

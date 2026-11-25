@@ -9,3 +9,8 @@ scratch/
 
 # Local documents
 docs/
+
+# User Uploads
+uploads/bukti/*
+!uploads/bukti/.gitkeep
+

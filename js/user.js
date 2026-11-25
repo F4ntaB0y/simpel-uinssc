@@ -17,7 +17,20 @@ const THEME_KEY = 'SIMPEL_FK_THEME';
 
 let reportsData = [];
 let selectedImage = '';
+let currentUploadedFile = null;
 let lastTicketCode = '';
+
+// Helper URL resolusi gambar (lokal uploads vs data URL base64)
+function resolveAssetUrl(url) {
+    if (!url) return '';
+    if (url.startsWith('data:') || url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:')) {
+        return url;
+    }
+    if (url.startsWith('../') || url.startsWith('./') || url.startsWith('/')) {
+        return url;
+    }
+    return '../' + url;
+}
 
 // Leaflet Map State
 let mapPickerInstance = null;
@@ -542,6 +555,8 @@ document.addEventListener('DOMContentLoaded', () => {
     initTheme();
     applyUserPortalContent();
     initUserCategories();
+    syncUserMasterDataFromApi();
+    checkServerHealthStatus(false);
     loadReports().then(() => {
         updateMyReportsBadge();
         updateUserKPIs();
@@ -552,6 +567,114 @@ document.addEventListener('DOMContentLoaded', () => {
     initDropzoneHandlers();
     initInactivityMonitor('../index.html');
 });
+
+async function checkServerHealthStatus(isManualClick = false) {
+    const badge = document.getElementById('userServerBadge');
+    if (!badge) return;
+    const dot = badge.querySelector('.badge-dot');
+    const txt = badge.querySelector('.badge-text');
+
+    if (!isManualClick) {
+        if (dot) dot.style.background = '#94a3b8';
+        if (txt) txt.innerText = 'Cek Server...';
+    }
+
+    try {
+        const res = await fetch('../api/health.php').catch(() => fetch('../api/index.php?resource=health'));
+        if (res && res.ok) {
+            const data = await res.json();
+            if (data && data.database && data.database.status === 'connected') {
+                badge.style.background = 'rgba(34, 197, 94, 0.12)';
+                badge.style.borderColor = 'rgba(34, 197, 94, 0.35)';
+                badge.style.color = '#22c55e';
+                if (dot) dot.style.background = '#22c55e';
+                if (txt) txt.innerText = 'MySQL Terhubung';
+                badge.title = `MySQL Online (${data.database.counts.reports || 0} Laporan). Klik untuk detail diagnosa.`;
+
+                if (isManualClick && typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Koneksi Backend MySQL Aktif',
+                        html: `
+                            <div style="font-size:13px; line-height:1.6; text-align:left; color:#1e293b;">
+                                <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:10px; margin-bottom:12px;">
+                                    <strong>Status:</strong> Terhubung ke database <code>${data.database.database}</code> di <code>${data.database.host}</code>.<br>
+                                    <strong>Versi PHP:</strong> ${data.environment.php_version} (${data.environment.os})<br>
+                                    <strong>Penyimpanan Berkas:</strong> ${data.storage.uploads_writable ? 'Aktif (Dapat Ditulis)' : 'Terbatas'}
+                                </div>
+                                <table style="width:100%; font-size:12px; border-collapse:collapse;">
+                                    <tr style="border-bottom:1px solid #e2e8f0;"><td style="padding:4px 0;">Total Laporan Tersimpan:</td><td style="font-weight:700; text-align:right;">${data.database.counts.reports || 0}</td></tr>
+                                    <tr style="border-bottom:1px solid #e2e8f0;"><td style="padding:4px 0;">Akun Personil Staff:</td><td style="font-weight:700; text-align:right;">${data.database.counts.staff_accounts || 0}</td></tr>
+                                    <tr style="border-bottom:1px solid #e2e8f0;"><td style="padding:4px 0;">Zona Kawasan Geofence:</td><td style="font-weight:700; text-align:right;">${data.database.counts.campus_zones || 0}</td></tr>
+                                    <tr><td style="padding:4px 0;">Kategori Fasilitas:</td><td style="font-weight:700; text-align:right;">${data.database.counts.categories || 0}</td></tr>
+                                </table>
+                            </div>
+                        `,
+                        confirmButtonText: 'Tutup Diagnosa',
+                        confirmButtonColor: '#005a36'
+                    });
+                }
+                return;
+            }
+        }
+        throw new Error('Database server not connected');
+    } catch (e) {
+        badge.style.background = 'rgba(245, 158, 11, 0.12)';
+        badge.style.borderColor = 'rgba(245, 158, 11, 0.35)';
+        badge.style.color = '#f59e0b';
+        if (dot) dot.style.background = '#f59e0b';
+        if (txt) txt.innerText = 'Mode Offline (PWA)';
+        badge.title = 'Server MySQL lokal belum aktif. Aplikasi menggunakan penyimpanan lokal browser (localStorage). Klik untuk panduan.';
+
+        if (isManualClick && typeof Swal !== 'undefined') {
+            Swal.fire({
+                icon: 'info',
+                title: 'Mode Offline (PWA Aktif)',
+                html: `
+                    <div style="font-size:13px; line-height:1.6; text-align:left; color:#1e293b;">
+                        <p style="margin-bottom:8px;">Aplikasi saat ini berjalan dalam <strong>Mode Offline Mandiri (Progressive Web App)</strong> menggunakan penyimpanan lokal peramban (<code>localStorage</code>).</p>
+                        <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:10px; margin-bottom:10px; font-size:12px;">
+                            <strong>Untuk Mengaktifkan Database MySQL:</strong>
+                            <ol style="margin:6px 0 0 16px; padding:0;">
+                                <li>Buka Laragon / XAMPP lalu klik <strong>Start All</strong>.</li>
+                                <li>Pastikan database <code>db_simpel_uinssc</code> telah dibuat.</li>
+                                <li>Jalankan skrip instalasi otomatis: <a href="../api/install.php" target="_blank" style="color:#005a36; font-weight:700;">api/install.php</a></li>
+                            </ol>
+                        </div>
+                    </div>
+                `,
+                confirmButtonText: 'Mengerti',
+                confirmButtonColor: '#005a36'
+            });
+        }
+    }
+}
+
+async function syncUserMasterDataFromApi() {
+    // 1. Ambil Kategori Terkini dari MySQL
+    try {
+        const catRes = await fetch('../api/categories.php').catch(() => fetch('../api/index.php?resource=categories'));
+        if (catRes && catRes.ok) {
+            const catJson = await catRes.json();
+            if (catJson && catJson.status === 'success' && Array.isArray(catJson.data) && catJson.data.length > 0) {
+                localStorage.setItem('SIMPEL_CATEGORIES_DATA_V1', JSON.stringify(catJson.data));
+                initUserCategories();
+            }
+        }
+    } catch(e) {}
+
+    // 2. Ambil Geofence Polygon Terkini dari MySQL
+    try {
+        const zonesRes = await fetch('../api/zones.php').catch(() => fetch('../api/index.php?resource=zones'));
+        if (zonesRes && zonesRes.ok) {
+            const zonesJson = await zonesRes.json();
+            if (zonesJson && zonesJson.status === 'success' && Array.isArray(zonesJson.data) && zonesJson.data.length > 0) {
+                CAMPUS_ZONES = zonesJson.data;
+                localStorage.setItem(STORAGE_ZONES_KEY, JSON.stringify(CAMPUS_ZONES));
+            }
+        }
+    } catch(e) {}
+}
 
 window.addEventListener('storage', (e) => {
     if (e.key === 'SIMPEL_PORTAL_CONTENT_V1') {
@@ -1676,6 +1799,7 @@ function processUploadedImageFile(file) {
     }
 
     showToast('Memproses dan memvalidasi foto bukti fisik...', 'info');
+    currentUploadedFile = file;
 
     const reader = new FileReader();
     reader.onload = function (e) {
@@ -1775,6 +1899,7 @@ function initDropzoneHandlers() {
 function removeFoto(event) {
     if (event) event.stopPropagation();
     selectedImage = '';
+    currentUploadedFile = null;
     document.getElementById('fileInput').value = '';
     document.getElementById('imgPreview').src = '';
     document.getElementById('previewBox').classList.add('hidden');
@@ -2024,6 +2149,30 @@ async function handlePublicFormSubmit(event) {
     const now = new Date();
     const timeStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
+    // Upload berkas fisik ke server backend jika tersedia koneksi API
+    let finalFoto = selectedImage;
+    if (currentUploadedFile) {
+        try {
+            const fd = new FormData();
+            fd.append('foto', currentUploadedFile);
+            const upRes = await fetch('../api/upload.php', {
+                method: 'POST',
+                body: fd
+            }).catch(() => fetch('../api/index.php?resource=upload', {
+                method: 'POST',
+                body: fd
+            }));
+            if (upRes && upRes.ok) {
+                const upJson = await upRes.json();
+                if (upJson && upJson.status === 'success' && upJson.filePath) {
+                    finalFoto = upJson.filePath;
+                }
+            }
+        } catch(upErr) {
+            console.warn('API upload offline, menyimpan foto lokal terkompresi', upErr);
+        }
+    }
+
     const newReport = {
         id: ticketCode,
         namaPelapor,
@@ -2037,13 +2186,28 @@ async function handlePublicFormSubmit(event) {
         kategori,
         urgensi,
         deskripsi,
-        foto: selectedImage,
+        foto: finalFoto,
         status: 'Diajukan',
         teknisi: 'Belum Ditunjuk',
         catatanAdmin: 'Laporan telah diterima dan diteruskan ke tim pemeliharaan Sarpras Kampus UINSSC.',
         tanggalLapor: timeStr,
         tanggalUpdate: timeStr
     };
+
+    // Kirim single report ke database MySQL jika online
+    try {
+        await fetch('../api/reports.php?action=create', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(newReport)
+        }).catch(() => fetch('../api/index.php?resource=reports&action=create', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(newReport)
+        }));
+    } catch(e) {
+        console.info('Pemberitahuan: API offline, laporan disimpan di lokal storage.');
+    }
 
     reportsData.unshift(newReport);
     await saveReports();
@@ -2059,6 +2223,8 @@ async function handlePublicFormSubmit(event) {
 
     // Reset Form
     document.getElementById('publicReportForm').reset();
+    currentUploadedFile = null;
+    selectedImage = '';
     prefillPelaporDataFromSession();
     resetReportLocationMarker();
     removeFoto();
@@ -2385,7 +2551,7 @@ function buildOfficialTicketPdfHtml(report, qrDataUrl, trackingUrl) {
                 Lampiran Foto Bukti Fisik Kerusakan:
             </div>
             <div style="text-align: center;">
-                <img src="${report.foto}" alt="Foto Bukti Kerusakan" style="max-height: 140px; max-width: 100%; object-fit: contain; border-radius: 6px; border: 1px solid #e2e8f0;">
+                <img src="${resolveAssetUrl(report.foto)}" alt="Foto Bukti Kerusakan" style="max-height: 140px; max-width: 100%; object-fit: contain; border-radius: 6px; border: 1px solid #e2e8f0;">
             </div>
         </div>
         ` : ''}
@@ -2709,6 +2875,15 @@ async function deleteMyReport(ticketId) {
     reportsData = reportsData.filter(r => r.id !== ticketId);
     await saveReports();
 
+    // Hapus dari database MySQL di server jika terhubung
+    try {
+        fetch('../api/reports.php?id=' + encodeURIComponent(ticketId), {
+            method: 'DELETE'
+        }).catch(() => fetch('../api.php?resource=reports&id=' + encodeURIComponent(ticketId), {
+            method: 'DELETE'
+        }));
+    } catch(errDel) {}
+
     // 2. Hapus dari tiket lokal perangkat
     try {
         let myTickets = JSON.parse(localStorage.getItem('SIMPEL_MY_TICKETS') || '[]');
@@ -2860,7 +3035,7 @@ function renderMyReportsHistory(nimFilter = null) {
             <div class="history-card-body">
                 <div>
                     ${r.foto ? `
-                        <img src="${r.foto}" alt="Foto Bukti" style="width:100%; height:100px; object-fit:cover; border-radius:10px; border:1px solid var(--border-color); cursor:pointer;" onclick="openDetailReviewModal('${r.id}')" title="Klik untuk meninjau detail">
+                        <img src="${resolveAssetUrl(r.foto)}" alt="Foto Bukti" style="width:100%; height:100px; object-fit:cover; border-radius:10px; border:1px solid var(--border-color); cursor:pointer;" onclick="openDetailReviewModal('${r.id}')" title="Klik untuk meninjau detail">
                     ` : `
                         <div style="width:100%; height:100px; background:rgba(0,0,0,0.2); border-radius:10px; display:flex; align-items:center; justify-content:center; color:var(--text-muted); font-size:11px;">
                             Tanpa Foto
@@ -2957,7 +3132,7 @@ function openDetailReviewModal(ticketId) {
         ${r.foto ? `
             <div>
                 <strong style="font-size:13px; display:block; margin-bottom:8px;"><i class="fa-solid fa-image" style="color:var(--gold);"></i> Bukti Foto Kerusakan Fisik:</strong>
-                <img src="${r.foto}" alt="Bukti Foto" style="max-width:100%; max-height:220px; border-radius:10px; border:1px solid var(--border-color); cursor:pointer;" onclick="openImagePreview('${escapeHtml(r.foto)}', 'Foto Bukti Kerusakan - ${escapeHtml(r.id)}')" title="Klik untuk melihat foto resolusi penuh">
+                <img src="${resolveAssetUrl(r.foto)}" alt="Bukti Foto" style="max-width:100%; max-height:220px; border-radius:10px; border:1px solid var(--border-color); cursor:pointer;" onclick="openImagePreview('${escapeHtml(resolveAssetUrl(r.foto))}', 'Foto Bukti Kerusakan - ${escapeHtml(r.id)}')" title="Klik untuk melihat foto resolusi penuh">
             </div>
         ` : ''}
     `;
@@ -2975,13 +3150,37 @@ function closeDetailReviewModal() {
     if (m) m.classList.add('hidden');
 }
 
-function doSearchTicket() {
-    const query = document.getElementById('ticketSearchInput').value.trim().toLowerCase();
+async function doSearchTicket() {
+    const rawQuery = document.getElementById('ticketSearchInput').value.trim();
+    const query = rawQuery.toLowerCase();
     const output = document.getElementById('trackerOutput');
 
-    if (!query) {
+    if (!rawQuery) {
         showToast('Masukkan ID Tiket atau NIM/NIP terlebih dahulu', 'error');
         return;
+    }
+
+    // Jika pencarian menggunakan ID Tiket, coba ambil status real-time langsung dari database server
+    if (rawQuery.toUpperCase().startsWith('TRK-')) {
+        try {
+            const apiRes = await fetch('../api/reports.php?id=' + encodeURIComponent(rawQuery.toUpperCase()))
+                .catch(() => fetch('../api.php?resource=reports&id=' + encodeURIComponent(rawQuery.toUpperCase())));
+            if (apiRes && apiRes.ok) {
+                const apiData = await apiRes.json();
+                if (apiData && apiData.status === 'success' && apiData.data) {
+                    const freshReport = apiData.data;
+                    const existingIdx = reportsData.findIndex(r => r.id === freshReport.id);
+                    if (existingIdx !== -1) {
+                        reportsData[existingIdx] = freshReport;
+                    } else {
+                        reportsData.unshift(freshReport);
+                    }
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(reportsData));
+                }
+            }
+        } catch (e) {
+            // Mode offline / API server belum terhubung
+        }
     }
 
     const matched = reportsData.filter(r => r.id.toLowerCase().includes(query) || r.nimNip.toLowerCase() === query);
@@ -2991,7 +3190,7 @@ function doSearchTicket() {
             <div style="text-align:center; padding:40px; color:var(--text-muted);">
                 <i class="fa-solid fa-file-circle-xmark" style="font-size:48px; margin-bottom:10px; opacity:0.5;"></i>
                 <h3>Tiket Tidak Ditemukan</h3>
-                <p>Tidak ada laporan dengan ID Tiket / NIM "<strong>${query}</strong>".</p>
+                <p>Tidak ada laporan dengan ID Tiket / NIM "<strong>${escapeHtml(rawQuery)}</strong>".</p>
             </div>
         `;
         return;
@@ -3002,10 +3201,10 @@ function doSearchTicket() {
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
                 <div>
                     <span style="font-family:monospace; font-weight:800; font-size:18px; color:var(--gold);">${r.id}</span>
-                    <h3 style="margin-top:4px;">${r.kategori} - ${r.ruangan}</h3>
-                    <span style="font-size:13px; color:var(--text-muted);"><i class="fa-solid fa-building"></i> ${r.gedung}</span>
+                    <h3 style="margin-top:4px;">${escapeHtml(r.kategori)} - ${escapeHtml(r.ruangan)}</h3>
+                    <span style="font-size:13px; color:var(--text-muted);"><i class="fa-solid fa-building"></i> ${escapeHtml(r.gedung)}</span>
                 </div>
-                <span class="badge" style="background:var(--primary-light); color:var(--gold); font-weight:800; padding:6px 14px; border-radius:20px; border:1px solid var(--gold);">${r.status}</span>
+                <span class="badge" style="background:var(--primary-light); color:var(--gold); font-weight:800; padding:6px 14px; border-radius:20px; border:1px solid var(--gold);">${escapeHtml(r.status)}</span>
             </div>
 
             <div class="timeline-track">
@@ -3024,14 +3223,14 @@ function doSearchTicket() {
             </div>
 
             <div style="background:rgba(255,255,255,0.03); padding:16px; border-radius:12px; font-size:13px; border:1px solid var(--border-color);">
-                <p><strong><i class="fa-solid fa-map-pin" style="color:var(--gold);"></i> Koordinat GPS:</strong> Lat ${r.lat || '-6.737400'}, Lng ${r.lng || '108.553100'}</p>
-                <p style="margin-top:6px;"><strong>Deskripsi:</strong> ${r.deskripsi}</p>
-                <p style="margin-top:6px;"><strong>Teknisi:</strong> ${r.teknisi}</p>
-                <p style="margin-top:4px;"><strong>Update Sarpras:</strong> ${r.catatanAdmin}</p>
+                <p><strong><i class="fa-solid fa-map-pin" style="color:var(--gold);"></i> Koordinat GPS:</strong> Lat ${escapeHtml(r.lat || '-6.737400')}, Lng ${escapeHtml(r.lng || '108.553100')}</p>
+                <p style="margin-top:6px;"><strong>Deskripsi:</strong> ${escapeHtml(r.deskripsi)}</p>
+                <p style="margin-top:6px;"><strong>Teknisi:</strong> ${escapeHtml(r.teknisi)}</p>
+                <p style="margin-top:4px;"><strong>Update Sarpras:</strong> ${escapeHtml(r.catatanAdmin || 'Menunggu verifikasi lapangan.')}</p>
                 ${r.foto ? `
                 <div style="margin-top:12px; border-top:1px dashed var(--border-color); padding-top:10px;">
                     <strong style="display:block; margin-bottom:6px;"><i class="fa-solid fa-camera" style="color:var(--gold);"></i> Foto Bukti / Perbaikan:</strong>
-                    <img src="${r.foto}" alt="Foto Kerusakan" style="max-width:180px; max-height:120px; border-radius:8px; border:1px solid var(--border-color); cursor:pointer; object-fit:cover;" onclick="openImagePreview('${escapeHtml(r.foto)}', 'Foto Bukti Kerusakan - ${escapeHtml(r.id)}')" title="Klik untuk memperbesar gambar">
+                    <img src="${resolveAssetUrl(r.foto)}" alt="Foto Kerusakan" style="max-width:180px; max-height:120px; border-radius:8px; border:1px solid var(--border-color); cursor:pointer; object-fit:cover;" onclick="openImagePreview('${escapeHtml(resolveAssetUrl(r.foto))}', 'Foto Bukti Kerusakan - ${escapeHtml(r.id)}')" title="Klik untuk memperbesar gambar">
                 </div>
                 ` : ''}
             </div>

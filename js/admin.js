@@ -86,6 +86,17 @@ function loadStaffAccounts() {
 
 function saveStaffAccounts() {
     localStorage.setItem(STORAGE_STAFF_KEY, JSON.stringify(staffAccounts));
+    try {
+        fetch('../api/staff.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(staffAccounts)
+        }).catch(() => fetch('../api/index.php?resource=staff', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(staffAccounts)
+        }));
+    } catch(e) {}
 }
 
 // Admin Map & Chart State
@@ -103,11 +114,24 @@ let chartUrgensiInstance = null;
 let adminChartInstance = null; // backward compatibility
 let currentAdminChartType = 'bar';
 
+// Helper URL resolusi gambar (lokal uploads vs data URL base64)
+function resolveAssetUrl(url) {
+    if (!url) return '';
+    if (url.startsWith('data:') || url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:')) {
+        return url;
+    }
+    if (url.startsWith('../') || url.startsWith('./') || url.startsWith('/')) {
+        return url;
+    }
+    return '../' + url;
+}
+
 function renderAdminFotoPreview() {
     const previewContainer = document.getElementById('modalFotoPreview');
     if (!previewContainer) return;
     if (currentAdminFoto) {
-        previewContainer.innerHTML = `<img src="${currentAdminFoto}" alt="Foto Bukti" style="width:100%; height:100%; object-fit:cover; border-radius:6px; cursor:pointer;" onclick="openImagePreview('${currentAdminFoto}', 'Foto Bukti Perbaikan Sarpras')" title="Klik untuk lihat ukuran penuh">`;
+        const safeUrl = resolveAssetUrl(currentAdminFoto);
+        previewContainer.innerHTML = `<img src="${safeUrl}" alt="Foto Bukti" style="width:100%; height:100%; object-fit:cover; border-radius:6px; cursor:pointer;" onclick="openImagePreview('${safeUrl}', 'Foto Bukti Perbaikan Sarpras')" title="Klik untuk lihat ukuran penuh">`;
     } else {
         previewContainer.innerHTML = `<span style="font-size:11px; color:var(--text-muted);">Belum ada foto</span>`;
     }
@@ -582,6 +606,141 @@ function loadCampusZones() {
 
 function saveCampusZones(zones) {
     localStorage.setItem(STORAGE_ZONES_KEY, JSON.stringify(zones));
+    try {
+        fetch('../api/zones.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(zones)
+        }).catch(() => fetch('../api/index.php?resource=zones', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(zones)
+        }));
+    } catch(e) {}
+}
+
+async function syncMasterDataFromApi() {
+    // 1. Sinkronisasi Data Personil Staff dari Database MySQL
+    try {
+        const staffRes = await fetch('../api/staff.php').catch(() => fetch('../api/index.php?resource=staff'));
+        if (staffRes && staffRes.ok) {
+            const staffJson = await staffRes.json();
+            if (staffJson && staffJson.status === 'success' && Array.isArray(staffJson.data) && staffJson.data.length > 0) {
+                staffAccounts = staffJson.data;
+                localStorage.setItem(STORAGE_STAFF_KEY, JSON.stringify(staffAccounts));
+                if (typeof renderStaffTable === 'function') renderStaffTable();
+                if (typeof renderStaffStats === 'function') renderStaffStats();
+            }
+        }
+    } catch(e) {}
+
+    // 2. Sinkronisasi Zona Geofence Polygon dari Database MySQL
+    try {
+        const zonesRes = await fetch('../api/zones.php').catch(() => fetch('../api/index.php?resource=zones'));
+        if (zonesRes && zonesRes.ok) {
+            const zonesJson = await zonesRes.json();
+            if (zonesJson && zonesJson.status === 'success' && Array.isArray(zonesJson.data) && zonesJson.data.length > 0) {
+                CAMPUS_ZONES = zonesJson.data;
+                localStorage.setItem(STORAGE_ZONES_KEY, JSON.stringify(CAMPUS_ZONES));
+                if (typeof renderAdminOverviewMarkers === 'function') renderAdminOverviewMarkers();
+            }
+        }
+    } catch(e) {}
+
+    // 3. Sinkronisasi Kategori Fasilitas dari Database MySQL
+    try {
+        const catRes = await fetch('../api/categories.php').catch(() => fetch('../api/index.php?resource=categories'));
+        if (catRes && catRes.ok) {
+            const catJson = await catRes.json();
+            if (catJson && catJson.status === 'success' && Array.isArray(catJson.data) && catJson.data.length > 0) {
+                categoriesData = catJson.data;
+                localStorage.setItem(STORAGE_CATEGORIES_KEY, JSON.stringify(categoriesData));
+                if (typeof renderCategoryTable === 'function') renderCategoryTable();
+            }
+        }
+    } catch(e) {}
+}
+
+async function checkServerHealthStatus(isManualClick = false) {
+    const badge = document.getElementById('adminServerBadge');
+    if (!badge) return;
+    const dot = badge.querySelector('.badge-dot');
+    const txt = badge.querySelector('.badge-text');
+
+    if (!isManualClick) {
+        if (dot) dot.style.background = '#94a3b8';
+        if (txt) txt.innerText = 'Cek Server...';
+    }
+
+    try {
+        const res = await fetch('../api/health.php').catch(() => fetch('../api/index.php?resource=health'));
+        if (res && res.ok) {
+            const data = await res.json();
+            if (data && data.database && data.database.status === 'connected') {
+                badge.style.background = 'rgba(34, 197, 94, 0.12)';
+                badge.style.borderColor = 'rgba(34, 197, 94, 0.35)';
+                badge.style.color = '#22c55e';
+                if (dot) dot.style.background = '#22c55e';
+                if (txt) txt.innerText = 'MySQL Terhubung';
+                badge.title = `MySQL Online (${data.database.counts.reports || 0} Laporan). Klik untuk detail diagnosa.`;
+
+                if (isManualClick && typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Koneksi Backend MySQL Aktif',
+                        html: `
+                            <div style="font-size:13px; line-height:1.6; text-align:left; color:var(--text-main);">
+                                <div style="background:rgba(34,197,94,0.1); border:1px solid rgba(34,197,94,0.3); border-radius:8px; padding:10px; margin-bottom:12px;">
+                                    <strong>Status:</strong> Terhubung ke database <code>${data.database.database}</code> di <code>${data.database.host}</code>.<br>
+                                    <strong>Versi PHP:</strong> ${data.environment.php_version} (${data.environment.os})<br>
+                                    <strong>Penyimpanan Berkas:</strong> ${data.storage.uploads_writable ? 'Aktif (Dapat Ditulis)' : 'Terbatas'}
+                                </div>
+                                <table style="width:100%; font-size:12px; border-collapse:collapse;">
+                                    <tr style="border-bottom:1px solid var(--border-color);"><td style="padding:4px 0;">Total Laporan Tersimpan:</td><td style="font-weight:700; text-align:right;">${data.database.counts.reports || 0}</td></tr>
+                                    <tr style="border-bottom:1px solid var(--border-color);"><td style="padding:4px 0;">Akun Personil Staff:</td><td style="font-weight:700; text-align:right;">${data.database.counts.staff_accounts || 0}</td></tr>
+                                    <tr style="border-bottom:1px solid var(--border-color);"><td style="padding:4px 0;">Zona Kawasan Geofence:</td><td style="font-weight:700; text-align:right;">${data.database.counts.campus_zones || 0}</td></tr>
+                                    <tr><td style="padding:4px 0;">Kategori Fasilitas:</td><td style="font-weight:700; text-align:right;">${data.database.counts.categories || 0}</td></tr>
+                                </table>
+                            </div>
+                        `,
+                        confirmButtonText: 'Tutup Diagnosa',
+                        confirmButtonColor: '#005a36'
+                    });
+                }
+                return;
+            }
+        }
+        throw new Error('Database server not connected');
+    } catch (e) {
+        badge.style.background = 'rgba(245, 158, 11, 0.12)';
+        badge.style.borderColor = 'rgba(245, 158, 11, 0.35)';
+        badge.style.color = '#f59e0b';
+        if (dot) dot.style.background = '#f59e0b';
+        if (txt) txt.innerText = 'Mode Offline (PWA)';
+        badge.title = 'Server MySQL lokal belum aktif. Aplikasi menggunakan penyimpanan lokal browser (localStorage). Klik untuk panduan.';
+
+        if (isManualClick && typeof Swal !== 'undefined') {
+            Swal.fire({
+                icon: 'info',
+                title: 'Mode Offline (PWA Aktif)',
+                html: `
+                    <div style="font-size:13px; line-height:1.6; text-align:left; color:var(--text-main);">
+                        <p style="margin-bottom:8px;">Aplikasi saat ini berjalan dalam <strong>Mode Offline Mandiri (Progressive Web App)</strong> menggunakan penyimpanan lokal peramban (<code>localStorage</code>).</p>
+                        <div style="background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.3); border-radius:8px; padding:10px; margin-bottom:10px; font-size:12px;">
+                            <strong>Untuk Mengaktifkan Database MySQL:</strong>
+                            <ol style="margin:6px 0 0 16px; padding:0;">
+                                <li>Buka Laragon / XAMPP lalu klik <strong>Start All</strong>.</li>
+                                <li>Pastikan database <code>db_simpel_uinssc</code> telah dibuat.</li>
+                                <li>Jalankan skrip instalasi otomatis: <a href="../api/install.php" target="_blank" style="color:var(--gold); font-weight:700;">api/install.php</a></li>
+                            </ol>
+                        </div>
+                    </div>
+                `,
+                confirmButtonText: 'Mengerti',
+                confirmButtonColor: '#005a36'
+            });
+        }
+    }
 }
 
 let CAMPUS_ZONES = loadCampusZones();
@@ -674,6 +833,8 @@ document.addEventListener('DOMContentLoaded', () => {
     loadStaffAccounts();
     loadCategories();
     loadReports();
+    syncMasterDataFromApi();
+    checkServerHealthStatus(false);
     populateCategoryDropdowns();
     renderKPIs();
     renderAllAdminCharts();
@@ -2068,6 +2229,21 @@ function saveReportUpdates() {
     reportsData[idx].tanggalUpdate = timeStr;
 
     saveReports();
+
+    // Kirim pembaruan status ke endpoint backend MySQL jika terhubung
+    try {
+        fetch('../api/reports.php', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                id: editingId,
+                status: reportsData[idx].status,
+                teknisi: reportsData[idx].teknisi,
+                catatanAdmin: reportsData[idx].catatanAdmin,
+                urgensi: reportsData[idx].urgensi
+            })
+        }).catch(() => {});
+    } catch(errPut) {}
     renderKPIs();
     renderChart();
     renderAdminTable();
@@ -2107,6 +2283,12 @@ async function deleteReport(id) {
 
     reportsData = reportsData.filter(r => r.id !== id);
     saveReports();
+
+    // Hapus juga di server backend MySQL jika online
+    try {
+        fetch('../api/reports.php?id=' + encodeURIComponent(id), { method: 'DELETE' })
+            .catch(() => fetch('../api.php?resource=reports&id=' + encodeURIComponent(id), { method: 'DELETE' }));
+    } catch(errDel) {}
     renderKPIs();
     renderChart();
     renderAdminTable();
@@ -6010,6 +6192,17 @@ function loadCategories() {
 
 function saveCategories() {
     localStorage.setItem(STORAGE_CATEGORIES_KEY, JSON.stringify(categoriesData));
+    try {
+        fetch('../api/categories.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(categoriesData)
+        }).catch(() => fetch('../api/index.php?resource=categories', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(categoriesData)
+        }));
+    } catch(e) {}
 }
 
 function renderCategoryTable(itemsToRender = categoriesData) {
