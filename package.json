@@ -1,0 +1,19 @@
+{
+  "name": "simpel-uinssc",
+  "version": "1.0.0",
+  "description": "Sistem Informasi Manajemen Pengaduan & Layanan Sarpras - UIN Siber Syekh Nurjati Cirebon",
+  "main": "server.js",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "serve": "node server.js"
+  },
+  "keywords": [
+    "simpel",
+    "uinssc",
+    "sarpras",
+    "pwa"
+  ],
+  "author": "UINSSC",
+  "license": "ISC"
+}

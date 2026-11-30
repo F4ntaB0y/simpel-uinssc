@@ -60,7 +60,30 @@ if ($method === 'GET') {
     exit;
 }
 
-// POST: Simpan / Sinkronkan Akun Staff & Penugasan Wilayah
+// DELETE: Hapus Personil Staff Berdasarkan ID (?id=STF-...)
+if ($method === 'DELETE') {
+    $staffId = isset($_GET['id']) ? trim($_GET['id']) : '';
+    if (empty($staffId)) {
+        http_response_code(400);
+        echo json_encode(['status' => 'error', 'message' => 'Parameter ID staf wajib diisi.']);
+        exit;
+    }
+
+    try {
+        $stmt = $pdo->prepare("DELETE FROM staff_accounts WHERE id = :id");
+        $stmt->execute([':id' => $staffId]);
+        echo json_encode([
+            'status' => 'success',
+            'message' => 'Personil staf ' . htmlspecialchars($staffId) . ' berhasil dihapus.'
+        ]);
+    } catch (Exception $e) {
+        http_response_code(500);
+        echo json_encode(['status' => 'error', 'message' => 'Gagal menghapus personil: ' . $e->getMessage()]);
+    }
+    exit;
+}
+
+// POST: Simpan / Sinkronkan Akun Staff & Penugasan Wilayah (Tunggal atau Batch)
 if ($method === 'POST') {
     $rawInput = file_get_contents('php://input');
     $inputData = json_decode($rawInput, true);
@@ -73,6 +96,9 @@ if ($method === 'POST') {
         ]);
         exit;
     }
+
+    $isSingle = isset($inputData['nama']) || isset($inputData['username']) || isset($inputData['role']);
+    $items = $isSingle ? [$inputData] : $inputData;
 
     try {
         $pdo->beginTransaction();
@@ -88,7 +114,7 @@ if ($method === 'POST') {
                 wilayah = VALUES(wilayah),
                 status = VALUES(status)");
 
-        foreach ($inputData as $index => $s) {
+        foreach ($items as $index => $s) {
             $id = !empty($s['id']) ? $s['id'] : 'STF-' . str_pad($index + 1, 2, '0', STR_PAD_LEFT);
             $username = !empty($s['username']) ? $s['username'] : null;
             $password = !empty($s['password']) ? $s['password'] : 'petugas123';
@@ -120,7 +146,7 @@ if ($method === 'POST') {
         echo json_encode([
             'status' => 'success',
             'message' => 'Data personil & penugasan wilayah berhasil disinkronkan ke database MySQL.',
-            'count' => count($inputData)
+            'count' => count($items)
         ]);
     } catch (Exception $e) {
         $pdo->rollBack();

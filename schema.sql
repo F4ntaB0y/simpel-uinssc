@@ -147,3 +147,12 @@ CREATE TABLE audit_logs (
     user_agent TEXT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- --------------------------------------------------------------------
+-- 6. TABEL PENGATURAN TATA LETAK & SISTEM (SITE_SETTINGS)
+-- --------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS site_settings (
+    key_name VARCHAR(100) NOT NULL PRIMARY KEY,
+    value_json LONGTEXT NOT NULL,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -39,13 +39,13 @@ try {
     exit;
 }
 
-$action = isset($_GET['action']) ? strtolower(trim($_GET['action'])) : 'check';
-$method = $_SERVER['REQUEST_METHOD'];
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$action = isset($_GET['action']) ? strtolower(trim($_GET['action'])) : ($method === 'GET' ? 'check' : 'login');
 
 // =============================================================
 // 1. CEK STATUS SESI AKTIF (GET)
 // =============================================================
-if ($method === 'GET' || $action === 'check') {
+if ($method === 'GET' || ($action === 'check' && $method !== 'POST')) {
     if (isset($_SESSION['SIMPEL_USER']) && !empty($_SESSION['SIMPEL_USER'])) {
         echo json_encode([
             'status' => 'success',
@@ -84,8 +84,8 @@ if ($method === 'POST') {
     $rawInput = file_get_contents('php://input');
     $inputData = json_decode($rawInput, true);
 
-    $username = trim($inputData['username'] ?? '');
-    $password = trim($inputData['password'] ?? '');
+    $username = trim($inputData['username'] ?? ($_POST['username'] ?? ''));
+    $password = trim($inputData['password'] ?? ($_POST['password'] ?? ''));
 
     if (empty($username) || empty($password)) {
         http_response_code(400);
@@ -94,6 +94,28 @@ if ($method === 'POST') {
             'message' => 'Username dan kata sandi wajib diisi.'
         ]);
         exit;
+    }
+
+    // Cek Mode Perbaikan Server (Maintenance Mode)
+    if (strtolower($username) !== 'superadmin') {
+        try {
+            $mStmt = $pdo->prepare("SELECT value_json FROM site_settings WHERE key_name = 'SIMPEL_MAINTENANCE_MODE' LIMIT 1");
+            $mStmt->execute();
+            $mRow = $mStmt->fetch();
+            if ($mRow && !empty($mRow['value_json'])) {
+                $mData = json_decode($mRow['value_json'], true);
+                if (!empty($mData['active'])) {
+                    http_response_code(403);
+                    echo json_encode([
+                        'status' => 'maintenance',
+                        'message' => !empty($mData['message']) ? $mData['message'] : 'Server SIMPEL UINSSC sedang dalam perbaikan dan pemeliharaan darurat. Akses login user dan admin ditutup sementara.'
+                    ]);
+                    exit;
+                }
+            }
+        } catch (Exception $mEx) {
+            // Abaikan jika tabel belum siap
+        }
     }
 
     try {

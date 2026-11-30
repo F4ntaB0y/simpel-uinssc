@@ -40,10 +40,17 @@ if ($method === 'GET') {
         $stmt = $pdo->query("SELECT * FROM campus_zones ORDER BY id ASC");
         $zones = $stmt->fetchAll();
 
-        // Decode JSON coordinates string to array
+        // Decode JSON coordinates string to array & normalisasi polygon untuk Leaflet JS
         $formatted = array_map(function($zone) {
             $coords = json_decode($zone['polygon_coordinates'], true);
-            $zone['coordinates'] = $coords ?: [];
+            $coords = is_array($coords) ? $coords : [];
+            $zone['coordinates'] = $coords;
+            $zone['polygon'] = $coords; // Wajib untuk objek Leaflet L.polygon(z.polygon)
+            
+            // Sertakan key sekunder agar kompatibel dengan pemetaan kode wilayah
+            if (!empty($zone['key_code'])) {
+                $zone['key'] = $zone['key_code'];
+            }
             return $zone;
         }, $zones);
 

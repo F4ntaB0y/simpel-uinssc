@@ -4,7 +4,7 @@
  * UIN Siber Syekh Nurjati Cirebon
  */
 
-const CACHE_NAME = 'simpel-uinssc-v8.3';
+const CACHE_NAME = 'simpel-uinssc-v10.22-livesoc';
 const STATIC_ASSETS = [
     './',
     './index.html',
@@ -12,6 +12,12 @@ const STATIC_ASSETS = [
     './pages/admin.html',
     './css/user.css',
     './css/admin.css',
+    './assets/vendor/leaflet/leaflet.css',
+    './assets/vendor/leaflet/leaflet.js',
+    './assets/vendor/leaflet/marker-icon.png',
+    './assets/vendor/leaflet/marker-icon-2x.png',
+    './assets/vendor/leaflet/marker-shadow.png',
+    './assets/vendor/chartjs/chart.umd.min.js',
     './js/site-builder.js',
     './js/webgl-tour.js',
     './js/user.js',

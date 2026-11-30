@@ -55,7 +55,7 @@ try {
     $response['database']['server_version'] = $pdo->getAttribute(PDO::ATTR_SERVER_VERSION);
 
     // Hitung isi tabel
-    $tables = ['reports', 'staff_accounts', 'campus_zones', 'categories'];
+    $tables = ['reports', 'staff_accounts', 'campus_zones', 'categories', 'site_settings'];
     foreach ($tables as $tbl) {
         try {
             $stmt = $pdo->query("SELECT COUNT(*) as total FROM `{$tbl}`");

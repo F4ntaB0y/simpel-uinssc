@@ -1,10 +1,16 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="dark">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>SIMPEL UINSSC | System Information Pelaporan Fasilitas Kampus</title>
+    <script>
+        (function () {
+            const savedTheme = localStorage.getItem('SIMPEL_FK_THEME') || 'dark';
+            document.documentElement.setAttribute('data-theme', savedTheme);
+        })();
+    </script>
     <link rel="icon" type="image/png" href="assets/img/favicon.png?v=20261110_logo">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#005a36">
@@ -16,7 +22,17 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/user.css?v=20261110_mobiledesktop">
+    <link rel="stylesheet" href="css/user.css?v=20261130_v117">
+    <style>
+        .brand-icon {
+            background: transparent !important;
+            border: none !important;
+            border-radius: 0 !important;
+            padding: 0 !important;
+            box-shadow: none !important;
+            filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.25)) !important;
+        }
+    </style>
     <!-- Mobile Desktop Mode Dynamic Detector -->
     <script>
         (function detectMobileDesktop() {
@@ -128,9 +144,6 @@
             </a>
 
             <div class="nav-links">
-                <span class="system-status-pill" id="indexServerBadge" onclick="checkServerHealthStatus(true)" style="cursor:pointer;" title="Status Koneksi Server Backend & Basis Data. Klik untuk diagnosa.">
-                    <span class="status-pulse-dot"></span> <span class="badge-text">Layanan Online</span>
-                </span>
                 <button type="button" class="nav-link-btn" onclick="openHelpModal()" title="Panduan Peran & Akses">
                     <i class="fa-solid fa-circle-info" style="color:var(--gold);"></i> <span
                         class="nav-btn-label">Panduan</span>
@@ -166,17 +179,20 @@
             <div class="login-hero-side">
                 <!-- Video Profil Kampus UINSSC (Dapat diatur Super Admin) -->
                 <div id="loginVideoCard" class="login-video-card">
-                    <!-- Video & Text Section (Dapat dinonaktifkan oleh Super Admin) -->
+                    <!-- Video & Text Section / Slideshow Foto (Dapat diatur Super Admin) -->
                     <div id="loginVideoBlock" class="login-video-block">
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                            <span
+                        <div
+                            style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                            <span id="loginMediaBadge"
                                 style="display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:800; color:#ef4444; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.25); padding:3px 10px; border-radius:9999px;">
                                 <i class="fa-brands fa-youtube"></i> PROFIL KAMPUS CYBER
                             </span>
-                            <span style="font-size:11px; color:var(--text-muted); font-weight:600;"><i
+                            <span id="loginMediaMetaText" style="font-size:11px; color:var(--text-muted); font-weight:600;"><i
                                     class="fa-solid fa-circle-play" style="color:var(--gold);"></i> Video Resmi</span>
                         </div>
-                        <div
+
+                        <!-- Mode Video YouTube -->
+                        <div id="loginMediaVideoContainer"
                             style="position:relative; width:100%; padding-top:56.25%; border-radius:14px; overflow:hidden; background:#000; box-shadow:0 6px 20px rgba(0,0,0,0.38); border:1px solid rgba(255,255,255,0.08); flex-shrink:0;">
                             <iframe id="loginVideoIframe"
                                 style="position:absolute; top:0; left:0; width:100%; height:100%; border:0;"
@@ -185,13 +201,31 @@
                                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                                 allowfullscreen></iframe>
                         </div>
+
+                        <!-- Mode Galeri Foto Bergantian (Slideshow) -->
+                        <div id="loginMediaGalleryContainer" class="login-slideshow-container" style="display:none;">
+                            <div id="loginSlideshowTrack" class="login-slideshow-track">
+                                <!-- Slides diisi secara dinamis -->
+                            </div>
+                            <button type="button" class="slideshow-arrow-btn prev" onclick="prevLoginSlide()" aria-label="Foto Sebelumnya" title="Foto Sebelumnya">
+                                <i class="fa-solid fa-chevron-left"></i>
+                            </button>
+                            <button type="button" class="slideshow-arrow-btn next" onclick="nextLoginSlide()" aria-label="Foto Berikutnya" title="Foto Berikutnya">
+                                <i class="fa-solid fa-chevron-right"></i>
+                            </button>
+                            <div id="loginSlideshowDots" class="slideshow-dots-wrap">
+                                <!-- Dots diisi secara dinamis -->
+                            </div>
+                        </div>
+
                         <div style="margin-top:14px; margin-bottom:12px;">
                             <h4 id="loginVideoTitle"
-                                style="font-size:15px; font-weight:800; color:var(--text-main); margin:0 0 5px 0; letter-spacing:-0.2px;">Profil
-                                Kampus UIN Siber Syekh Nurjati Cirebon</h4>
+                                style="font-size:15px; font-weight:800; color:var(--text-main); margin:0 0 5px 0; letter-spacing:-0.2px;">
+                                Profil Kampus UIN Siber Syekh Nurjati Cirebon</h4>
                             <p id="loginVideoDesc"
-                                style="font-size:12.5px; color:var(--text-muted); margin:0; line-height:1.5;">Kenali lebih
-                                dekat fasilitas modern, ekosistem digital, dan layanan sarana prasarana kampus cyber.</p>
+                                style="font-size:12.5px; color:var(--text-muted); margin:0; line-height:1.5;">Kenali
+                                lebih dekat fasilitas modern, ekosistem digital, dan layanan sarana prasarana kampus cyber.
+                            </p>
                         </div>
                     </div>
 
@@ -203,7 +237,8 @@
                             </div>
                             <div class="login-feature-text">
                                 <h4>Geofencing GIS Presisi 5 Zona</h4>
-                                <p>Validasi otomatis titik koordinat GPS di kawasan kampus guna mencegah laporan palsu.</p>
+                                <p>Validasi otomatis titik koordinat GPS di kawasan kampus guna mencegah laporan palsu.
+                                </p>
                             </div>
                         </div>
 
@@ -213,7 +248,8 @@
                             </div>
                             <div class="login-feature-text">
                                 <h4>Smart Duplicate & Anti-Spam</h4>
-                                <p>Deteksi pintar laporan serupa di ruangan yang sama untuk efisiensi teknisi sarpras.</p>
+                                <p>Deteksi pintar laporan serupa di ruangan yang sama untuk efisiensi teknisi sarpras.
+                                </p>
                             </div>
                         </div>
 
@@ -223,8 +259,34 @@
                             </div>
                             <div class="login-feature-text">
                                 <h4>Transparansi Tracking & SLA</h4>
-                                <p>Pantau status perbaikan mulai dari Diajukan, Diproses teknisi, hingga Selesai tuntas.</p>
+                                <p>Pantau status perbaikan mulai dari Diajukan, Diproses teknisi, hingga Selesai tuntas.
+                                </p>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- Widget Informasi Perbaikan Fasilitas yang Sedang Dilakukan -->
+                    <div id="loginOngoingRepairsCard" class="ongoing-repairs-card">
+                        <div class="ongoing-repairs-header">
+                            <div class="ongoing-title-group">
+                                <div class="ongoing-pulse-wrapper" title="Sistem Monitoring Sarpras Aktif Real-time">
+                                    <span class="ongoing-pulse-indicator"></span>
+                                </div>
+                                <div>
+                                    <h4 id="loginRepairsTitle" class="ongoing-card-title">
+                                        Informasi Perbaikan yang Sedang Dilakukan
+                                    </h4>
+                                    <span class="ongoing-card-subtitle">
+                                        Transparansi penanganan sarpras oleh teknisi lapangan UINSSC
+                                    </span>
+                                </div>
+                            </div>
+                            <span id="loginRepairsCountBadge" class="ongoing-badge-count">
+                                <i class="fa-solid fa-spinner fa-spin" style="font-size:10px;"></i> Memuat data...
+                            </span>
+                        </div>
+                        <div id="loginRepairsBody" class="ongoing-repairs-body">
+                            <!-- Dynamic repairs rendered via JS -->
                         </div>
                     </div>
                 </div>
@@ -235,7 +297,7 @@
                 <div class="glass-card login-glass-card">
                     <div style="text-align: center; margin-bottom: 22px;">
                         <div class="login-logo-box"
-                            style="width: 64px; height: 64px; background: #ffffff; border: 2px solid var(--gold); border-radius: 14px; margin: 0 auto 10px; display: flex; align-items: center; justify-content: center; padding: 5px; box-shadow: 0 4px 16px rgba(197, 146, 53, 0.2);">
+                            style="width: 68px; height: 68px; background: transparent; border: none; border-radius: 0; margin: 0 auto 12px; display: flex; align-items: center; justify-content: center; padding: 0; box-shadow: none; filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.35));">
                             <img src="assets/img/logo.png?v=20261110_logo" alt="Logo UINSSC"
                                 style="width: 100%; height: 100%; object-fit: contain;">
                         </div>
@@ -246,6 +308,9 @@
                         <p style="color: var(--text-muted); font-size: 13px; line-height: 1.5;" id="loginCardDesc">
                             Gunakan akun resmi kampus Anda untuk mengakses layanan.</p>
                     </div>
+
+                    <!-- Maintenance Mode Live Alert Box -->
+                    <div id="loginMaintenanceAlertBox" style="display:none;"></div>
 
                     <form id="loginForm" onsubmit="handleLogin(event)">
                         <!-- Username -->
@@ -346,42 +411,50 @@
                     <!-- Quick Fill Preset Demo Credentials -->
                     <div class="login-preset-box">
                         <div
-                            style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-                            <span style="font-size: 12px; font-weight: 700; color: var(--text-muted);">
-                                <i class="fa-solid fa-bolt" style="color: var(--gold);"></i> Akun Demo Uji Coba Cepat
-                                (1-Klik):
+                            style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+                            <span style="font-size: 12.5px; font-weight: 800; color: var(--text-main); display: flex; align-items: center; gap: 6px;">
+                                <i class="fa-solid fa-bolt" style="color: var(--gold);"></i> Akun Demo
                             </span>
-                            <span
-                                style="font-size: 11px; color: var(--gold); font-weight: 700; background: rgba(197, 146, 53, 0.12); padding: 2px 8px; border-radius: 10px;">Siap
-                                Pakai</span>
+                            <small style="font-size: 11px; color: var(--text-muted); opacity: 0.85;">Klik untuk isi otomatis</small>
                         </div>
 
-                        <div class="login-preset-grid" style="grid-template-columns: repeat(2, 1fr);">
-                            <div class="login-preset-card" id="presetUserCard" onclick="quickFillAccount('user')"
-                                title="User: Mahasiswa SSO dengan profil terisi otomatis ke form laporan">
+                        <div class="login-preset-grid" style="grid-template-columns: repeat(3, 1fr); gap: 8px;">
+                            <div class="login-preset-card" id="presetUserCard" onclick="quickFillAccount('user')" ondblclick="quickFillAccount('user', true)"
+                                title="User: Mahasiswa SSO dengan profil terisi otomatis ke form laporan (Klik 2x untuk masuk instan)">
                                 <div class="preset-avatar preset-user">
                                     <i class="fa-solid fa-graduation-cap"></i>
                                 </div>
                                 <div class="preset-info">
-                                    <span class="preset-role-name">Mahasiswa (SSO)</span>
+                                    <span class="preset-role-name">Mahasiswa</span>
                                     <span
-                                        style="font-size:10px; color:var(--gold); display:block; font-weight:700;">Autofill
-                                        Portal Kampus</span>
-                                    <span class="preset-cred">user / user123</span>
+                                        style="font-size:10px; color:var(--gold); display:block; font-weight:700;">Pelapor SSO</span>
+                                    <span class="preset-cred">user</span>
                                 </div>
                             </div>
 
-                            <div class="login-preset-card" id="presetAdminCard" onclick="quickFillAccount('admin')"
-                                title="Admin: Yang menghubungkan petugas dengan user dan mengelola petugas">
+                            <div class="login-preset-card" id="presetAdminCard" onclick="quickFillAccount('admin')" ondblclick="quickFillAccount('admin', true)"
+                                title="Admin: Pengelola tiket dan sarpras kampus (Klik 2x untuk masuk instan)">
                                 <div class="preset-avatar preset-admin">
                                     <i class="fa-solid fa-user-shield"></i>
                                 </div>
                                 <div class="preset-info">
                                     <span class="preset-role-name">Admin Sarpras</span>
                                     <span
-                                        style="font-size:10px; color:#2dd4bf; display:block; font-weight:700;">Pengelola
-                                        Sarpras</span>
-                                    <span class="preset-cred">admin / admin123</span>
+                                        style="font-size:10px; color:#2dd4bf; display:block; font-weight:700;">Pengelola</span>
+                                    <span class="preset-cred">admin</span>
+                                </div>
+                            </div>
+
+                            <div class="login-preset-card" id="presetSuperAdminCard" onclick="quickFillAccount('superadmin')" ondblclick="quickFillAccount('superadmin', true)"
+                                title="Super Admin: Pemegang otoritas penuh, kelola admin, CMS & peta (Klik 2x untuk masuk instan)">
+                                <div class="preset-avatar preset-superadmin">
+                                    <i class="fa-solid fa-shield-halved"></i>
+                                </div>
+                                <div class="preset-info">
+                                    <span class="preset-role-name" style="color:#facc15;">Super Admin</span>
+                                    <span
+                                        style="font-size:10px; color:#facc15; display:block; font-weight:700;">Otoritas Penuh</span>
+                                    <span class="preset-cred">superadmin</span>
                                 </div>
                             </div>
 
@@ -394,24 +467,6 @@
                                 <div class="preset-info">
                                     <span class="preset-role-name">Mitra Kampus</span>
                                     <span class="preset-cred">mitra / mitra123</span>
-                                </div>
-                            </div>
-
-                            <!-- Secret Super Admin Preset Card (Hidden by default, revealed via Secret Trigger) -->
-                            <div class="login-preset-card" id="presetSuperAdminCard"
-                                onclick="quickFillAccount('superadmin')"
-                                title="Super Admin (Rahasia): Yang mengatur siapa admin, petugas, dan mitra"
-                                style="display:none; grid-column: 1 / -1; border-color:#facc15; background:rgba(250,204,21,0.08); animation: fadeIn 0.4s ease;">
-                                <div class="preset-avatar preset-superadmin">
-                                    <i class="fa-solid fa-user-shield"></i>
-                                </div>
-                                <div class="preset-info">
-                                    <span class="preset-role-name" style="color:#facc15;"><i class="fa-solid fa-key"
-                                            style="font-size:10px;"></i> Super Admin (Mode Rahasia Terbuka)</span>
-                                    <span
-                                        style="font-size:10px; color:#facc15; display:block; font-weight:700;">Pengatur
-                                        Admin, Petugas &amp; Mitra</span>
-                                    <span class="preset-cred">superadmin / superadmin123</span>
                                 </div>
                             </div>
                         </div>
@@ -442,12 +497,16 @@
     <!-- Help / Panduan Modal (Interactive Timeline) -->
     <div id="helpModal" class="modal-overlay hidden" onclick="closeHelpModalOnBackdrop(event)">
         <div class="modal-card modal-timeline-card">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid var(--border-color); padding-bottom: 12px;">
-                <h3 style="font-size: 18px; font-weight: 800; color: var(--text-main); margin:0; display:flex; align-items:center; gap:8px;">
-                    <i class="fa-solid fa-timeline" style="color: var(--gold);"></i> Panduan Alur Pelaporan &amp; Peran Sistem
+            <div
+                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid var(--border-color); padding-bottom: 12px;">
+                <h3
+                    style="font-size: 18px; font-weight: 800; color: var(--text-main); margin:0; display:flex; align-items:center; gap:8px;">
+                    <i class="fa-solid fa-timeline" style="color: var(--gold);"></i> Panduan Alur Pelaporan &amp; Peran
+                    Sistem
                 </h3>
                 <button type="button" onclick="closeHelpModal()"
-                    style="background: none; border: none; font-size: 20px; color: var(--text-muted); cursor: pointer;" title="Tutup Modal Panduan">
+                    style="background: none; border: none; font-size: 20px; color: var(--text-muted); cursor: pointer;"
+                    title="Tutup Modal Panduan">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
@@ -471,17 +530,33 @@
                                 <div class="accordion" id="alwaysOpen-1">
                                     <div class="accordion-item">
                                         <p class="accordion-header" style="margin:0;">
-                                            <button class="accordion-button fw-bold justify-content-center" type="button" data-bs-toggle="collapse" data-bs-target="#collapseOne" aria-expanded="true" aria-controls="collapseOne">
-                                                <i class="fa-solid fa-lightbulb fa-lg me-2" style="color: var(--gold);"></i>1. Identifikasi &amp; Lapor (User / Civitas)
+                                            <button class="accordion-button fw-bold justify-content-center"
+                                                type="button" data-bs-toggle="collapse" data-bs-target="#collapseOne"
+                                                aria-expanded="true" aria-controls="collapseOne">
+                                                <i class="fa-solid fa-lightbulb fa-lg me-2"
+                                                    style="color: var(--gold);"></i>1. Identifikasi &amp; Lapor (User /
+                                                Civitas)
                                             </button>
                                         </p>
                                         <div id="collapseOne" class="accordion-collapse collapse show">
                                             <div class="accordion-body">
-                                                <p class="fw-light p-2" style="margin-bottom: 8px;">Civitas akademika (Mahasiswa, Dosen, Tendik) yang mendeteksi kendala atau kerusakan sarpras kampus dapat langsung membuat laporan melalui portal pelapor. Sistem menyediakan form terstruktur dengan fitur unggah foto bukti kerusakan, deskripsi permasalahan, dan deteksi koordinat GPS otomatis via Peta Geofencing 5 Kawasan Kampus UINSSC.</p>
-                                                <div style="margin: 4px 8px 10px; display: flex; gap: 6px; flex-wrap: wrap;">
-                                                    <span style="font-size: 11px; padding: 3px 8px; border-radius: 6px; background: rgba(197, 146, 53, 0.15); color: var(--gold); font-weight: 600;"><i class="fa-solid fa-camera"></i> Foto Bukti</span>
-                                                    <span style="font-size: 11px; padding: 3px 8px; border-radius: 6px; background: rgba(197, 146, 53, 0.15); color: var(--gold); font-weight: 600;"><i class="fa-solid fa-location-dot"></i> Geofencing GIS</span>
-                                                    <span style="font-size: 11px; padding: 3px 8px; border-radius: 6px; background: rgba(197, 146, 53, 0.15); color: var(--gold); font-weight: 600;"><i class="fa-solid fa-ticket"></i> Kode TRK &amp; QR</span>
+                                                <p class="fw-light p-2" style="margin-bottom: 8px;">Civitas akademika
+                                                    (Mahasiswa, Dosen, Tendik) yang mendeteksi kendala atau kerusakan
+                                                    sarpras kampus dapat langsung membuat laporan melalui portal
+                                                    pelapor. Sistem menyediakan form terstruktur dengan fitur unggah
+                                                    foto bukti kerusakan, deskripsi permasalahan, dan deteksi koordinat
+                                                    GPS otomatis via Peta Geofencing 5 Kawasan Kampus UINSSC.</p>
+                                                <div
+                                                    style="margin: 4px 8px 10px; display: flex; gap: 6px; flex-wrap: wrap;">
+                                                    <span
+                                                        style="font-size: 11px; padding: 3px 8px; border-radius: 6px; background: rgba(197, 146, 53, 0.15); color: var(--gold); font-weight: 600;"><i
+                                                            class="fa-solid fa-camera"></i> Foto Bukti</span>
+                                                    <span
+                                                        style="font-size: 11px; padding: 3px 8px; border-radius: 6px; background: rgba(197, 146, 53, 0.15); color: var(--gold); font-weight: 600;"><i
+                                                            class="fa-solid fa-location-dot"></i> Geofencing GIS</span>
+                                                    <span
+                                                        style="font-size: 11px; padding: 3px 8px; border-radius: 6px; background: rgba(197, 146, 53, 0.15); color: var(--gold); font-weight: 600;"><i
+                                                            class="fa-solid fa-ticket"></i> Kode TRK &amp; QR</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -489,7 +564,8 @@
                                 </div>
                                 <div class="card-footer">
                                     <div class="icons d-flex justify-content-center m-3">
-                                        <a class="icon-link" title="Panduan Pelapor" aria-label="More Info" href="javascript:void(0)">
+                                        <a class="icon-link" title="Panduan Pelapor" aria-label="More Info"
+                                            href="javascript:void(0)">
                                             <i class="fa-solid fa-info fa-md"></i>
                                         </a>
                                     </div>
@@ -506,17 +582,33 @@
                                 <div class="accordion" id="alwaysOpen-2">
                                     <div class="accordion-item">
                                         <p class="accordion-header" style="margin:0;">
-                                            <button class="accordion-button fw-bold justify-content-center" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTwo" aria-expanded="true" aria-controls="collapseTwo">
-                                                <i class="fa-solid fa-signs-post fa-lg me-2" style="color: #2dd4bf;"></i>2. Verifikasi &amp; Disposisi (Admin Sarpras)
+                                            <button class="accordion-button fw-bold justify-content-center"
+                                                type="button" data-bs-toggle="collapse" data-bs-target="#collapseTwo"
+                                                aria-expanded="true" aria-controls="collapseTwo">
+                                                <i class="fa-solid fa-signs-post fa-lg me-2"
+                                                    style="color: #2dd4bf;"></i>2. Verifikasi &amp; Disposisi (Admin
+                                                Sarpras)
                                             </button>
                                         </p>
                                         <div id="collapseTwo" class="accordion-collapse collapse show">
                                             <div class="accordion-body">
-                                                <p class="fw-light p-2" style="margin-bottom: 8px;">Admin Sarpras memvalidasi tiket masuk melalui Dasbor Manajemen. Sistem memeriksa deteksi duplikasi pintar (smart anti-spam) agar tidak terjadi pengaduan ganda, menetapkan tingkat prioritas serta target SLA (Service Level Agreement), lalu mendisposisikan tugas ke teknisi spesialis terkait dengan notifikasi instan.</p>
-                                                <div style="margin: 4px 8px 10px; display: flex; gap: 6px; flex-wrap: wrap;">
-                                                    <span style="font-size: 11px; padding: 3px 8px; border-radius: 6px; background: rgba(45, 212, 191, 0.15); color: #2dd4bf; font-weight: 600;"><i class="fa-solid fa-shield-virus"></i> Smart Anti-Spam</span>
-                                                    <span style="font-size: 11px; padding: 3px 8px; border-radius: 6px; background: rgba(45, 212, 191, 0.15); color: #2dd4bf; font-weight: 600;"><i class="fa-solid fa-stopwatch"></i> Target SLA Waktu</span>
-                                                    <span style="font-size: 11px; padding: 3px 8px; border-radius: 6px; background: rgba(45, 212, 191, 0.15); color: #2dd4bf; font-weight: 600;"><i class="fa-brands fa-whatsapp"></i> Disposisi Teknisi</span>
+                                                <p class="fw-light p-2" style="margin-bottom: 8px;">Admin Sarpras
+                                                    memvalidasi tiket masuk melalui Dasbor Manajemen. Sistem memeriksa
+                                                    deteksi duplikasi pintar (smart anti-spam) agar tidak terjadi
+                                                    pengaduan ganda, menetapkan tingkat prioritas serta target SLA
+                                                    (Service Level Agreement), lalu mendisposisikan tugas ke teknisi
+                                                    spesialis terkait dengan notifikasi instan.</p>
+                                                <div
+                                                    style="margin: 4px 8px 10px; display: flex; gap: 6px; flex-wrap: wrap;">
+                                                    <span
+                                                        style="font-size: 11px; padding: 3px 8px; border-radius: 6px; background: rgba(45, 212, 191, 0.15); color: #2dd4bf; font-weight: 600;"><i
+                                                            class="fa-solid fa-shield-virus"></i> Smart Anti-Spam</span>
+                                                    <span
+                                                        style="font-size: 11px; padding: 3px 8px; border-radius: 6px; background: rgba(45, 212, 191, 0.15); color: #2dd4bf; font-weight: 600;"><i
+                                                            class="fa-solid fa-stopwatch"></i> Target SLA Waktu</span>
+                                                    <span
+                                                        style="font-size: 11px; padding: 3px 8px; border-radius: 6px; background: rgba(45, 212, 191, 0.15); color: #2dd4bf; font-weight: 600;"><i
+                                                            class="fa-brands fa-whatsapp"></i> Disposisi Teknisi</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -524,7 +616,8 @@
                                 </div>
                                 <div class="card-footer">
                                     <div class="icons d-flex justify-content-center m-3">
-                                        <a class="icon-link" title="Panduan Admin" aria-label="More Info" href="javascript:void(0)">
+                                        <a class="icon-link" title="Panduan Admin" aria-label="More Info"
+                                            href="javascript:void(0)">
                                             <i class="fa-solid fa-info fa-md"></i>
                                         </a>
                                     </div>
@@ -541,17 +634,35 @@
                                 <div class="accordion" id="alwaysOpen-3">
                                     <div class="accordion-item">
                                         <p class="accordion-header" style="margin:0;">
-                                            <button class="accordion-button fw-bold justify-content-center" type="button" data-bs-toggle="collapse" data-bs-target="#collapseThree" aria-expanded="true" aria-controls="collapseThree">
-                                                <i class="fa-solid fa-screwdriver-wrench fa-lg me-2" style="color: #facc15;"></i>3. Eksekusi Perbaikan (Teknisi Lapangan)
+                                            <button class="accordion-button fw-bold justify-content-center"
+                                                type="button" data-bs-toggle="collapse" data-bs-target="#collapseThree"
+                                                aria-expanded="true" aria-controls="collapseThree">
+                                                <i class="fa-solid fa-screwdriver-wrench fa-lg me-2"
+                                                    style="color: #facc15;"></i>3. Eksekusi Perbaikan (Teknisi Lapangan)
                                             </button>
                                         </p>
                                         <div id="collapseThree" class="accordion-collapse collapse show">
                                             <div class="accordion-body">
-                                                <p class="fw-light p-2" style="margin-bottom: 8px;">Teknisi lapangan menuju titik gedung, lantai, dan ruangan sesuai rincian disposisi dan koordinat GPS. Teknisi memperbarui status tiket menjadi "Sedang Diproses", melakukan perbaikan fisik sarana prasarana, serta mengunggah foto bukti hasil reparasi sebelum batas waktu SLA tercapai.</p>
-                                                <div style="margin: 4px 8px 10px; display: flex; gap: 6px; flex-wrap: wrap;">
-                                                    <span style="font-size: 11px; padding: 3px 8px; border-radius: 6px; background: rgba(250, 204, 21, 0.15); color: #facc15; font-weight: 600;"><i class="fa-solid fa-person-digging"></i> Respon Lapangan</span>
-                                                    <span style="font-size: 11px; padding: 3px 8px; border-radius: 6px; background: rgba(250, 204, 21, 0.15); color: #facc15; font-weight: 600;"><i class="fa-solid fa-cloud-arrow-up"></i> Bukti Hasil Reparasi</span>
-                                                    <span style="font-size: 11px; padding: 3px 8px; border-radius: 6px; background: rgba(250, 204, 21, 0.15); color: #facc15; font-weight: 600;"><i class="fa-solid fa-clock-rotate-left"></i> On-Time SLA</span>
+                                                <p class="fw-light p-2" style="margin-bottom: 8px;">Teknisi lapangan
+                                                    menuju titik gedung, lantai, dan ruangan sesuai rincian disposisi
+                                                    dan koordinat GPS. Teknisi memperbarui status tiket menjadi "Sedang
+                                                    Diproses", melakukan perbaikan fisik sarana prasarana, serta
+                                                    mengunggah foto bukti hasil reparasi sebelum batas waktu SLA
+                                                    tercapai.</p>
+                                                <div
+                                                    style="margin: 4px 8px 10px; display: flex; gap: 6px; flex-wrap: wrap;">
+                                                    <span
+                                                        style="font-size: 11px; padding: 3px 8px; border-radius: 6px; background: rgba(250, 204, 21, 0.15); color: #facc15; font-weight: 600;"><i
+                                                            class="fa-solid fa-person-digging"></i> Respon
+                                                        Lapangan</span>
+                                                    <span
+                                                        style="font-size: 11px; padding: 3px 8px; border-radius: 6px; background: rgba(250, 204, 21, 0.15); color: #facc15; font-weight: 600;"><i
+                                                            class="fa-solid fa-cloud-arrow-up"></i> Bukti Hasil
+                                                        Reparasi</span>
+                                                    <span
+                                                        style="font-size: 11px; padding: 3px 8px; border-radius: 6px; background: rgba(250, 204, 21, 0.15); color: #facc15; font-weight: 600;"><i
+                                                            class="fa-solid fa-clock-rotate-left"></i> On-Time
+                                                        SLA</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -559,7 +670,8 @@
                                 </div>
                                 <div class="card-footer">
                                     <div class="icons d-flex justify-content-center m-3">
-                                        <a class="icon-link" title="Panduan Teknisi" aria-label="More Info" href="javascript:void(0)">
+                                        <a class="icon-link" title="Panduan Teknisi" aria-label="More Info"
+                                            href="javascript:void(0)">
                                             <i class="fa-solid fa-info fa-md"></i>
                                         </a>
                                     </div>
@@ -576,17 +688,34 @@
                                 <div class="accordion" id="alwaysOpen-4">
                                     <div class="accordion-item">
                                         <p class="accordion-header" style="margin:0;">
-                                            <button class="accordion-button fw-bold justify-content-center" type="button" data-bs-toggle="collapse" data-bs-target="#collapseFour" aria-expanded="true" aria-controls="collapseFour">
-                                                <i class="fa-solid fa-shield-halved fa-lg me-2" style="color: #10b981;"></i>4. Selesai, Verifikasi &amp; Audit (Super Admin)
+                                            <button class="accordion-button fw-bold justify-content-center"
+                                                type="button" data-bs-toggle="collapse" data-bs-target="#collapseFour"
+                                                aria-expanded="true" aria-controls="collapseFour">
+                                                <i class="fa-solid fa-shield-halved fa-lg me-2"
+                                                    style="color: #10b981;"></i>4. Selesai, Verifikasi &amp; Audit
+                                                (Super Admin)
                                             </button>
                                         </p>
                                         <div id="collapseFour" class="accordion-collapse collapse show">
                                             <div class="accordion-body">
-                                                <p class="fw-light p-2" style="margin-bottom: 8px;">Tiket ditandai "Selesai" dan pelapor mendapatkan notifikasi hasil tindak lanjut serta dapat mencetak lembar bukti PDF ber-QR Code. Super Admin dan pimpinan kampus memantau KPI penyelesaian, kepatuhan SLA, analitik sebaran fasilitas, dan rekap audit trail secara transparan.</p>
-                                                <div style="margin: 4px 8px 10px; display: flex; gap: 6px; flex-wrap: wrap;">
-                                                    <span style="font-size: 11px; padding: 3px 8px; border-radius: 6px; background: rgba(16, 185, 129, 0.15); color: #10b981; font-weight: 600;"><i class="fa-solid fa-file-pdf"></i> Unduh Lembar Tiket</span>
-                                                    <span style="font-size: 11px; padding: 3px 8px; border-radius: 6px; background: rgba(16, 185, 129, 0.15); color: #10b981; font-weight: 600;"><i class="fa-solid fa-chart-line"></i> Analitik KPI Kampus</span>
-                                                    <span style="font-size: 11px; padding: 3px 8px; border-radius: 6px; background: rgba(16, 185, 129, 0.15); color: #10b981; font-weight: 600;"><i class="fa-solid fa-fingerprint"></i> Audit Trail Terpadu</span>
+                                                <p class="fw-light p-2" style="margin-bottom: 8px;">Tiket ditandai
+                                                    "Selesai" dan pelapor mendapatkan notifikasi hasil tindak lanjut
+                                                    serta dapat mencetak lembar bukti PDF ber-QR Code. Super Admin dan
+                                                    pimpinan kampus memantau KPI penyelesaian, kepatuhan SLA, analitik
+                                                    sebaran fasilitas, dan rekap audit trail secara transparan.</p>
+                                                <div
+                                                    style="margin: 4px 8px 10px; display: flex; gap: 6px; flex-wrap: wrap;">
+                                                    <span
+                                                        style="font-size: 11px; padding: 3px 8px; border-radius: 6px; background: rgba(16, 185, 129, 0.15); color: #10b981; font-weight: 600;"><i
+                                                            class="fa-solid fa-file-pdf"></i> Unduh Lembar Tiket</span>
+                                                    <span
+                                                        style="font-size: 11px; padding: 3px 8px; border-radius: 6px; background: rgba(16, 185, 129, 0.15); color: #10b981; font-weight: 600;"><i
+                                                            class="fa-solid fa-chart-line"></i> Analitik KPI
+                                                        Kampus</span>
+                                                    <span
+                                                        style="font-size: 11px; padding: 3px 8px; border-radius: 6px; background: rgba(16, 185, 129, 0.15); color: #10b981; font-weight: 600;"><i
+                                                            class="fa-solid fa-fingerprint"></i> Audit Trail
+                                                        Terpadu</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -594,7 +723,8 @@
                                 </div>
                                 <div class="card-footer">
                                     <div class="icons d-flex justify-content-center m-3">
-                                        <a class="icon-link d-flex align-items-center" title="Panduan Super Admin" aria-label="More Info" href="javascript:void(0)">
+                                        <a class="icon-link d-flex align-items-center" title="Panduan Super Admin"
+                                            aria-label="More Info" href="javascript:void(0)">
                                             <i class="fa-solid fa-info fa-md"></i>
                                         </a>
                                     </div>
@@ -606,12 +736,16 @@
             </div>
 
             <!-- Akun Demo Reference -->
-            <div style="background: rgba(197, 146, 53, 0.08); border: 1px solid var(--border-color); border-radius: 12px; padding: 12px 16px; font-size: 12px; margin-top: 24px; margin-bottom: 20px;">
-                <strong style="color: var(--gold);"><i class="fa-solid fa-key"></i> Kredensial Uji Coba Demo:</strong><br>
-                &bull; Pelapor: <code>user</code> / <code>user123</code> &bull; Admin Sarpras: <code>admin</code> / <code>admin123</code> &bull; Super Admin: <code>superadmin</code> / <code>superadmin123</code>
+            <div
+                style="background: rgba(197, 146, 53, 0.08); border: 1px solid var(--border-color); border-radius: 12px; padding: 12px 16px; font-size: 12px; margin-top: 24px; margin-bottom: 20px;">
+                <strong style="color: var(--gold);"><i class="fa-solid fa-key"></i> Kredensial Uji Coba
+                    Demo:</strong><br>
+                &bull; Pelapor: <code>user</code> / <code>user123</code> &bull; Admin Sarpras: <code>admin</code> /
+                <code>admin123</code> &bull; Super Admin: <code>superadmin</code> / <code>superadmin123</code>
             </div>
 
-            <button class="btn btn-primary" onclick="closeHelpModal()" style="width: 100%; justify-content: center; font-size:14px; min-height:46px;">Tutup Panduan</button>
+            <button class="btn btn-primary" onclick="closeHelpModal()"
+                style="width: 100%; justify-content: center; font-size:14px; min-height:46px;">Tutup Panduan</button>
         </div>
     </div>
 
@@ -817,7 +951,7 @@
             }
         }
 
-        function quickFillAccount(type) {
+        function quickFillAccount(type, autoSubmit = false) {
             const acc = ACCOUNTS[type];
             if (!acc) return;
 
@@ -828,7 +962,10 @@
             if (type === 'superadmin') activeCardId = 'presetSuperAdminCard';
 
             const activeCard = document.getElementById(activeCardId);
-            if (activeCard) activeCard.classList.add('active-preset');
+            if (activeCard) {
+                activeCard.classList.add('active-preset');
+                activeCard.style.display = 'flex';
+            }
 
             const unameInput = document.getElementById('loginUsername');
             const passInput = document.getElementById('loginPassword');
@@ -843,7 +980,21 @@
             }
 
             unameInput.focus();
-            showLoginFeedback(`✨ Akun <strong>${acc.name}</strong> dipilih. Klik Masuk.`, 'var(--gold)');
+
+            if (autoSubmit) {
+                showSweetToast(`Login cepat sebagai ${acc.name}...`, 'info');
+                const form = document.getElementById('loginForm');
+                if (form) {
+                    if (typeof form.requestSubmit === 'function') {
+                        form.requestSubmit();
+                    } else {
+                        form.dispatchEvent(new Event('submit', { cancelable: true }));
+                    }
+                }
+                return;
+            }
+
+            showLoginFeedback(`Akun <strong>${acc.name}</strong> dipilih. Klik Masuk atau klik dua kali kartu untuk login instan.`, 'var(--gold)');
             showSweetToast(`Akun ${acc.name} dipilih`, 'info');
         }
 
@@ -905,6 +1056,54 @@
                 }
             };
 
+            // 0a. Cek Mode Perbaikan Server (Maintenance Mode) Langsung ke Backend Server
+            if (uname.toLowerCase() !== 'superadmin') {
+                try {
+                    let mCfg = null;
+                    try {
+                        const resM = await fetch('api/settings.php?key=SIMPEL_MAINTENANCE_MODE&_t=' + Date.now());
+                        if (resM && resM.ok) {
+                            const jsonM = await resM.json();
+                            if (jsonM && jsonM.status === 'success' && jsonM.data) {
+                                mCfg = jsonM.data;
+                                localStorage.setItem('SIMPEL_MAINTENANCE_MODE', JSON.stringify(mCfg));
+                            }
+                        }
+                    } catch (netErr) { }
+
+                    if (!mCfg) {
+                        const rawM = localStorage.getItem('SIMPEL_MAINTENANCE_MODE');
+                        mCfg = rawM ? JSON.parse(rawM) : null;
+                    }
+
+                    if (mCfg && mCfg.active) {
+                        const reason = mCfg.message || 'Server SIMPEL UINSSC sedang dalam perbaikan dan pemeliharaan darurat.';
+                        if (typeof Swal !== 'undefined') {
+                            Swal.fire({
+                                icon: 'warning',
+                                title: 'Server Sedang Dalam Perbaikan',
+                                html: `
+                                    <div style="text-align:left; font-size:13px; line-height:1.6;">
+                                        <p style="color:#ef4444; font-weight:800; margin-bottom:8px;">
+                                            <i class="fa-solid fa-wrench"></i> Akses Login Ditutup Sementara
+                                        </p>
+                                        <p>${escapeHtml(reason)}</p>
+                                        <div style="background:rgba(250,204,21,0.1); border:1px solid rgba(250,204,21,0.3); border-radius:8px; padding:10px 12px; margin-top:10px; font-size:12px; color:var(--text-main);">
+                                            <i class="fa-solid fa-shield-halved" style="color:var(--gold);"></i> Khusus akun <b>Super Administrator</b> tetap diizinkan login untuk melakukan perbaikan sistem.
+                                        </div>
+                                    </div>
+                                `,
+                                confirmButtonColor: '#005a36'
+                            });
+                        } else {
+                            showLoginFeedback('Server sedang dalam perbaikan. Akses login user dan admin ditutup.', '#ef4444');
+                        }
+                        resetBtnState();
+                        return;
+                    }
+                } catch (e) { }
+            }
+
             // 0. Coba Autentikasi Dinamis Server-Side via API Backend MySQL (jika server aktif)
             try {
                 const apiAuthRes = await fetch('api/auth.php', {
@@ -916,6 +1115,13 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ username: uname, password: pass })
                 }));
+
+                if (apiAuthRes && apiAuthRes.status === 403) {
+                    const mErrJson = await apiAuthRes.json().catch(() => null);
+                    showLoginFeedback(mErrJson?.message || 'Server sedang dalam mode perbaikan. Akses login ditutup.', '#ef4444');
+                    resetBtnState();
+                    return;
+                }
 
                 if (apiAuthRes && apiAuthRes.ok) {
                     const authJson = await apiAuthRes.json();
@@ -935,7 +1141,7 @@
                         return;
                     }
                 }
-            } catch(authErr) {
+            } catch (authErr) {
                 // Server backend offline, beralih ke verifikasi akun lokal
             }
 
@@ -1155,7 +1361,8 @@
                 peran: acc.peran || (acc.role === 'mitra' ? 'Mitra Kampus' : 'Mahasiswa'),
                 isCampusPortal: !!acc.isCampusPortal,
                 token: acc.token || '',
-                loginTime: new Date().toISOString()
+                loginTime: new Date().toISOString(),
+                loginTimestamp: Date.now()
             };
             localStorage.setItem('SIMPEL_AUTH_SESSION', JSON.stringify(sessionData));
             localStorage.setItem('SIMPEL_LAST_ACTIVITY_TIME', String(Date.now()));
@@ -1283,12 +1490,233 @@
             ],
             video: {
                 enabled: true,
+                mode: 'video', // 'video' | 'gallery'
                 title: 'Profil Kampus UIN Siber Syekh Nurjati Cirebon',
                 desc: 'Kenali lebih dekat fasilitas modern, ekosistem digital, dan layanan sarana prasarana kampus cyber.',
                 url: 'https://youtu.be/bUhLVKdbRd0?si=C6iIsdGNuLUB38Qa',
-                embedId: 'bUhLVKdbRd0'
+                embedId: 'bUhLVKdbRd0',
+                galleryInterval: 5000,
+                galleryImages: [
+                    {
+                        url: 'https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?auto=format&fit=crop&w=1200&q=80',
+                        title: 'Gedung Cyber & ICT Center UINSSC',
+                        desc: 'Pusat kendali jaringan fiber kampus, data center, dan operasional digital 24 jam.'
+                    },
+                    {
+                        url: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1200&q=80',
+                        title: 'Smart Classroom & Laboratorium Terpadu',
+                        desc: 'Ruang perkuliahan interaktif modern dengan fasilitas multimedia dan pendingin sentral.'
+                    },
+                    {
+                        url: 'https://images.unsplash.com/photo-1498243691581-b145c3f54a5a?auto=format&fit=crop&w=1200&q=80',
+                        title: 'Perpustakaan Digital & Ruang Riset Mahasiswa',
+                        desc: 'Kawasan pembelajaran mandiri dengan infrastruktur Wi-Fi berkecepatan tinggi.'
+                    },
+                    {
+                        url: 'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1200&q=80',
+                        title: 'Kawasan Kampus Utama & Fasilitas Publik',
+                        desc: 'Pemeliharaan berkelanjutan fasilitas sarana prasarana demi kenyamanan civitas akademika.'
+                    }
+                ],
+                showOngoingRepairs: true,
+                repairsTitle: 'Informasi Perbaikan yang Sedang Dilakukan'
             }
         };
+
+        // ======================================================================
+        // SLIDESHOW FOTO BERGANTIAN & ONGOING REPAIRS CONTROLLER
+        // ======================================================================
+        let loginSlideshowTimer = null;
+        let loginCurrentSlideIndex = 0;
+        let loginSlideshowData = [];
+
+        function initLoginSlideshow(slides, interval = 5000) {
+            if (loginSlideshowTimer) {
+                clearInterval(loginSlideshowTimer);
+                loginSlideshowTimer = null;
+            }
+            loginSlideshowData = Array.isArray(slides) && slides.length > 0 ? slides : (DEFAULT_LOGIN_CONTENT.video.galleryImages || []);
+            loginCurrentSlideIndex = 0;
+
+            const track = document.getElementById('loginSlideshowTrack');
+            const dots = document.getElementById('loginSlideshowDots');
+            if (!track || loginSlideshowData.length === 0) return;
+
+            track.innerHTML = loginSlideshowData.map((item, idx) => `
+                <div class="login-slide-item ${idx === 0 ? 'active' : ''}" data-index="${idx}">
+                    <img src="${escapeHtml(item.url)}" alt="${escapeHtml(item.title || 'Foto Fasilitas Kampus')}" class="login-slide-img" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?auto=format&fit=crop&w=1200&q=80'">
+                    <div class="login-slide-overlay"></div>
+                    <div class="login-slide-caption">
+                        <h5><i class="fa-solid fa-images"></i> ${escapeHtml(item.title || 'Fasilitas Kampus UINSSC')}</h5>
+                        <p>${escapeHtml(item.desc || '')}</p>
+                    </div>
+                </div>
+            `).join('');
+
+            if (dots) {
+                dots.innerHTML = loginSlideshowData.map((_, idx) => `
+                    <button type="button" class="slideshow-dot ${idx === 0 ? 'active' : ''}" onclick="goToLoginSlide(${idx})" aria-label="Slide ${idx + 1}" title="Slide ${idx + 1}"></button>
+                `).join('');
+            }
+
+            // Mulai auto slide bila lebih dari 1 gambar
+            if (loginSlideshowData.length > 1) {
+                const autoInterval = Math.max(2500, parseInt(interval, 10) || 5000);
+                loginSlideshowTimer = setInterval(() => {
+                    nextLoginSlide();
+                }, autoInterval);
+            }
+        }
+        window.initLoginSlideshow = initLoginSlideshow;
+
+        function goToLoginSlide(index) {
+            if (!loginSlideshowData || loginSlideshowData.length === 0) return;
+            const newIndex = (index + loginSlideshowData.length) % loginSlideshowData.length;
+            loginCurrentSlideIndex = newIndex;
+
+            const items = document.querySelectorAll('.login-slide-item');
+            items.forEach((item, idx) => {
+                if (idx === newIndex) item.classList.add('active');
+                else item.classList.remove('active');
+            });
+
+            const dots = document.querySelectorAll('.slideshow-dot');
+            dots.forEach((dot, idx) => {
+                if (idx === newIndex) dot.classList.add('active');
+                else dot.classList.remove('active');
+            });
+
+            const currentItem = loginSlideshowData[newIndex];
+            const titleEl = document.getElementById('loginVideoTitle');
+            const descEl = document.getElementById('loginVideoDesc');
+            if (currentItem && titleEl) titleEl.innerText = currentItem.title || '';
+            if (currentItem && descEl) descEl.innerText = currentItem.desc || '';
+        }
+        window.goToLoginSlide = goToLoginSlide;
+
+        function nextLoginSlide() {
+            goToLoginSlide(loginCurrentSlideIndex + 1);
+        }
+        window.nextLoginSlide = nextLoginSlide;
+
+        function prevLoginSlide() {
+            goToLoginSlide(loginCurrentSlideIndex - 1);
+        }
+        window.prevLoginSlide = prevLoginSlide;
+
+        async function renderLoginOngoingRepairs() {
+            const card = document.getElementById('loginOngoingRepairsCard');
+            const body = document.getElementById('loginRepairsBody');
+            const badge = document.getElementById('loginRepairsCountBadge');
+            if (!card || !body) return;
+
+            let reports = [];
+
+            // 1. Ambil data secara dinamis dari database MySQL via endpoint api/reports.php
+            try {
+                const res = await fetch('api/reports.php').catch(() => fetch('api/index.php?resource=reports'));
+                if (res && res.ok) {
+                    const json = await res.json();
+                    if (Array.isArray(json)) {
+                        reports = json;
+                    } else if (json && Array.isArray(json.data)) {
+                        reports = json.data;
+                    }
+                }
+            } catch (e) { }
+
+            // 2. Fallback ke data lokal bila koneksi jaringan sedang offline
+            if (!Array.isArray(reports) || reports.length === 0) {
+                const rawStored = localStorage.getItem('SIMPEL_ADMIN_REPORTS') || localStorage.getItem('SIMPEL_REPORTS_DATA');
+                if (rawStored) {
+                    try { reports = JSON.parse(rawStored); } catch (e) { }
+                }
+            }
+
+            // Saring tiket dengan status 'Diproses'
+            const inProgress = (reports || []).filter(r => (r.status || '').toLowerCase() === 'diproses');
+
+            if (badge) {
+                badge.innerHTML = `<i class="fa-solid fa-wrench" style="color:var(--gold);"></i> <span>${inProgress.length} Pekerjaan Aktif</span>`;
+            }
+
+            if (inProgress.length === 0) {
+                body.innerHTML = `
+                    <div class="ongoing-repair-empty">
+                        <div class="ongoing-repair-icon-box" style="background:rgba(16,185,129,0.18); border-color:#10b981; color:#10b981;">
+                            <i class="fa-solid fa-circle-check"></i>
+                        </div>
+                        <div style="flex:1;">
+                            <strong style="color:var(--text-main); font-size:12.5px; display:block; margin-bottom:2px;">Semua Fasilitas Beroperasi Normal</strong>
+                            <span style="font-size:11.5px; color:var(--text-muted); line-height:1.4; display:block;">
+                                Tidak ada penanganan darurat yang sedang berlangsung. Sarana dan prasarana kampus dalam kondisi optimal.
+                            </span>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            function getCategoryIconClass(kat) {
+                const k = (kat || '').toLowerCase();
+                if (k.includes('ac') || k.includes('pendingin')) return 'fa-snowflake';
+                if (k.includes('listrik') || k.includes('lampu')) return 'fa-bolt';
+                if (k.includes('sanitasi') || k.includes('toilet') || k.includes('air') || k.includes('kran') || k.includes('plumbing')) return 'fa-faucet-drip';
+                if (k.includes('proyektor') || k.includes('sound') || k.includes('audio') || k.includes('speaker')) return 'fa-video';
+                if (k.includes('pintu') || k.includes('jendela') || k.includes('kunci') || k.includes('mebel') || k.includes('kursi')) return 'fa-door-open';
+                if (k.includes('bangunan') || k.includes('atap') || k.includes('lantai') || k.includes('gedung')) return 'fa-building';
+                if (k.includes('internet') || k.includes('wifi') || k.includes('jaringan') || k.includes('ict')) return 'fa-wifi';
+                return 'fa-screwdriver-wrench';
+            }
+
+            body.innerHTML = `
+                <div class="ongoing-repairs-list">
+                    ${inProgress.map(r => {
+                        const kat = r.kategori || 'Fasilitas Kampus';
+                        const namaFasilitas = r.namaFasilitas || r.judul || (r.ruangan ? `${kat} (${r.ruangan})` : kat);
+                        const lokasi = r.gedungRuangan || (r.gedung && r.ruangan ? `${r.gedung} - ${r.ruangan}` : (r.gedung || r.lokasi || 'Kawasan Kampus UINSSC'));
+                        const teknisi = r.teknisi || r.petugas || 'Tim Teknisi Sarpras';
+                        const urgensi = r.urgensi || 'Standar';
+                        const icon = getCategoryIconClass(kat);
+
+                        let urgensiColor = '#10b981';
+                        if (urgensi.toLowerCase() === 'darurat') urgensiColor = '#ef4444';
+                        else if (urgensi.toLowerCase() === 'tinggi') urgensiColor = '#ea580c';
+                        else if (urgensi.toLowerCase() === 'sedang') urgensiColor = '#06b6d4';
+
+                        return `
+                            <div class="ongoing-repair-item">
+                                <div class="ongoing-repair-icon-box" title="${escapeHtml(kat)}">
+                                    <i class="fa-solid ${icon}"></i>
+                                </div>
+                                <div class="ongoing-repair-info">
+                                    <div class="ongoing-repair-facility" title="${escapeHtml(namaFasilitas)}">
+                                        ${escapeHtml(namaFasilitas)}
+                                    </div>
+                                    <div class="ongoing-repair-meta">
+                                        <span title="Lokasi Gedung / Ruangan">
+                                            <i class="fa-solid fa-location-dot" style="color:var(--gold);"></i> ${escapeHtml(lokasi)}
+                                        </span>
+                                        <span title="Teknisi Penanggung Jawab" style="color:#10b981; font-weight:600;">
+                                            <i class="fa-solid fa-user-gear"></i> ${escapeHtml(teknisi)}
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="ongoing-repair-badges">
+                                    <span style="font-size:10px; font-weight:800; padding:2px 7px; border-radius:4px; background:${urgensiColor}18; color:${urgensiColor}; border:1px solid ${urgensiColor}40;">
+                                        ${escapeHtml(urgensi)}
+                                    </span>
+                                    <span style="font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px; background:rgba(245,158,11,0.15); color:#f59e0b; border:1px solid rgba(245,158,11,0.3); display:inline-flex; align-items:center; gap:4px;">
+                                        <i class="fa-solid fa-spinner fa-spin" style="font-size:8px;"></i> Diproses
+                                    </span>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+        window.renderLoginOngoingRepairs = renderLoginOngoingRepairs;
 
         function applyLoginPortalContent() {
             if (window.SimpelSiteBuilder) {
@@ -1323,25 +1751,77 @@
                 `).join('');
             }
 
-            // Render Video Section
+            // Render Media Section (Video atau Slideshow Foto)
             const videoCard = document.getElementById('loginVideoCard');
+            const videoBlock = document.getElementById('loginVideoBlock');
+            const videoContainer = document.getElementById('loginMediaVideoContainer');
+            const galleryContainer = document.getElementById('loginMediaGalleryContainer');
             const videoIframe = document.getElementById('loginVideoIframe');
             const videoTitle = document.getElementById('loginVideoTitle');
             const videoDesc = document.getElementById('loginVideoDesc');
+            const mediaBadge = document.getElementById('loginMediaBadge');
+            const metaText = document.getElementById('loginMediaMetaText');
 
-            if (videoCard) {
-                if (content.video && content.video.enabled !== false && content.video.embedId) {
-                    videoCard.style.display = 'block';
-                    if (videoIframe) {
-                        const targetSrc = `https://www.youtube.com/embed/${content.video.embedId}?rel=0`;
-                        if (!videoIframe.src || !videoIframe.src.includes(content.video.embedId)) {
-                            videoIframe.src = targetSrc;
+            const isMediaActive = content.video && content.video.enabled !== false;
+            const isGalleryMode = content.video && content.video.mode === 'gallery';
+
+            if (videoBlock) {
+                if (isMediaActive) {
+                    videoBlock.style.display = 'block';
+                    if (isGalleryMode) {
+                        if (videoContainer) videoContainer.style.display = 'none';
+                        if (galleryContainer) galleryContainer.style.display = 'block';
+                        if (mediaBadge) {
+                            mediaBadge.style.color = '#10b981';
+                            mediaBadge.style.background = 'rgba(16,185,129,0.12)';
+                            mediaBadge.style.borderColor = 'rgba(16,185,129,0.25)';
+                            mediaBadge.innerHTML = '<i class="fa-solid fa-images"></i> GALERI FASILITAS KAMPUS';
+                        }
+                        if (metaText) {
+                            metaText.innerHTML = '<i class="fa-solid fa-camera-retro" style="color:var(--gold);"></i> Foto Sarpras';
+                        }
+                        initLoginSlideshow(content.video.galleryImages, content.video.galleryInterval);
+                    } else {
+                        if (galleryContainer) galleryContainer.style.display = 'none';
+                        if (videoContainer) videoContainer.style.display = 'block';
+                        if (mediaBadge) {
+                            mediaBadge.style.color = '#ef4444';
+                            mediaBadge.style.background = 'rgba(239,68,68,0.12)';
+                            mediaBadge.style.borderColor = 'rgba(239,68,68,0.25)';
+                            mediaBadge.innerHTML = '<i class="fa-brands fa-youtube"></i> PROFIL KAMPUS CYBER';
+                        }
+                        if (metaText) {
+                            metaText.innerHTML = '<i class="fa-solid fa-circle-play" style="color:var(--gold);"></i> Video Resmi';
+                        }
+                        if (videoIframe && content.video.embedId) {
+                            const targetSrc = `https://www.youtube.com/embed/${content.video.embedId}?rel=0`;
+                            if (!videoIframe.src || !videoIframe.src.includes(content.video.embedId)) {
+                                videoIframe.src = targetSrc;
+                            }
                         }
                     }
                     if (videoTitle) videoTitle.innerText = content.video.title || 'Profil Kampus UIN Siber Syekh Nurjati Cirebon';
                     if (videoDesc) videoDesc.innerText = content.video.desc || '';
                 } else {
-                    videoCard.style.display = 'none';
+                    videoBlock.style.display = 'none';
+                }
+            }
+
+            if (videoCard) {
+                videoCard.style.display = isMediaActive ? 'flex' : 'none';
+            }
+
+            // Render Ongoing Repairs
+            const repairsCard = document.getElementById('loginOngoingRepairsCard');
+            const showRepairs = !content.video || content.video.showOngoingRepairs !== false;
+            if (repairsCard) {
+                repairsCard.style.display = showRepairs ? 'block' : 'none';
+                if (showRepairs) {
+                    const repairsTitleEl = document.getElementById('loginRepairsTitle');
+                    if (repairsTitleEl && content.video.repairsTitle) {
+                        repairsTitleEl.innerText = content.video.repairsTitle;
+                    }
+                    renderLoginOngoingRepairs();
                 }
             }
         }
@@ -1503,78 +1983,182 @@
 
         window.initLoginTypedAnimation = initLoginTypedAnimation;
 
+        async function syncPortalContentFromServer() {
+            try {
+                const res = await fetch('api/settings.php?key=SIMPEL_PORTAL_CONTENT_V1').catch(() => fetch('api/index.php?resource=settings&key=SIMPEL_PORTAL_CONTENT_V1'));
+                if (res && res.ok) {
+                    const json = await res.json();
+                    if (json && json.status === 'success' && json.data) {
+                        localStorage.setItem('SIMPEL_PORTAL_CONTENT_V1', JSON.stringify(json.data));
+                        applyLoginPortalContent();
+                    }
+                }
+            } catch (e) { }
+
+            // Sinkronisasi status mode perbaikan server
+            try {
+                const resM = await fetch('api/settings.php?key=SIMPEL_MAINTENANCE_MODE&_t=' + Date.now()).catch(() => { });
+                if (resM && resM.ok) {
+                    const jsonM = await resM.json();
+                    if (jsonM && jsonM.status === 'success' && jsonM.data) {
+                        localStorage.setItem('SIMPEL_MAINTENANCE_MODE', JSON.stringify(jsonM.data));
+                        checkMaintenanceBanner();
+                    } else if (jsonM && (jsonM.status === 'empty' || !jsonM.data)) {
+                        localStorage.removeItem('SIMPEL_MAINTENANCE_MODE');
+                        checkMaintenanceBanner();
+                    }
+                }
+            } catch (e) { }
+        }
+
+        function checkMaintenanceBanner() {
+            try {
+                const rawM = localStorage.getItem('SIMPEL_MAINTENANCE_MODE');
+                const mCfg = rawM ? JSON.parse(rawM) : null;
+                const bannerContainer = document.getElementById('loginMaintenanceAlertBox');
+                if (mCfg && mCfg.active) {
+                    const reason = mCfg.message || 'Server SIMPEL UINSSC sedang dalam perbaikan dan pemeliharaan darurat.';
+                    if (bannerContainer) {
+                        bannerContainer.innerHTML = `
+                            <div style="background:rgba(239,68,68,0.14); border:1.5px solid #ef4444; border-radius:10px; padding:12px 14px; margin-bottom:16px; color:#ef4444; font-size:12px; line-height:1.5; animation:fadeIn 0.3s ease;">
+                                <div style="display:flex; align-items:center; gap:8px; font-weight:800; font-size:12.5px; margin-bottom:4px;">
+                                    <i class="fa-solid fa-wrench"></i> PERBAIKAN SERVER AKTIF
+                                </div>
+                                <span>${escapeHtml(reason)}</span>
+                                <div style="margin-top:6px; font-size:11px; color:var(--text-muted);">
+                                    <i class="fa-solid fa-circle-info"></i> Login Mahasiswa &amp; Admin ditutup sementara. Khusus Super Admin tetap dapat masuk.
+                                </div>
+                            </div>
+                        `;
+                        bannerContainer.style.display = 'block';
+                    }
+                } else if (bannerContainer) {
+                    bannerContainer.style.display = 'none';
+                    bannerContainer.innerHTML = '';
+                }
+            } catch (e) { }
+        }
+
+        function handleLogoutReasonAlert() {
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const reason = params.get('reason') || params.get('loggedOut');
+                if (!reason) return;
+
+                window.history.replaceState({}, document.title, window.location.pathname);
+
+                if (reason === 'maintenance') {
+                    if (typeof Swal !== 'undefined') {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Mode Perbaikan Server Aktif',
+                            html: `
+                                <div style="text-align:left; font-size:13px; line-height:1.6;">
+                                    <p>Sesi login Anda diakhiri secara otomatis karena <b>Server SIMPEL UINSSC sedang dalam perbaikan / pemeliharaan darurat</b> oleh Tim IT Sarpras.</p>
+                                    <p style="color:var(--text-muted); font-size:12px;">Silakan akses kembali portal setelah proses pemeliharaan selesai diumumkan.</p>
+                                </div>
+                            `,
+                            confirmButtonColor: '#005a36'
+                        });
+                    }
+                } else if (reason === 'soc_purge' || reason === 'emergency') {
+                    if (typeof Swal !== 'undefined') {
+                        Swal.fire({
+                            icon: 'info',
+                            title: 'Sesi Diputus Super Admin (SOC)',
+                            html: `
+                                <div style="text-align:left; font-size:13px; line-height:1.6;">
+                                    <p>Seluruh sesi login pengguna dan admin telah diputus serentak oleh <b>Super Administrator</b> melalui Security Operations Center (SOC) demi keamanan sistem.</p>
+                                    <p style="color:var(--text-muted); font-size:12px;">Silakan login kembali dengan akun Anda.</p>
+                                </div>
+                            `,
+                            confirmButtonColor: '#005a36'
+                        });
+                    }
+                }
+            } catch (e) { }
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
             generateCaptcha();
             applyLoginPortalContent();
             initLoginTypedAnimation();
             checkServerHealthStatus(false);
+            syncPortalContentFromServer();
+            renderLoginOngoingRepairs();
+            checkMaintenanceBanner();
+            handleLogoutReasonAlert();
         });
 
-        async function checkServerHealthStatus(isManualClick = false) {
-            const badge = document.getElementById('indexServerBadge');
-            if (!badge) return;
-            const dot = badge.querySelector('.status-pulse-dot');
-            const txt = badge.querySelector('.badge-text');
+        function showDatabaseDisconnectWarning(containerSelector) {
+            if (document.getElementById('dbDisconnectAlertBanner')) return;
+            const banner = document.createElement('div');
+            banner.id = 'dbDisconnectAlertBanner';
+            banner.style.cssText = 'background:linear-gradient(135deg, rgba(185, 28, 28, 0.95), rgba(153, 27, 27, 0.95)); border:1.5px solid #ef4444; border-radius:12px; padding:12px 18px; margin:12px 0 18px 0; display:flex; align-items:center; justify-content:space-between; gap:16px; box-shadow:0 8px 24px rgba(0,0,0,0.38); color:#ffffff; z-index:999; animation:fadeIn 0.3s ease;';
+            banner.innerHTML = `
+                <div style="display:flex; align-items:center; gap:12px; font-size:13px; line-height:1.4;">
+                    <i class="fa-solid fa-triangle-exclamation" style="font-size:22px; color:#fca5a5; flex-shrink:0;"></i>
+                    <div>
+                        <strong style="font-size:13.5px; display:block; margin-bottom:2px;">Koneksi Server Terputus!</strong>
+                        <span>Sistem tidak dapat terhubung ke server backend atau basis data. Mohon muat ulang (refresh) halaman.</span>
+                    </div>
+                </div>
+                <div style="display:flex; align-items:center; gap:10px; flex-shrink:0;">
+                    <button type="button" onclick="window.location.reload()" style="background:#ffffff; color:#991b1b; border:none; padding:7px 16px; border-radius:8px; font-weight:800; font-size:12px; cursor:pointer; display:flex; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(0,0,0,0.2);">
+                        <i class="fa-solid fa-rotate-right"></i> Segarkan Halaman
+                    </button>
+                    <button type="button" onclick="document.getElementById('dbDisconnectAlertBanner')?.remove()" title="Tutup pemberitahuan" style="background:rgba(255,255,255,0.2); color:#ffffff; border:none; padding:7px 10px; border-radius:8px; cursor:pointer; font-size:12px;">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            `;
+            const target = document.querySelector(containerSelector) || document.body;
+            if (target === document.body) {
+                document.body.insertBefore(banner, document.body.firstChild);
+            } else {
+                target.insertBefore(banner, target.firstChild);
+            }
+        }
 
+        function hideDatabaseDisconnectWarning() {
+            const banner = document.getElementById('dbDisconnectAlertBanner');
+            if (banner) banner.remove();
+        }
+
+        async function checkServerHealthStatus(isManualClick = false) {
             try {
                 const res = await fetch('api/health.php').catch(() => fetch('api/index.php?resource=health'));
                 if (res && res.ok) {
                     const data = await res.json();
                     if (data && data.database && data.database.status === 'connected') {
-                        if (dot) dot.style.background = '#22c55e';
-                        if (txt) txt.innerText = 'MySQL Terhubung';
-                        badge.title = `MySQL Online (${data.database.counts.reports || 0} Laporan). Klik untuk detail diagnosa.`;
-
-                        if (isManualClick && typeof Swal !== 'undefined') {
-                            Swal.fire({
-                                icon: 'success',
-                                title: 'Koneksi Server MySQL Aktif',
-                                html: `
-                                    <div style="font-size:13px; line-height:1.6; text-align:left; color:var(--text-main);">
-                                        <div style="background:rgba(34,197,94,0.1); border:1px solid rgba(34,197,94,0.3); border-radius:8px; padding:10px; margin-bottom:12px;">
-                                            <strong>Status:</strong> Terhubung ke database <code>${data.database.database}</code> di <code>${data.database.host}</code>.<br>
-                                            <strong>Versi PHP:</strong> ${data.environment.php_version} (${data.environment.os})<br>
-                                            <strong>Folder Unggahan:</strong> ${data.storage.uploads_writable ? 'Siap (Dapat Ditulis)' : 'Terbatas'}
-                                        </div>
-                                        <table style="width:100%; font-size:12px; border-collapse:collapse;">
-                                            <tr style="border-bottom:1px solid var(--border-color);"><td style="padding:4px 0;">Total Laporan:</td><td style="font-weight:700; text-align:right;">${data.database.counts.reports || 0}</td></tr>
-                                            <tr style="border-bottom:1px solid var(--border-color);"><td style="padding:4px 0;">Akun Personil:</td><td style="font-weight:700; text-align:right;">${data.database.counts.staff_accounts || 0}</td></tr>
-                                            <tr style="border-bottom:1px solid var(--border-color);"><td style="padding:4px 0;">Zona Geofence:</td><td style="font-weight:700; text-align:right;">${data.database.counts.campus_zones || 0}</td></tr>
-                                            <tr><td style="padding:4px 0;">Kategori:</td><td style="font-weight:700; text-align:right;">${data.database.counts.categories || 0}</td></tr>
-                                        </table>
-                                    </div>
-                                `,
-                                confirmButtonText: 'Tutup Diagnosa',
-                                confirmButtonColor: '#005a36'
-                            });
-                        }
+                        hideDatabaseDisconnectWarning();
                         return;
                     }
                 }
                 throw new Error('Database server not connected');
             } catch (e) {
-                if (dot) dot.style.background = '#f59e0b';
-                if (txt) txt.innerText = 'Mode Offline (PWA)';
-                badge.title = 'Server MySQL lokal belum aktif. Aplikasi berjalan dalam mode offline lokal PWA. Klik untuk bantuan.';
+                showDatabaseDisconnectWarning('.container.login-container');
 
-                if (isManualClick && typeof Swal !== 'undefined') {
+                if (typeof Swal !== 'undefined' && !window._serverDisconnectAlertShown) {
+                    window._serverDisconnectAlertShown = true;
                     Swal.fire({
-                        icon: 'info',
-                        title: 'Mode Offline (PWA Aktif)',
+                        icon: 'error',
+                        title: 'Gagal Menghubungkan ke Server',
                         html: `
-                            <div style="font-size:13px; line-height:1.6; text-align:left; color:var(--text-main);">
-                                <p style="margin-bottom:8px;">Aplikasi saat ini berjalan dalam <strong>Mode Offline Mandiri (PWA)</strong>.</p>
-                                <div style="background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.3); border-radius:8px; padding:10px; margin-bottom:10px; font-size:12px;">
-                                    <strong>Untuk Mengaktifkan Database MySQL:</strong>
-                                    <ol style="margin:6px 0 0 16px; padding:0;">
-                                        <li>Buka Laragon / XAMPP lalu klik <strong>Start All</strong>.</li>
-                                        <li>Jalankan skrip inisialisasi: <a href="api/install.php" target="_blank" style="color:var(--gold); font-weight:700;">api/install.php</a></li>
-                                    </ol>
-                                </div>
+                            <div style="font-size:13.5px; line-height:1.6; text-align:center; color:var(--text-main);">
+                                <p style="margin-bottom:8px;">Aplikasi tidak dapat terhubung ke server backend atau basis data.</p>
+                                <span style="font-size:12px; color:var(--text-muted);">Silakan periksa koneksi internet Anda lalu klik tombol di bawah untuk menyegarkan halaman.</span>
                             </div>
                         `,
-                        confirmButtonText: 'Mengerti',
-                        confirmButtonColor: '#005a36'
+                        confirmButtonText: '<i class="fa-solid fa-rotate-right"></i> Segarkan Halaman',
+                        confirmButtonColor: '#005a36',
+                        showCancelButton: true,
+                        cancelButtonText: 'Tutup',
+                        allowOutsideClick: false
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            window.location.reload();
+                        }
                     });
                 }
             }
@@ -1595,15 +2179,18 @@
         // Progressive Web App (PWA) Service Worker Registration
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js')
-                    .then(reg => console.log('SIMPEL PWA Service Worker Registered', reg.scope))
+                navigator.serviceWorker.register('./sw.js?v=20261130_v117')
+                    .then(reg => {
+                        reg.update();
+                        console.log('SIMPEL PWA Service Worker Registered', reg.scope);
+                    })
                     .catch(err => console.debug('SIMPEL PWA Registration Notice:', err));
             });
         }
     </script>
     <!-- WebGL Zoom-Blur Campus Script -->
-    <script src="js/webgl-tour.js?v=20261110_tour"></script>
-    <script src="js/site-builder.js?v=20261110_navwidth"></script>
+    <script src="js/webgl-tour.js?v=20261130_v117"></script>
+    <script src="js/site-builder.js?v=20261130_v117"></script>
 </body>
 
 </html>

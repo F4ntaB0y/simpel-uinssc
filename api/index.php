@@ -35,6 +35,12 @@ switch ($resource) {
         require_once __DIR__ . '/zones.php';
         break;
 
+    case 'settings':
+    case 'layout':
+    case 'config':
+        require_once __DIR__ . '/settings.php';
+        break;
+
     case 'categories':
     case 'kategori':
         require_once __DIR__ . '/categories.php';

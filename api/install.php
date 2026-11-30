@@ -10,27 +10,45 @@
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 
+$lockFile = __DIR__ . '/../config/install.lock';
+if (file_exists($lockFile)) {
+    http_response_code(403);
+    echo json_encode([
+        'status' => 'forbidden',
+        'message' => 'Keamanan: Skrip instalasi telah dikunci (install.lock aktif). Hapus berkas config/install.lock jika ingin menjalankan ulang.'
+    ]);
+    exit;
+}
+
 require_once __DIR__ . '/../config/database.php';
 
 try {
-    // 1. Hubungkan ke MySQL Server tanpa memilih database terlebih dahulu
-    $rootDsn = "mysql:host=" . DB_HOST . ";charset=" . DB_CHARSET;
-    $pdoRoot = new PDO($rootDsn, DB_USER, DB_PASS, [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
-    ]);
-
-    // 2. Buat database db_simpel_uinssc jika belum ada
-    $pdoRoot->exec("CREATE DATABASE IF NOT EXISTS `" . DB_NAME . "` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-
-    // 3. Hubungkan ke database db_simpel_uinssc
-    $dbPdo = getPdoConnection();
+    // 1. Hubungkan langsung ke database db_simpel_uinssc
+    try {
+        $dbPdo = getPdoConnection();
+    } catch (PDOException $eDirect) {
+        // Jika database belum ada, coba buat database (untuk mode root lokal)
+        try {
+            $rootDsn = "mysql:host=" . DB_HOST . ";charset=" . DB_CHARSET;
+            $pdoRoot = new PDO($rootDsn, 'root', '', [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
+            ]);
+            $pdoRoot->exec("CREATE DATABASE IF NOT EXISTS `" . DB_NAME . "` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+            $dbPdo = getPdoConnection();
+        } catch (Exception $eRoot) {
+            throw new PDOException("Koneksi basis data gagal: " . $eDirect->getMessage());
+        }
+    }
 
     // 4. Baca berkas skema schema.sql
     $schemaPath = __DIR__ . '/../schema.sql';
     if (!file_exists($schemaPath)) {
         http_response_code(500);
-        echo json_encode([
+        // 6. Buat berkas gembok instalasi demi keamanan data produksi
+    @file_put_contents($lockFile, "Instalasi selesai pada " . date('Y-m-d H:i:s'));
+
+    echo json_encode([
             'status' => 'error',
             'message' => 'Berkas schema.sql tidak ditemukan di direktori root proyek.'
         ]);
@@ -56,6 +74,9 @@ try {
     if (!is_dir($uploadDir)) {
         @mkdir($uploadDir, 0755, true);
     }
+
+    // 6. Buat berkas gembok instalasi demi keamanan data produksi
+    @file_put_contents($lockFile, "Instalasi selesai pada " . date('Y-m-d H:i:s'));
 
     echo json_encode([
         'status' => 'success',

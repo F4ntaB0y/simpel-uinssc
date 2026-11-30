@@ -71,6 +71,18 @@
     min-width: 0;
 }
 
+.sidebar-brand .brand-icon {
+    width: 44px;
+    height: 44px;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    flex-shrink: 0;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.25));
+}
+
 .btn-sidebar-toggle {
     background: var(--gold-light);
     border: 1px solid var(--border-color);
@@ -252,6 +264,246 @@
     background: #fee2e2;
     color: #b91c1c;
     border-color: #ef4444;
+}
+
+/* Sidebar Status Card: Admin Role & MySQL Health (Under Logo) */
+.sidebar-status-card {
+    padding: 12px;
+    margin: 4px 12px 14px;
+    background: rgba(15, 23, 42, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    transition: all 0.25s ease;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+[data-theme="light"] .sidebar-status-card {
+    background: #f8fafc;
+    border-color: rgba(0, 0, 0, 0.08);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+}
+
+/* User Profile Row */
+.sidebar-user-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 2px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.sidebar-user-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 14px;
+    transition: all 0.25s ease;
+}
+
+.sidebar-user-avatar.role-superadmin {
+    background: linear-gradient(135deg, rgba(197, 146, 53, 0.22) 0%, rgba(161, 98, 7, 0.12) 100%);
+    border: 1px solid rgba(197, 146, 53, 0.45);
+    color: var(--gold);
+}
+
+.sidebar-user-avatar.role-admin {
+    background: linear-gradient(135deg, rgba(45, 212, 191, 0.22) 0%, rgba(20, 184, 166, 0.12) 100%);
+    border: 1px solid rgba(45, 212, 191, 0.4);
+    color: #2dd4bf;
+}
+
+[data-theme="light"] .sidebar-user-avatar.role-superadmin {
+    background: #fef3c7;
+    border-color: #fde68a;
+    color: #92400e;
+}
+
+[data-theme="light"] .sidebar-user-avatar.role-admin {
+    background: #ccfbf1;
+    border-color: #99f6e4;
+    color: #0f766e;
+}
+
+.sidebar-user-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+    justify-content: center;
+    line-height: 1.25;
+}
+
+.sidebar-user-role {
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--gold);
+}
+
+.sidebar-user-row.role-superadmin .sidebar-user-role {
+    color: var(--gold);
+}
+
+.sidebar-user-row.role-admin .sidebar-user-role {
+    color: #2dd4bf;
+}
+
+[data-theme="light"] .sidebar-user-row.role-superadmin .sidebar-user-role {
+    color: #854d0e;
+}
+
+[data-theme="light"] .sidebar-user-row.role-admin .sidebar-user-role {
+    color: #0f766e;
+}
+
+.sidebar-user-handle {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+}
+
+/* Scope Pill */
+.sidebar-scope-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 6px 9px;
+    border-radius: 7px;
+    width: 100%;
+    box-sizing: border-box;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #cbd5e1;
+    line-height: 1.3;
+}
+
+.sidebar-scope-pill i {
+    font-size: 11px;
+    flex-shrink: 0;
+}
+
+.sidebar-scope-pill.role-superadmin {
+    border-color: rgba(197, 146, 53, 0.35) !important;
+    background: rgba(197, 146, 53, 0.12) !important;
+    color: #f6d27e !important;
+}
+.sidebar-scope-pill.role-superadmin i {
+    color: var(--gold);
+}
+
+.sidebar-scope-pill.role-admin {
+    border-color: rgba(45, 212, 191, 0.25) !important;
+    background: rgba(45, 212, 191, 0.08) !important;
+    color: #99f6e4 !important;
+}
+.sidebar-scope-pill.role-admin i {
+    color: #2dd4bf;
+}
+
+[data-theme="light"] .sidebar-scope-pill.role-superadmin {
+    background: #fef3c7 !important;
+    border-color: #fde68a !important;
+    color: #92400e !important;
+}
+[data-theme="light"] .sidebar-scope-pill.role-superadmin i {
+    color: #92400e !important;
+}
+[data-theme="light"] .sidebar-scope-pill.role-admin {
+    background: #f0fdfa !important;
+    border-color: #ccfbf1 !important;
+    color: #134e4a !important;
+}
+
+#adminWilayahPillText {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Server Status Badge */
+.sidebar-server-badge {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 6px 9px;
+    border-radius: 7px;
+    width: 100%;
+    box-sizing: border-box;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    background: rgba(34, 197, 94, 0.08);
+    border: 1px solid rgba(34, 197, 94, 0.25);
+    color: #22c55e;
+}
+
+[data-theme="light"] .sidebar-server-badge {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+    color: #15803d;
+}
+
+.sidebar-server-left {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+}
+
+.sidebar-server-badge .badge-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #22c55e;
+    flex-shrink: 0;
+    box-shadow: 0 0 6px rgba(34, 197, 94, 0.55);
+    animation: serverPulse 2.5s infinite;
+}
+
+@keyframes serverPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.65; transform: scale(0.9); }
+}
+
+.sidebar-server-refresh {
+    font-size: 10px;
+    opacity: 0.6;
+    transition: transform 0.3s ease, opacity 0.2s ease;
+    flex-shrink: 0;
+}
+
+.sidebar-server-badge:hover .sidebar-server-refresh {
+    opacity: 1;
+    transform: rotate(180deg);
+}
+
+.sidebar-server-badge:hover {
+    filter: brightness(1.12);
+    border-color: rgba(34, 197, 94, 0.4);
+}
+
+.admin-wrapper.sidebar-collapsed .sidebar-status-card {
+    display: none !important;
 }
 
 /* Collapsed State for Sidebar (Desktop) */
@@ -453,10 +705,29 @@
     flex-shrink: 0;
 }
 
-.icon-blue { background: rgba(212, 163, 67, 0.16); color: var(--gold); border: 1px solid rgba(212, 163, 67, 0.28); }
-.icon-amber { background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.28); }
-.icon-cyan { background: rgba(14, 165, 233, 0.15); color: #0ea5e9; border: 1px solid rgba(14, 165, 233, 0.28); }
-.icon-emerald { background: rgba(16, 185, 129, 0.16); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.28); }
+.icon-blue {
+    background: rgba(212, 163, 67, 0.16);
+    color: var(--gold);
+    border: 1px solid rgba(212, 163, 67, 0.28);
+}
+
+.icon-amber {
+    background: rgba(245, 158, 11, 0.15);
+    color: #f59e0b;
+    border: 1px solid rgba(245, 158, 11, 0.28);
+}
+
+.icon-cyan {
+    background: rgba(14, 165, 233, 0.15);
+    color: #0ea5e9;
+    border: 1px solid rgba(14, 165, 233, 0.28);
+}
+
+.icon-emerald {
+    background: rgba(16, 185, 129, 0.16);
+    color: #10b981;
+    border: 1px solid rgba(16, 185, 129, 0.28);
+}
 
 .kpi-box-info {
     display: flex;
@@ -597,10 +868,25 @@
     gap: 5px;
 }
 
-.badge-Diajukan { background: var(--status-pending-bg); color: var(--status-pending-text); }
-.badge-Diproses { background: var(--status-proses-bg); color: var(--status-proses-text); }
-.badge-Selesai { background: var(--status-selesai-bg); color: var(--status-selesai-text); }
-.badge-Ditolak { background: var(--status-ditolak-bg); color: var(--status-ditolak-text); }
+.badge-Diajukan {
+    background: var(--status-pending-bg);
+    color: var(--status-pending-text);
+}
+
+.badge-Diproses {
+    background: var(--status-proses-bg);
+    color: var(--status-proses-text);
+}
+
+.badge-Selesai {
+    background: var(--status-selesai-bg);
+    color: var(--status-selesai-text);
+}
+
+.badge-Ditolak {
+    background: var(--status-ditolak-bg);
+    color: var(--status-ditolak-text);
+}
 
 .badge-duplicate {
     background: rgba(245, 158, 11, 0.16);
@@ -637,10 +923,22 @@
     border-radius: 50%;
     display: inline-block;
 }
-.dot-Rendah { background: #10b981; }
-.dot-Sedang { background: #f59e0b; }
-.dot-Tinggi { background: #f97316; }
-.dot-Darurat { background: #ef4444; }
+
+.dot-Rendah {
+    background: #10b981;
+}
+
+.dot-Sedang {
+    background: #f59e0b;
+}
+
+.dot-Tinggi {
+    background: #f97316;
+}
+
+.dot-Darurat {
+    background: #ef4444;
+}
 
 /* ==========================================================================
    ANALYTICS MULTI-CHART SUITE (CHART.JS)
@@ -727,10 +1025,29 @@
     white-space: nowrap;
 }
 
-.badge-emerald { background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3); }
-.badge-gold { background: rgba(212, 163, 67, 0.15); color: var(--gold); border: 1px solid rgba(212, 163, 67, 0.3); }
-.badge-cyan { background: rgba(14, 165, 233, 0.15); color: #0ea5e9; border: 1px solid rgba(14, 165, 233, 0.3); }
-.badge-amber { background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.3); }
+.badge-emerald {
+    background: rgba(16, 185, 129, 0.15);
+    color: #10b981;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.badge-gold {
+    background: rgba(212, 163, 67, 0.15);
+    color: var(--gold);
+    border: 1px solid rgba(212, 163, 67, 0.3);
+}
+
+.badge-cyan {
+    background: rgba(14, 165, 233, 0.15);
+    color: #0ea5e9;
+    border: 1px solid rgba(14, 165, 233, 0.3);
+}
+
+.badge-amber {
+    background: rgba(245, 158, 11, 0.15);
+    color: #f59e0b;
+    border: 1px solid rgba(245, 158, 11, 0.3);
+}
 
 .chart-canvas-wrapper {
     position: relative;
@@ -743,7 +1060,7 @@
 
 /* Interactive Draggable Geofence Handle Icons */
 .geofence-draggable-handle {
-    background: #facc15;
+    background: var(--gold);
     border: 2px solid #005a36;
     border-radius: 50%;
     width: 20px !important;
@@ -834,23 +1151,28 @@
    SUPER ADMIN BANNERS, STAFF & SUB-VIEWS
    ========================================================================== */
 .superadmin-banner {
-    background: linear-gradient(135deg, rgba(234, 179, 8, 0.14) 0%, rgba(202, 138, 4, 0.06) 50%, rgba(161, 98, 7, 0.14) 100%);
-    border: 1px solid rgba(234, 179, 8, 0.45);
-    border-radius: 16px;
+    display: none !important;
+    position: relative;
+    border-radius: 14px;
     padding: 14px 20px;
     margin-bottom: 22px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 14px;
-    box-shadow: 0 6px 20px rgba(234, 179, 8, 0.08);
+    gap: 16px;
     animation: slideDownFade 0.3s ease;
+    transition: all 0.25s ease;
+    /* Dark Theme: Rich obsidian & deep emerald with refined metallic gold border */
+    background: linear-gradient(135deg, rgba(0, 90, 54, 0.25) 0%, rgba(9, 28, 20, 0.9) 55%, rgba(197, 146, 53, 0.12) 100%);
+    border: 1px solid rgba(197, 146, 53, 0.35);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 [data-theme="light"] .superadmin-banner {
-    background: #fffbeb !important;
-    border-color: #fde047 !important;
-    box-shadow: 0 4px 14px rgba(234, 179, 8, 0.08) !important;
+    /* Light Theme: Clean institutional ivory with refined warm gold accents */
+    background: linear-gradient(135deg, #fdfbf7 0%, #f7f3ea 100%) !important;
+    border: 1px solid #dfcfb2 !important;
+    box-shadow: 0 4px 16px rgba(176, 125, 35, 0.08) !important;
 }
 
 .superadmin-banner.hidden {
@@ -863,20 +1185,114 @@
     gap: 14px;
     font-size: 13px;
     color: var(--text-main);
+    min-width: 0;
 }
 
 .superadmin-banner-icon {
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
-    background: linear-gradient(135deg, #facc15 0%, #ca8a04 100%);
-    color: #1e1b4b;
+    width: 42px;
+    height: 42px;
+    border-radius: 11px;
+    background: rgba(197, 146, 53, 0.18);
+    border: 1px solid rgba(197, 146, 53, 0.4);
+    color: var(--gold);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 17px;
+    font-size: 18px;
     flex-shrink: 0;
-    box-shadow: 0 4px 12px rgba(234, 179, 8, 0.3);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+[data-theme="light"] .superadmin-banner-icon {
+    background: #fef3c7 !important;
+    border-color: #fde68a !important;
+    color: #92400e !important;
+    box-shadow: 0 2px 6px rgba(146, 64, 14, 0.08) !important;
+}
+
+.superadmin-banner-text {
+    min-width: 0;
+}
+
+.superadmin-banner-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    color: var(--text-main);
+    font-size: 14px;
+}
+
+[data-theme="light"] .superadmin-banner-title {
+    color: #0f172a !important;
+}
+
+.superadmin-badge-label {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: rgba(197, 146, 53, 0.2);
+    color: #f6d27e;
+    border: 1px solid rgba(197, 146, 53, 0.45);
+    text-transform: uppercase;
+}
+
+[data-theme="light"] .superadmin-badge-label {
+    background: #fef3c7 !important;
+    color: #92400e !important;
+    border-color: #fde68a !important;
+}
+
+.superadmin-banner-desc {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 3px;
+    line-height: 1.4;
+}
+
+[data-theme="light"] .superadmin-banner-desc {
+    color: #475569 !important;
+}
+
+.btn-superadmin-studio {
+    min-height: 36px;
+    padding: 7px 15px;
+    font-size: 12px;
+    font-weight: 700;
+    border-radius: 9px;
+    background: rgba(197, 146, 53, 0.14);
+    border: 1px solid rgba(197, 146, 53, 0.45);
+    color: #f6d27e;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.2s ease;
+    text-decoration: none;
+}
+
+.btn-superadmin-studio:hover {
+    background: rgba(197, 146, 53, 0.28);
+    color: #ffffff;
+    border-color: var(--gold);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(197, 146, 53, 0.25);
+}
+
+[data-theme="light"] .btn-superadmin-studio {
+    background: #ffffff !important;
+    border: 1px solid #d4a343 !important;
+    color: #92400e !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05) !important;
+}
+
+[data-theme="light"] .btn-superadmin-studio:hover {
+    background: #92400e !important;
+    color: #ffffff !important;
+    border-color: #92400e !important;
 }
 
 .superadmin-badge-pill {
@@ -884,9 +1300,9 @@
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    background: rgba(234, 179, 8, 0.18);
-    color: #eab308;
-    border: 1px solid rgba(234, 179, 8, 0.45);
+    background: rgba(197, 146, 53, 0.18);
+    color: #f6d27e;
+    border: 1px solid rgba(197, 146, 53, 0.45);
     padding: 4px 10px;
     border-radius: 99px;
     display: inline-flex;
@@ -895,13 +1311,352 @@
     white-space: nowrap;
 }
 
-[data-theme="dark"] .superadmin-badge-pill {
-    color: #facc15;
+[data-theme="light"] .superadmin-badge-pill {
+    background: #fef3c7 !important;
+    color: #92400e !important;
+    border-color: #fde68a !important;
+}
+
+/* Truncated Text & 'Lihat Selengkapnya' Expandable Styles */
+.truncate-text-container {
+    display: inline;
+    line-height: 1.45;
+}
+
+.truncate-text-container .text-preview {
+    display: inline;
+}
+
+.truncate-text-container .text-full {
+    display: inline;
+}
+
+.btn-toggle-truncate {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-left: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--gold);
+    text-decoration: underline;
+    text-underline-offset: 2.5px;
+    cursor: pointer;
+    background: transparent;
+    border: none;
+    padding: 0;
+    transition: all 0.2s ease;
+    vertical-align: baseline;
+    user-select: none;
+}
+
+.btn-toggle-truncate:hover {
+    color: #f6d27e;
+    text-shadow: 0 0 8px rgba(197, 146, 53, 0.4);
+}
+
+.btn-toggle-truncate.is-expanded {
+    color: #94a3b8;
+    text-decoration-style: dashed;
+}
+
+.btn-toggle-truncate.is-expanded:hover {
+    color: #cbd5e1;
+}
+
+[data-theme="light"] .btn-toggle-truncate {
+    color: #b45309;
+}
+
+[data-theme="light"] .btn-toggle-truncate:hover {
+    color: #92400e;
+}
+
+[data-theme="light"] .btn-toggle-truncate.is-expanded {
+    color: #64748b;
+}
+
+[data-theme="light"] .btn-toggle-truncate.is-expanded:hover {
+    color: #334155;
+}
+
+/* Sidebar Super Admin Heading & Icons */
+.sidebar-sa-heading {
+    font-size: 11px;
+    font-weight: 800;
+    color: #e5b955;
+    padding: 4px 14px 2px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+[data-theme="light"] .sidebar-sa-heading {
+    color: #854d0e !important;
+}
+
+.sa-icon {
+    color: #e5b955;
+    transition: color 0.2s ease;
+}
+
+[data-theme="light"] .sa-icon {
+    color: #854d0e !important;
+}
+
+.menu-icon {
+    color: var(--text-muted);
+    transition: color 0.2s ease;
+}
+
+[data-theme="light"] .menu-icon {
+    color: #475569 !important;
+}
+
+.sidebar-menu li a:hover .menu-icon {
+    color: var(--text-main);
+}
+
+[data-theme="light"] .sidebar-menu li a:hover .menu-icon {
+    color: #005a36 !important;
+}
+
+.sidebar-menu li a.active .menu-icon {
+    color: var(--primary) !important;
+}
+
+[data-theme="light"] .sidebar-menu li a.active .menu-icon {
+    color: #005a36 !important;
+}
+
+.sidebar-menu li a.active .sa-icon {
+    color: #fde047 !important;
+}
+
+[data-theme="light"] .sidebar-menu li a.active .sa-icon {
+    color: #854d0e !important;
+}
+
+/* Reusable Super Admin Actions & Helpers */
+.btn-sa-gold {
+    border-color: rgba(197, 146, 53, 0.45) !important;
+    color: var(--gold) !important;
+    background: rgba(197, 146, 53, 0.08) !important;
+    transition: all 0.2s ease;
+}
+
+.btn-sa-gold:hover {
+    background: rgba(197, 146, 53, 0.22) !important;
+    color: #ffffff !important;
+    border-color: var(--gold) !important;
+}
+
+[data-theme="light"] .btn-sa-gold {
+    background: #ffffff !important;
+    border-color: #d4a343 !important;
+    color: #92400e !important;
+}
+
+[data-theme="light"] .btn-sa-gold:hover {
+    background: #92400e !important;
+    color: #ffffff !important;
+    border-color: #92400e !important;
+}
+
+.btn-sa-chip-gold {
+    background: rgba(197, 146, 53, 0.16) !important;
+    color: var(--gold) !important;
+    border: 1px solid rgba(197, 146, 53, 0.45) !important;
+}
+
+[data-theme="light"] .btn-sa-chip-gold {
+    background: #fef3c7 !important;
+    color: #92400e !important;
+    border-color: #fde68a !important;
+}
+
+.sa-gold-text {
+    color: var(--gold) !important;
+}
+
+[data-theme="light"] .sa-gold-text {
+    color: #92400e !important;
+}
+
+.sa-summary-box {
+    background: rgba(197, 146, 53, 0.06);
+    border: 1px dashed rgba(197, 146, 53, 0.35);
+    border-radius: 10px;
+}
+
+[data-theme="light"] .sa-summary-box {
+    background: #fffbeb !important;
+    border-color: #fde68a !important;
+}
+
+/* Shape Icons for KPI Boxes */
+.icon-gold {
+    background: rgba(197, 146, 53, 0.16);
+    color: var(--gold);
+    border: 1px solid rgba(197, 146, 53, 0.35);
+}
+
+[data-theme="light"] .icon-gold {
+    background: #fef3c7 !important;
+    color: #92400e !important;
+    border-color: #fde68a !important;
+}
+
+[data-theme="light"] .icon-emerald {
+    background: #dcfce7 !important;
+    color: #15803d !important;
+    border-color: #bbf7d0 !important;
+}
+
+[data-theme="light"] .icon-amber {
+    background: #fef3c7 !important;
+    color: #b45309 !important;
+    border-color: #fde68a !important;
+}
+
+[data-theme="light"] .icon-cyan {
+    background: #e0f2fe !important;
+    color: #0369a1 !important;
+    border-color: #bae6fd !important;
+}
+
+[data-theme="light"] .icon-blue {
+    background: #fef9c3 !important;
+    color: #854d0e !important;
+    border-color: #fef08a !important;
+}
+
+/* Category Table Icons & Badges */
+.cat-icon-badge {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: rgba(0, 90, 54, 0.18);
+    border: 1px solid rgba(0, 90, 54, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--gold);
+    font-size: 15px;
+    flex-shrink: 0;
+    transition: all 0.2s ease;
+}
+
+[data-theme="light"] .cat-icon-badge {
+    background: #e6f4ea !important;
+    border-color: #c3e6cb !important;
+    color: #005a36 !important;
+}
+
+.cat-status-badge {
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.cat-status-badge.status-aktif {
+    background: rgba(16, 185, 129, 0.15);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+[data-theme="light"] .cat-status-badge.status-aktif {
+    background: #dcfce7 !important;
+    color: #15803d !important;
+    border-color: #bbf7d0 !important;
+}
+
+.cat-status-badge.status-nonaktif {
+    background: rgba(100, 116, 139, 0.15);
+    color: #94a3b8;
+    border: 1px solid #64748b;
+}
+
+[data-theme="light"] .cat-status-badge.status-nonaktif {
+    background: #f1f5f9 !important;
+    color: #475569 !important;
+    border-color: #cbd5e1 !important;
+}
+
+/* Role Mitra Badges */
+.badge-role-mitra {
+    background: rgba(197, 146, 53, 0.16);
+    color: var(--gold);
+    border: 1px solid rgba(197, 146, 53, 0.35);
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+[data-theme="light"] .badge-role-mitra {
+    background: #fef3c7 !important;
+    color: #92400e !important;
+    border-color: #fde68a !important;
+}
+
+.badge-role-mitra-pill {
+    background: rgba(197, 146, 53, 0.16);
+    color: var(--gold);
+    border: 1px solid rgba(197, 146, 53, 0.35);
+    padding: 1px 6px;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 10.5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+[data-theme="light"] .badge-role-mitra-pill {
+    background: #fef3c7 !important;
+    color: #92400e !important;
+    border-color: #fde68a !important;
+}
+
+.badge-all-zones-pill {
+    background: rgba(197, 146, 53, 0.16);
+    color: var(--gold);
+    border: 1px solid rgba(197, 146, 53, 0.35);
+    padding: 3px 9px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+[data-theme="light"] .badge-all-zones-pill {
+    background: #fef3c7 !important;
+    color: #92400e !important;
+    border-color: #fde68a !important;
 }
 
 @keyframes slideDownFade {
-    from { opacity: 0; transform: translateY(-8px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 /* Bridge Action Card */
@@ -970,7 +1725,10 @@
     color: #16a34a;
     border: 1px solid rgba(34, 197, 94, 0.38);
 }
-[data-theme="dark"] .badge-status-aktif { color: #4ade80; }
+
+[data-theme="dark"] .badge-status-aktif {
+    color: #4ade80;
+}
 
 .badge-status-nonaktif {
     display: inline-flex;
@@ -1053,6 +1811,158 @@
     color: var(--gold);
 }
 
+/* SLA Matrix Disposisi Button */
+.btn-sla-disposisi {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    background: linear-gradient(135deg, rgba(197, 146, 53, 0.18), rgba(212, 163, 67, 0.28));
+    border: 1px solid rgba(197, 146, 53, 0.45);
+    color: #f6d27e;
+    transition: all 0.25s ease;
+    user-select: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+.btn-sla-disposisi:hover {
+    background: var(--gold);
+    color: #0f172a;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(212, 163, 67, 0.4);
+}
+
+.btn-sla-disposisi i {
+    font-size: 11.5px;
+}
+
+[data-theme="light"] .btn-sla-disposisi {
+    background: linear-gradient(135deg, rgba(217, 119, 6, 0.12), rgba(245, 158, 11, 0.22));
+    border-color: #d97706;
+    color: #b45309;
+}
+
+[data-theme="light"] .btn-sla-disposisi:hover {
+    background: #d97706;
+    color: #ffffff;
+}
+.staff-action-group {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.btn-staff-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 11px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: 1px solid var(--border-color);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-main);
+    user-select: none;
+    line-height: 1.2;
+}
+
+.btn-staff-pill i {
+    font-size: 11.5px;
+}
+
+.btn-staff-pill.btn-staff-wilayah {
+    background: rgba(197, 146, 53, 0.14);
+    border-color: rgba(197, 146, 53, 0.4);
+    color: var(--gold);
+}
+.btn-staff-pill.btn-staff-wilayah:hover {
+    background: rgba(197, 146, 53, 0.26);
+    border-color: var(--gold);
+    color: #ffffff;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(197, 146, 53, 0.25);
+}
+
+[data-theme="light"] .btn-staff-pill.btn-staff-wilayah {
+    background: #fef3c7 !important;
+    border-color: #fde68a !important;
+    color: #92400e !important;
+}
+[data-theme="light"] .btn-staff-pill.btn-staff-wilayah:hover {
+    background: #92400e !important;
+    border-color: #92400e !important;
+    color: #ffffff !important;
+}
+
+.btn-staff-pill.btn-staff-status.is-active {
+    background: rgba(34, 197, 94, 0.12);
+    border-color: rgba(34, 197, 94, 0.35);
+    color: #22c55e;
+}
+.btn-staff-pill.btn-staff-status.is-active:hover {
+    background: rgba(34, 197, 94, 0.22);
+    border-color: #22c55e;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(34, 197, 94, 0.2);
+}
+
+.btn-staff-pill.btn-staff-status.is-inactive {
+    background: rgba(148, 163, 184, 0.12);
+    border-color: rgba(148, 163, 184, 0.35);
+    color: #94a3b8;
+}
+.btn-staff-pill.btn-staff-status.is-inactive:hover {
+    background: rgba(148, 163, 184, 0.22);
+    border-color: #cbd5e1;
+    color: #e2e8f0;
+    transform: translateY(-1px);
+}
+
+.btn-staff-pill.btn-staff-edit {
+    background: rgba(6, 182, 212, 0.12);
+    border-color: rgba(6, 182, 212, 0.35);
+    color: #06b6d4;
+}
+.btn-staff-pill.btn-staff-edit:hover {
+    background: rgba(6, 182, 212, 0.22);
+    border-color: #06b6d4;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(6, 182, 212, 0.2);
+}
+
+[data-theme="light"] .btn-staff-pill {
+    background: #ffffff;
+}
+[data-theme="light"] .btn-staff-pill.btn-staff-wilayah {
+    background: rgba(234, 179, 8, 0.1);
+    color: #b45309;
+    border-color: rgba(234, 179, 8, 0.4);
+}
+[data-theme="light"] .btn-staff-pill.btn-staff-status.is-active {
+    background: rgba(22, 163, 74, 0.1);
+    color: #15803d;
+    border-color: rgba(22, 163, 74, 0.4);
+}
+[data-theme="light"] .btn-staff-pill.btn-staff-status.is-inactive {
+    background: #f1f5f9;
+    color: #64748b;
+    border-color: #cbd5e1;
+}
+[data-theme="light"] .btn-staff-pill.btn-staff-edit {
+    background: rgba(8, 145, 178, 0.1);
+    color: #0e7490;
+    border-color: rgba(8, 145, 178, 0.4);
+}
+
 /* GIS Surveillance Zone Scorecard */
 .gis-scorecard-grid {
     display: grid;
@@ -1088,7 +1998,8 @@
     border-color: #dbe4df;
 }
 
-.gis-zone-card:hover, .gis-zone-card.active {
+.gis-zone-card:hover,
+.gis-zone-card.active {
     border-color: var(--gold);
     background: var(--gold-light);
     transform: translateY(-2px);
@@ -1371,7 +2282,9 @@
         width: 100%;
     }
 
-    .admin-table, .staff-table, .audit-table {
+    .admin-table,
+    .staff-table,
+    .audit-table {
         min-width: 720px;
     }
 
@@ -1635,4 +2548,244 @@
     align-items: center;
     gap: 6px;
     flex-wrap: wrap;
+}
+
+/* ==========================================================================
+   OPTIMASI GESTUR & SMOOTH DRAGGING PETA LEAFLET ADMIN (RADAR & OVERVIEW)
+   ========================================================================== */
+.leaflet-container {
+    cursor: grab !important;
+    touch-action: pan-x pan-y !important;
+    -webkit-user-select: none !important;
+    user-select: none !important;
+}
+
+.leaflet-container:active,
+.leaflet-dragging .leaflet-container,
+.leaflet-drag-target {
+    cursor: grabbing !important;
+}
+
+/* Pastikan layer SVG mask dan batas wilayah tidak mengunci/menghalangi event drag */
+.leaflet-overlay-pane svg path[fill-opacity="0.22"],
+.leaflet-overlay-pane svg path[fill-opacity="0.25"],
+.leaflet-overlay-pane svg path[fill-opacity="0.76"] {
+    pointer-events: none !important;
+}
+
+/* Quick Layout Reorder Buttons for Super Admin on Main Dashboard */
+.superadmin-reorder-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    border-radius: 8px;
+    padding: 2px 4px;
+    vertical-align: middle;
+}
+
+.btn-builder-reorder {
+    background: transparent;
+    border: none;
+    color: var(--gold, #f59e0b);
+    width: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 11px;
+    transition: all 0.2s ease;
+}
+
+.btn-builder-reorder:hover {
+    background: rgba(245, 158, 11, 0.2);
+    color: #fff;
+    transform: translateY(-1px);
+}
+
+.btn-builder-reorder:active {
+    transform: translateY(1px);
+}
+
+/* ==========================================================================
+   KOMPONEN TOMBOL TOGGLE ON/OFF STUDIO TATA LETAK & DASHBOARD SUPER ADMIN
+   ========================================================================== */
+.btn-toggle-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 13px;
+    border-radius: 20px;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    user-select: none;
+    line-height: 1;
+    min-height: 30px;
+}
+
+.btn-toggle-switch .switch-indicator {
+    width: 28px;
+    height: 16px;
+    border-radius: 10px;
+    position: relative;
+    transition: background 0.25s ease;
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.btn-toggle-switch .switch-indicator::after {
+    content: '';
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #ffffff;
+    top: 2px;
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), background 0.25s ease;
+}
+
+.btn-toggle-switch.is-on {
+    background: rgba(16, 185, 129, 0.14);
+    color: #10b981;
+    border-color: rgba(16, 185, 129, 0.4);
+}
+
+.btn-toggle-switch.is-on .switch-indicator {
+    background: #10b981;
+}
+
+.btn-toggle-switch.is-on .switch-indicator::after {
+    transform: translateX(14px);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.btn-toggle-switch.is-on:hover {
+    background: rgba(16, 185, 129, 0.22);
+    border-color: #10b981;
+    box-shadow: 0 0 10px rgba(16, 185, 129, 0.25);
+}
+
+.btn-toggle-switch.is-off {
+    background: rgba(239, 68, 68, 0.12);
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.35);
+}
+
+.btn-toggle-switch.is-off .switch-indicator {
+    background: rgba(255, 255, 255, 0.22);
+}
+
+.btn-toggle-switch.is-off .switch-indicator::after {
+    transform: translateX(2px);
+    background: #fca5a5;
+}
+
+.btn-toggle-switch.is-off:hover {
+    background: rgba(239, 68, 68, 0.2);
+    border-color: #ef4444;
+    box-shadow: 0 0 10px rgba(239, 68, 68, 0.2);
+}
+
+/* Light Mode Overrides for Toggle Switch */
+[data-theme="light"] .btn-toggle-switch.is-on {
+    background: #ecfdf5;
+    color: #059669;
+    border-color: #6ee7b7;
+}
+
+[data-theme="light"] .btn-toggle-switch.is-on:hover {
+    background: #d1fae5;
+    border-color: #059669;
+}
+
+[data-theme="light"] .btn-toggle-switch.is-off {
+    background: #fef2f2;
+    color: #dc2626;
+    border-color: #fca5a5;
+}
+
+[data-theme="light"] .btn-toggle-switch.is-off:hover {
+    background: #fee2e2;
+    border-color: #dc2626;
+}
+
+[data-theme="light"] .btn-toggle-switch.is-off .switch-indicator {
+    background: #cbd5e1;
+}
+
+[data-theme="light"] .btn-toggle-switch.is-off .switch-indicator::after {
+    background: #ffffff;
+}
+
+/* Tombol Toggle Cepat di Header Seksi Dashboard Utama */
+.btn-builder-toggle-off {
+    color: #ef4444 !important;
+}
+
+.btn-builder-toggle-off:hover {
+    background: rgba(239, 68, 68, 0.25) !important;
+    color: #ffffff !important;
+}
+
+/* Banner Pemulihan Seksi yang Dinonaktifkan (Super Admin) */
+.superadmin-disabled-banner {
+    background: rgba(239, 68, 68, 0.08);
+    border: 1px dashed rgba(239, 68, 68, 0.4);
+    border-radius: 12px;
+    padding: 10px 16px;
+    margin-bottom: 20px;
+    animation: fadeIn 0.25s ease-in;
+}
+
+[data-theme="light"] .superadmin-disabled-banner {
+    background: #fef2f2;
+    border-color: #f87171;
+}
+
+.btn-restore-pill {
+    background: rgba(16, 185, 129, 0.15);
+    color: #10b981;
+    border: 1px solid rgba(16, 185, 129, 0.4);
+    border-radius: 16px;
+    padding: 3px 12px;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.btn-restore-pill:hover {
+    background: #10b981;
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.35);
+}
+
+.btn-restore-all {
+    background: rgba(212, 163, 67, 0.18);
+    color: var(--gold, #f59e0b);
+    border: 1px solid rgba(212, 163, 67, 0.45);
+    border-radius: 16px;
+    padding: 3px 12px;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.btn-restore-all:hover {
+    background: var(--gold, #f59e0b);
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(212, 163, 67, 0.35);
 }

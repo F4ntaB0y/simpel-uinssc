@@ -52,7 +52,7 @@
                 title: 'Portal Masuk Sistem',
                 desc: 'Gunakan akun resmi kampus Anda untuk mengakses layanan.',
                 showPresetDemo: true,
-                presetTitle: 'Akun Demo Uji Coba Cepat (1-Klik):'
+                presetTitle: 'Akun Demo'
             },
             heroOrder: ['hero_header', 'video_profile', 'features_list'],
             blocks: {
@@ -97,13 +97,39 @@
                 video_profile: {
                     id: 'video_profile',
                     type: 'builtin',
-                    label: 'Kartu Video Profil Kampus (YouTube)',
+                    label: 'Kartu Media Profil Kampus (Video YouTube / Slideshow Foto)',
                     enabled: true,
+                    mode: 'video', // 'video' | 'gallery'
                     badge: 'PROFIL KAMPUS CYBER',
                     title: 'Profil Kampus UIN Siber Syekh Nurjati Cirebon',
                     desc: 'Kenali lebih dekat fasilitas modern, ekosistem digital, dan layanan sarana prasarana kampus cyber.',
                     url: 'https://youtu.be/bUhLVKdbRd0?si=C6iIsdGNuLUB38Qa',
-                    embedId: 'bUhLVKdbRd0'
+                    embedId: 'bUhLVKdbRd0',
+                    galleryInterval: 5000,
+                    galleryImages: [
+                        {
+                            url: 'https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?auto=format&fit=crop&w=1200&q=80',
+                            title: 'Gedung Cyber & ICT Center UINSSC',
+                            desc: 'Pusat integrasi teknologi informasi, server terpadu, dan operasional digital kampus.'
+                        },
+                        {
+                            url: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1200&q=80',
+                            title: 'Smart Classroom & Laboratorium Multimedia',
+                            desc: 'Fasilitas perkuliahan interaktif dengan konektivitas audio visual presisi dan pendingin sentral.'
+                        },
+                        {
+                            url: 'https://images.unsplash.com/photo-1498243691581-b145c3f54a5a?auto=format&fit=crop&w=1200&q=80',
+                            title: 'Perpustakaan Digital & Ruang Riset Mahasiswa',
+                            desc: 'Kawasan pembelajaran mandiri yang nyaman dengan akses literasi digital berkecepatan tinggi.'
+                        },
+                        {
+                            url: 'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1200&q=80',
+                            title: 'Kawasan Kampus Utama & Infrastruktur Hijau',
+                            desc: 'Pemeliharaan berkala sarana pedestrian, tata cahaya ramah lingkungan, dan fasilitas publik kampus.'
+                        }
+                    ],
+                    showOngoingRepairs: true,
+                    repairsTitle: 'Informasi Perbaikan yang Sedang Dilakukan'
                 }
             },
             customBlocks: []
@@ -120,6 +146,7 @@
             },
             pageOrder: ['user_banner', 'user_workspace'],
             tabOrder: ['lapor', 'riwayat', 'lacak'],
+            lacakOrder: ['lacak_search', 'lacak_repairs', 'lacak_map', 'lacak_latest'],
             blocks: {
                 user_banner: {
                     id: 'user_banner',
@@ -166,6 +193,38 @@
                     icon: 'fa-magnifying-glass-location',
                     title: 'Lacak Status Penanganan Tiket',
                     desc: 'Masukkan Nomor Tiket Resmi atau NIM / NIP pelapor untuk melihat progres real-time.'
+                },
+                lacak_search: {
+                    id: 'lacak_search',
+                    type: 'lacak_subblock',
+                    label: 'Pencarian Kode Tiket & Riwayat Status',
+                    enabled: true,
+                    title: 'Pelacakan Status & Pencarian Tiket',
+                    desc: 'Input nomor tiket atau NIM pelapor serta visualisasi alur progres penanganan tiket'
+                },
+                lacak_repairs: {
+                    id: 'lacak_repairs',
+                    type: 'lacak_subblock',
+                    label: 'Informasi Perbaikan yang Sedang Dilakukan',
+                    enabled: true,
+                    title: 'Pekerjaan Teknisi Aktif',
+                    desc: 'Transparansi penanganan fasilitas sarpras yang sedang dikerjakan oleh teknisi lapangan'
+                },
+                lacak_map: {
+                    id: 'lacak_map',
+                    type: 'lacak_subblock',
+                    label: 'Peta Sebaran Kerusakan Sarpras Kampus',
+                    enabled: true,
+                    title: 'Peta Geospasial Kerusakan Fasilitas',
+                    desc: 'Pemantauan titik lokasi kerusakan kampus dengan fitur geofencing dan masking kawasan'
+                },
+                lacak_latest: {
+                    id: 'lacak_latest',
+                    type: 'lacak_subblock',
+                    label: 'Laporan Kerusakan Sarpras Terbaru',
+                    enabled: true,
+                    title: 'Daftar Pengaduan Sarpras Terkini',
+                    desc: 'Daftar pengaduan sarana dan prasarana terkini yang dilaporkan oleh sivitas akademika'
                 }
             },
             customBlocks: []
@@ -178,7 +237,7 @@
                 title: 'Dashboard Pengelolaan Sarpras UINSSC',
                 desc: 'Pantau, verifikasi, dan tindak lanjuti laporan kerusakan fasilitas seluruh kampus.'
             },
-            sectionOrder: ['admin_kpi', 'admin_charts', 'admin_map', 'admin_table'],
+            sectionOrder: ['admin_map', 'admin_kpi', 'admin_table', 'admin_charts'],
             blocks: {
                 admin_kpi: {
                     id: 'admin_kpi',
@@ -334,6 +393,13 @@
                 base.user.customBlocks.filter(cb => cb.placement === 'tab').forEach(cb => {
                     if (!base.user.tabOrder.includes(cb.id)) base.user.tabOrder.push(cb.id);
                 });
+
+                if (Array.isArray(parsed.user.lacakOrder) && parsed.user.lacakOrder.length > 0) {
+                    base.user.lacakOrder = parsed.user.lacakOrder;
+                }
+                ['lacak_search', 'lacak_repairs', 'lacak_map', 'lacak_latest'].forEach(id => {
+                    if (!base.user.lacakOrder.includes(id)) base.user.lacakOrder.push(id);
+                });
             }
 
             // Merge Admin
@@ -350,9 +416,16 @@
                     });
                 }
                 if (Array.isArray(parsed.admin.sectionOrder) && parsed.admin.sectionOrder.length > 0) {
-                    base.admin.sectionOrder = parsed.admin.sectionOrder;
+                    const legacyDefault = ['admin_kpi', 'admin_charts', 'admin_map', 'admin_table'];
+                    const isLegacy = parsed.admin.sectionOrder.length === 4 &&
+                                     legacyDefault.every((id, idx) => parsed.admin.sectionOrder[idx] === id);
+                    if (isLegacy) {
+                        base.admin.sectionOrder = ['admin_map', 'admin_kpi', 'admin_table', 'admin_charts'];
+                    } else {
+                        base.admin.sectionOrder = parsed.admin.sectionOrder;
+                    }
                 }
-                ['admin_kpi', 'admin_charts', 'admin_map', 'admin_table'].forEach(id => {
+                ['admin_map', 'admin_kpi', 'admin_table', 'admin_charts'].forEach(id => {
                     if (!base.admin.sectionOrder.includes(id)) base.admin.sectionOrder.push(id);
                 });
                 base.admin.customBlocks.forEach(cb => {
@@ -367,8 +440,61 @@
         }
     }
 
+    function getApiSettingsEndpoint() {
+        return window.location.pathname.includes('/pages/') ? '../api/settings.php' : 'api/settings.php';
+    }
+
+    function syncConfigToServer(cfg) {
+        try {
+            const ep = getApiSettingsEndpoint();
+            const altEp = window.location.pathname.includes('/pages/') ? '../api/index.php?resource=settings' : 'api/index.php?resource=settings';
+            fetch(ep, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ key: SITE_BUILDER_KEY, data: cfg })
+            }).catch(() => {
+                return fetch(altEp, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ key: SITE_BUILDER_KEY, data: cfg })
+                });
+            }).then(r => r ? r.json() : null).then(res => {
+                if (res) console.info('Tata letak berhasil disinkronkan ke server secara global:', res);
+            }).catch(err => {
+                console.warn('Pemberitahuan: Sinkronisasi layout ke server tertunda (mode offline):', err);
+            });
+        } catch (e) { }
+    }
+
+    async function syncConfigFromServer() {
+        try {
+            const ep = getApiSettingsEndpoint();
+            const altEp = window.location.pathname.includes('/pages/') ? '../api/index.php?resource=settings' : 'api/index.php?resource=settings';
+            let res = await fetch(ep + '?key=' + encodeURIComponent(SITE_BUILDER_KEY)).catch(() => null);
+            if (!res || !res.ok) {
+                res = await fetch(altEp + '&key=' + encodeURIComponent(SITE_BUILDER_KEY)).catch(() => null);
+            }
+            if (res && res.ok) {
+                const json = await res.json();
+                if (json && json.status === 'success' && json.data && typeof json.data === 'object') {
+                    const serverConfig = json.data;
+                    const localRaw = localStorage.getItem(SITE_BUILDER_KEY);
+                    const serverRaw = JSON.stringify(serverConfig);
+                    if (localRaw !== serverRaw) {
+                        localStorage.setItem(SITE_BUILDER_KEY, serverRaw);
+                        applyCurrentPage();
+                        console.info('Tata letak terbaru dari server berhasil diterapkan di perangkat ini!');
+                    }
+                }
+            }
+        } catch (e) {
+            console.warn('Mode offline: Memakai tata letak tersimpan di peramban.', e);
+        }
+    }
+
     function saveSiteConfig(cfg) {
         localStorage.setItem(SITE_BUILDER_KEY, JSON.stringify(cfg));
+        syncConfigToServer(cfg);
 
         // Keep legacy SIMPEL_PORTAL_CONTENT_V1 synced for backward compatibility
         try {
@@ -497,9 +623,13 @@
             const presetBox = loginCard.querySelector('.login-preset-box');
             if (presetBox) {
                 presetBox.style.display = cfg.loginBox.showPresetDemo !== false ? '' : 'none';
+                let pTitle = cfg.loginBox.presetTitle || 'Akun Demo';
+                if (pTitle === 'Akun Demo Uji Coba Cepat (1-Klik):' || pTitle.includes('Uji Coba Cepat') || pTitle.includes('Shortcut Masuk Cepat')) {
+                    pTitle = 'Akun Demo';
+                }
                 const presetLabel = presetBox.querySelector('span');
-                if (presetLabel && cfg.loginBox.presetTitle) {
-                    presetLabel.innerHTML = `<i class="fa-solid fa-bolt" style="color: var(--gold);"></i> ${escapeHtmlSafe(cfg.loginBox.presetTitle)}`;
+                if (presetLabel) {
+                    presetLabel.innerHTML = `<i class="fa-solid fa-bolt" style="color: var(--gold);"></i> ${escapeHtmlSafe(pTitle)}`;
                 }
             }
         }
@@ -572,28 +702,59 @@
             // Update video_profile content & handle Super Admin enable/disable toggle
             const videoCard = document.getElementById('loginVideoCard');
             const videoBlock = document.getElementById('loginVideoBlock');
+            const videoContainer = document.getElementById('loginMediaVideoContainer');
+            const galleryContainer = document.getElementById('loginMediaGalleryContainer');
             const vp = cfg.blocks.video_profile;
-            const isVideoActive = vp && vp.enabled !== false;
+            const isMediaActive = vp && vp.enabled !== false;
+            const isGalleryMode = vp && vp.mode === 'gallery';
             const isFeatActive = fl && fl.enabled !== false && Array.isArray(fl.items) && fl.items.length > 0;
 
             if (videoBlock) {
-                if (isVideoActive) {
+                if (isMediaActive) {
                     videoBlock.classList.remove('hidden');
                     videoBlock.style.removeProperty('display');
-                    const embedId = vp.embedId || extractYtId(vp.url) || 'bUhLVKdbRd0';
                     const videoIframe = document.getElementById('loginVideoIframe');
                     const videoTitle = document.getElementById('loginVideoTitle');
                     const videoDesc = document.getElementById('loginVideoDesc');
-                    const badgeEl = videoBlock.querySelector('span');
-                    if (badgeEl && vp.badge) {
-                        badgeEl.innerHTML = `<i class="fa-brands fa-youtube"></i> ${escapeHtmlSafe(vp.badge)}`;
-                    }
-                    if (videoIframe && embedId) {
-                        const targetSrc = `https://www.youtube.com/embed/${embedId}?rel=0`;
-                        if (!videoIframe.src || !videoIframe.src.includes(embedId)) {
-                            videoIframe.src = targetSrc;
+                    const badgeEl = document.getElementById('loginMediaBadge') || videoBlock.querySelector('span');
+                    const metaText = document.getElementById('loginMediaMetaText');
+
+                    if (isGalleryMode) {
+                        if (videoContainer) videoContainer.style.display = 'none';
+                        if (galleryContainer) galleryContainer.style.display = 'block';
+                        if (badgeEl) {
+                            badgeEl.style.color = '#10b981';
+                            badgeEl.style.background = 'rgba(16,185,129,0.12)';
+                            badgeEl.style.borderColor = 'rgba(16,185,129,0.25)';
+                            badgeEl.innerHTML = `<i class="fa-solid fa-images"></i> ${escapeHtmlSafe(vp.galleryBadge || 'GALERI FASILITAS KAMPUS')}`;
+                        }
+                        if (metaText) {
+                            metaText.innerHTML = '<i class="fa-solid fa-camera-retro" style="color:var(--gold);"></i> Foto Sarpras';
+                        }
+                        if (typeof window.initLoginSlideshow === 'function') {
+                            window.initLoginSlideshow(vp.galleryImages, vp.galleryInterval);
+                        }
+                    } else {
+                        if (galleryContainer) galleryContainer.style.display = 'none';
+                        if (videoContainer) videoContainer.style.display = 'block';
+                        const embedId = vp.embedId || extractYtId(vp.url) || 'bUhLVKdbRd0';
+                        if (badgeEl) {
+                            badgeEl.style.color = '#ef4444';
+                            badgeEl.style.background = 'rgba(239,68,68,0.12)';
+                            badgeEl.style.borderColor = 'rgba(239,68,68,0.25)';
+                            badgeEl.innerHTML = `<i class="fa-brands fa-youtube"></i> ${escapeHtmlSafe(vp.badge || 'PROFIL KAMPUS CYBER')}`;
+                        }
+                        if (metaText) {
+                            metaText.innerHTML = '<i class="fa-solid fa-circle-play" style="color:var(--gold);"></i> Video Resmi';
+                        }
+                        if (videoIframe && embedId) {
+                            const targetSrc = `https://www.youtube.com/embed/${embedId}?rel=0`;
+                            if (!videoIframe.src || !videoIframe.src.includes(embedId)) {
+                                videoIframe.src = targetSrc;
+                            }
                         }
                     }
+
                     if (videoTitle) videoTitle.textContent = vp.title || '';
                     if (videoDesc) videoDesc.textContent = vp.desc || '';
                 } else {
@@ -603,7 +764,7 @@
             }
 
             if (videoCard) {
-                if (isVideoActive) {
+                if (isMediaActive) {
                     videoCard.classList.remove('hidden');
                     videoCard.classList.remove('no-video');
                     videoCard.style.removeProperty('display');
@@ -612,6 +773,22 @@
                     videoCard.classList.add('hidden');
                     videoCard.classList.add('no-video');
                     videoCard.style.setProperty('display', 'none', 'important');
+                }
+            }
+
+            // Widget Informasi Perbaikan Sedang Dilakukan
+            const repairsCard = document.getElementById('loginOngoingRepairsCard');
+            const showRepairs = !vp || vp.showOngoingRepairs !== false;
+            if (repairsCard) {
+                repairsCard.style.display = showRepairs ? 'block' : 'none';
+                if (showRepairs) {
+                    const repairsTitleEl = document.getElementById('loginRepairsTitle');
+                    if (repairsTitleEl && vp && vp.repairsTitle) {
+                        repairsTitleEl.innerText = vp.repairsTitle;
+                    }
+                    if (typeof window.renderLoginOngoingRepairs === 'function') {
+                        window.renderLoginOngoingRepairs();
+                    }
                 }
             }
 
@@ -903,6 +1080,33 @@
             }
         }
 
+        // 4b. Reorder & Toggle Sub-Sections inside Tab Lacak Status (#sectionLacak)
+        const sectionLacak = document.getElementById('sectionLacak');
+        if (sectionLacak) {
+            const lacakDomMap = {
+                lacak_search: document.getElementById('userTrackingSearchSection'),
+                lacak_repairs: document.getElementById('userOngoingRepairsSection'),
+                lacak_map: document.getElementById('userDamageMapSection'),
+                lacak_latest: document.getElementById('userLatestReportsSection')
+            };
+
+            const lacakOrder = cfg.lacakOrder || ['lacak_search', 'lacak_repairs', 'lacak_map', 'lacak_latest'];
+            lacakOrder.forEach(lid => {
+                const el = lacakDomMap[lid];
+                if (!el) return;
+                const bCfg = (cfg.blocks && cfg.blocks[lid]) ? cfg.blocks[lid] : null;
+                const isEnabled = !bCfg || bCfg.enabled !== false;
+                el.style.display = isEnabled ? '' : 'none';
+                sectionLacak.appendChild(el);
+            });
+
+            if (typeof window.lacakDamageMapInstance !== 'undefined' && window.lacakDamageMapInstance) {
+                setTimeout(() => {
+                    try { window.lacakDamageMapInstance.invalidateSize(); } catch (e) {}
+                }, 150);
+            }
+        }
+
         // 5. Reorder Page-Level Blocks (user_banner, user_workspace, + custom page sections)
         const pageDomMap = {
             user_banner: bannerCard,
@@ -922,6 +1126,17 @@
         });
 
         renderSuperAdminFloatingBar('user');
+
+        // Pastikan Peta Leaflet diinisialisasi ulang atau di-invalidateSize setelah DOM selesai diatur
+        if (typeof window.initMapPicker === 'function') {
+            setTimeout(() => {
+                if (!window.mapPickerInstance) {
+                    window.initMapPicker();
+                } else {
+                    window.mapPickerInstance.invalidateSize();
+                }
+            }, 250);
+        }
     }
 
     // Enhance global switchUserTab so custom tabs & stacked mode work seamlessly
@@ -1047,6 +1262,52 @@
                 mainDash.appendChild(domMap[sid]);
             }
         });
+
+        // Recovery Banner for Super Admin if any core sections are OFF
+        const isSuperAdmin = isSuperAdminSession();
+        let disabledSectionsBar = document.getElementById('adminDisabledSectionsBar');
+        if (disabledSectionsBar) disabledSectionsBar.remove();
+
+        const disabledList = [];
+        const secMetaNames = {
+            admin_map: 'Peta GIS Radar',
+            admin_kpi: 'Baris Kartu KPI',
+            admin_table: 'Tabel Laporan Kerusakan',
+            admin_charts: 'Pusat Analitik & Grafik'
+        };
+
+        ['admin_map', 'admin_kpi', 'admin_table', 'admin_charts'].forEach(sid => {
+            if (cfg.blocks && cfg.blocks[sid] && cfg.blocks[sid].enabled === false) {
+                disabledList.push({ id: sid, name: secMetaNames[sid] || sid });
+            }
+        });
+
+        if (disabledList.length > 0 && isSuperAdmin && mainDash) {
+            disabledSectionsBar = document.createElement('div');
+            disabledSectionsBar.id = 'adminDisabledSectionsBar';
+            disabledSectionsBar.className = 'superadmin-disabled-banner';
+            disabledSectionsBar.innerHTML = `
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:12.5px;">
+                    <span style="color:#ef4444; font-weight:800; display:inline-flex; align-items:center; gap:6px;">
+                        <i class="fa-solid fa-power-off"></i> Bagian Dinonaktifkan (OFF):
+                    </span>
+                    ${disabledList.map(item => `
+                        <button type="button" class="btn-restore-pill" onclick="window.toggleDashboardSectionQuick('${item.id}')" title="Klik untuk mengaktifkan kembali (ON)">
+                            <i class="fa-solid fa-eye"></i> Aktifkan ${escapeHtmlSafe(item.name)} (ON)
+                        </button>
+                    `).join('')}
+                    <button type="button" class="btn-restore-all" onclick="window.restoreAllDashboardSections()" title="Aktifkan seluruh bagian">
+                        <i class="fa-solid fa-check-double"></i> Aktifkan Semua (ON)
+                    </button>
+                </div>
+            `;
+            const firstChild = mainDash.firstElementChild;
+            if (firstChild) {
+                mainDash.insertBefore(disabledSectionsBar, firstChild);
+            } else {
+                mainDash.appendChild(disabledSectionsBar);
+            }
+        }
     }
 
     /* ======================================================================
@@ -1212,10 +1473,12 @@
     document.addEventListener('DOMContentLoaded', function () {
         applyCurrentPage();
         handleNavbarScroll();
+        syncConfigFromServer();
     });
     window.addEventListener('load', function () {
         applyCurrentPage();
         handleNavbarScroll();
+        syncConfigFromServer();
     });
     window.addEventListener('storage', function (e) {
         if (e.key === SITE_BUILDER_KEY || e.key === LEGACY_CMS_KEY || e.key === 'SIMPEL_AUTH_SESSION') {
@@ -1228,6 +1491,7 @@
         DEFAULT_SITE_CONFIG,
         getSiteConfig,
         saveSiteConfig,
+        syncConfigFromServer,
         extractYtId,
         applyCurrentPage,
         applyLoginPage,

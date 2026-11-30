@@ -74,7 +74,7 @@ function loadStaffAccounts() {
                 }
             });
             if (needsSave) saveStaffAccounts();
-        } catch(e) {
+        } catch (e) {
             staffAccounts = [...DEFAULT_STAFF_DATA];
             saveStaffAccounts();
         }
@@ -96,7 +96,7 @@ function saveStaffAccounts() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(staffAccounts)
         }));
-    } catch(e) {}
+    } catch (e) { }
 }
 
 // Admin Map & Chart State
@@ -165,10 +165,10 @@ function handleAdminFotoUpload(event) {
     }
 
     const reader = new FileReader();
-    reader.onload = function(e) {
+    reader.onload = function (e) {
         const rawData = e.target.result;
         const img = new Image();
-        img.onload = function() {
+        img.onload = function () {
             try {
                 const maxDim = 1600;
                 let w = img.width;
@@ -194,7 +194,7 @@ function handleAdminFotoUpload(event) {
             renderAdminFotoPreview();
             showToast('Foto bukti perbaikan berhasil diunggah (Maksimal 5MB terverifikasi)!', 'success');
         };
-        img.onerror = function() {
+        img.onerror = function () {
             currentAdminFoto = rawData;
             renderAdminFotoPreview();
             showToast('Foto bukti perbaikan berhasil diunggah!', 'success');
@@ -586,20 +586,44 @@ function updateFilterGedungOptions() {
     }
 }
 
+function normalizeCampusZones(zones) {
+    if (!Array.isArray(zones) || zones.length === 0) return JSON.parse(JSON.stringify(DEFAULT_CAMPUS_ZONES));
+    return zones.map((z, idx) => {
+        let poly = z.polygon || z.coordinates;
+        if (!poly && typeof z.polygon_coordinates === 'string') {
+            try { poly = JSON.parse(z.polygon_coordinates); } catch (e) { }
+        }
+        if (!Array.isArray(poly) || poly.length <= 4) {
+            const fallback = DEFAULT_CAMPUS_ZONES.find(d => d.id === z.id || d.id === z.key_code || d.id === z.key);
+            poly = fallback ? fallback.polygon : (DEFAULT_CAMPUS_ZONES[idx % DEFAULT_CAMPUS_ZONES.length]?.polygon || DEFAULT_CAMPUS_ZONES[0].polygon);
+        }
+        const zoneId = z.key_code || z.key || z.id || ('zone_' + (idx + 1));
+        return {
+            ...z,
+            id: zoneId,
+            key: zoneId,
+            key_code: zoneId,
+            polygon: poly,
+            coordinates: poly
+        };
+    });
+}
+
 function loadCampusZones() {
     const raw = localStorage.getItem(STORAGE_ZONES_KEY);
     if (raw) {
         try {
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed) && parsed.length >= 1) {
-                syncCampusZoneMetas(parsed);
-                return parsed;
+                const norm = normalizeCampusZones(parsed);
+                syncCampusZoneMetas(norm);
+                return norm;
             }
-        } catch(e) {
+        } catch (e) {
             console.error('Gagal membaca geofencing tersimpan', e);
         }
     }
-    const defZones = JSON.parse(JSON.stringify(DEFAULT_CAMPUS_ZONES));
+    const defZones = normalizeCampusZones(DEFAULT_CAMPUS_ZONES);
     syncCampusZoneMetas(defZones);
     return defZones;
 }
@@ -616,7 +640,7 @@ function saveCampusZones(zones) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(zones)
         }));
-    } catch(e) {}
+    } catch (e) { }
 }
 
 async function syncMasterDataFromApi() {
@@ -632,7 +656,7 @@ async function syncMasterDataFromApi() {
                 if (typeof renderStaffStats === 'function') renderStaffStats();
             }
         }
-    } catch(e) {}
+    } catch (e) { }
 
     // 2. Sinkronisasi Zona Geofence Polygon dari Database MySQL
     try {
@@ -640,12 +664,13 @@ async function syncMasterDataFromApi() {
         if (zonesRes && zonesRes.ok) {
             const zonesJson = await zonesRes.json();
             if (zonesJson && zonesJson.status === 'success' && Array.isArray(zonesJson.data) && zonesJson.data.length > 0) {
-                CAMPUS_ZONES = zonesJson.data;
+                CAMPUS_ZONES = normalizeCampusZones(zonesJson.data);
                 localStorage.setItem(STORAGE_ZONES_KEY, JSON.stringify(CAMPUS_ZONES));
                 if (typeof renderAdminOverviewMarkers === 'function') renderAdminOverviewMarkers();
+                if (typeof refreshGisSurveillanceZones === 'function') refreshGisSurveillanceZones();
             }
         }
-    } catch(e) {}
+    } catch (e) { }
 
     // 3. Sinkronisasi Kategori Fasilitas dari Database MySQL
     try {
@@ -658,7 +683,42 @@ async function syncMasterDataFromApi() {
                 if (typeof renderCategoryTable === 'function') renderCategoryTable();
             }
         }
-    } catch(e) {}
+    } catch (e) { }
+}
+
+function showDatabaseDisconnectWarning(containerSelector) {
+    if (document.getElementById('dbDisconnectAlertBanner')) return;
+    const banner = document.createElement('div');
+    banner.id = 'dbDisconnectAlertBanner';
+    banner.style.cssText = 'background:linear-gradient(135deg, rgba(185, 28, 28, 0.95), rgba(153, 27, 27, 0.95)); border:1px solid #ef4444; border-radius:12px; padding:12px 18px; margin:12px 0 18px 0; display:flex; align-items:center; justify-content:space-between; gap:16px; box-shadow:0 6px 20px rgba(0,0,0,0.35); color:#ffffff; z-index:999; animation:fadeIn 0.3s ease;';
+    banner.innerHTML = `
+        <div style="display:flex; align-items:center; gap:12px; font-size:13px; line-height:1.4;">
+            <i class="fa-solid fa-triangle-exclamation" style="font-size:22px; color:#fca5a5; flex-shrink:0;"></i>
+            <div>
+                <strong style="font-size:13.5px; display:block; margin-bottom:2px;">Peringatan: Database MySQL Tidak Terhubung!</strong>
+                <span>Aplikasi tidak dapat berkomunikasi dengan basis data. Mohon pastikan layanan MySQL aktif, lalu lakukan muat ulang halaman.</span>
+            </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px; flex-shrink:0;">
+            <button type="button" onclick="window.location.reload()" style="background:#ffffff; color:#991b1b; border:none; padding:7px 16px; border-radius:8px; font-weight:800; font-size:12px; cursor:pointer; display:flex; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(0,0,0,0.2);">
+                <i class="fa-solid fa-rotate-right"></i> Muat Ulang Halaman
+            </button>
+            <button type="button" onclick="document.getElementById('dbDisconnectAlertBanner')?.remove()" title="Tutup pemberitahuan" style="background:rgba(255,255,255,0.2); color:#ffffff; border:none; padding:7px 10px; border-radius:8px; cursor:pointer; font-size:12px;">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+    `;
+    const target = document.querySelector(containerSelector) || document.body;
+    if (target === document.body) {
+        document.body.insertBefore(banner, document.body.firstChild);
+    } else {
+        target.insertBefore(banner, target.firstChild);
+    }
+}
+
+function hideDatabaseDisconnectWarning() {
+    const banner = document.getElementById('dbDisconnectAlertBanner');
+    if (banner) banner.remove();
 }
 
 async function checkServerHealthStatus(isManualClick = false) {
@@ -684,6 +744,7 @@ async function checkServerHealthStatus(isManualClick = false) {
                 if (txt) txt.innerText = 'MySQL Terhubung';
                 badge.title = `MySQL Online (${data.database.counts.reports || 0} Laporan). Klik untuk detail diagnosa.`;
 
+                hideDatabaseDisconnectWarning();
                 if (isManualClick && typeof Swal !== 'undefined') {
                     Swal.fire({
                         icon: 'success',
@@ -718,6 +779,7 @@ async function checkServerHealthStatus(isManualClick = false) {
         if (dot) dot.style.background = '#f59e0b';
         if (txt) txt.innerText = 'Mode Offline (PWA)';
         badge.title = 'Server MySQL lokal belum aktif. Aplikasi menggunakan penyimpanan lokal browser (localStorage). Klik untuk panduan.';
+        showDatabaseDisconnectWarning('main.admin-main');
 
         if (isManualClick && typeof Swal !== 'undefined') {
             Swal.fire({
@@ -759,7 +821,7 @@ function updateLastActivityTimestamp() {
     if (now - prev > 5000) {
         try {
             localStorage.setItem(ACTIVITY_STORAGE_KEY, String(now));
-        } catch (e) {}
+        } catch (e) { }
     }
 }
 
@@ -797,7 +859,7 @@ function triggerAutoLogout(redirectUrl = '../index.html') {
     try {
         localStorage.removeItem('SIMPEL_AUTH_SESSION');
         localStorage.removeItem(ACTIVITY_STORAGE_KEY);
-    } catch (e) {}
+    } catch (e) { }
 
     if (typeof Swal !== 'undefined') {
         Swal.fire({
@@ -827,20 +889,20 @@ function triggerAutoLogout(redirectUrl = '../index.html') {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    checkAdminAuth();
-    initTheme();
-    initAdminSidebarState();
-    loadStaffAccounts();
-    loadCategories();
-    loadReports();
-    syncMasterDataFromApi();
-    checkServerHealthStatus(false);
-    populateCategoryDropdowns();
-    renderKPIs();
-    renderAllAdminCharts();
-    renderAdminTable();
-    initAdminOverviewMap();
-    initInactivityMonitor('../index.html');
+    try { checkAdminAuth(); } catch(e) { console.error('checkAdminAuth error:', e); }
+    try { initTheme(); } catch(e) { console.error('initTheme error:', e); }
+    try { initAdminSidebarState(); } catch(e) { console.error('initAdminSidebarState error:', e); }
+    try { loadStaffAccounts(); } catch(e) { console.error('loadStaffAccounts error:', e); }
+    try { loadCategories(); } catch(e) { console.error('loadCategories error:', e); }
+    try { loadReports(); } catch(e) { console.error('loadReports error:', e); }
+    try { syncMasterDataFromApi(); } catch(e) { console.error('syncMasterDataFromApi error:', e); }
+    try { checkServerHealthStatus(false); } catch(e) { console.error('checkServerHealthStatus error:', e); }
+    try { populateCategoryDropdowns(); } catch(e) { console.error('populateCategoryDropdowns error:', e); }
+    try { renderKPIs(); } catch(e) { console.error('renderKPIs error:', e); }
+    try { renderAllAdminCharts(); } catch(e) { console.error('renderAllAdminCharts error:', e); }
+    try { renderAdminTable(); } catch(e) { console.error('renderAdminTable error:', e); }
+    try { initAdminOverviewMap(); } catch(e) { console.error('initAdminOverviewMap error:', e); }
+    try { initInactivityMonitor('../index.html'); } catch(e) { console.error('initInactivityMonitor error:', e); }
 
     // Buka otomatis Studio Tata Letak jika Super Admin datang dari tombol "Kelola Halaman Ini"
     try {
@@ -850,7 +912,7 @@ document.addEventListener('DOMContentLoaded', () => {
             currentBuilderPageKey = ['login', 'user', 'admin'].includes(targetPage) ? targetPage : 'login';
             switchAdminView('pagebuilder');
         }
-    } catch (e) {}
+    } catch (e) { }
 });
 
 function checkAdminAuth() {
@@ -875,8 +937,54 @@ function checkAdminAuth() {
 
         currentAdminRole = sess.role;
 
+        // Proteksi SOC & Mode Perbaikan untuk Admin Biasa (Live Server Verification & Polling)
+        if (currentAdminRole !== 'superadmin') {
+            const verifyAdminSecurityStatus = async () => {
+                try {
+                    const settingsUrl = window.location.pathname.includes('/pages/') ? '../api/settings.php' : 'api/settings.php';
+                    
+                    // 1. Cek Mode Perbaikan Server Langsung ke API
+                    const mRes = await fetch(`${settingsUrl}?key=SIMPEL_MAINTENANCE_MODE&_t=${Date.now()}`).catch(() => null);
+                    if (mRes && mRes.ok) {
+                        const mJson = await mRes.json();
+                        if (mJson && mJson.status === 'success' && mJson.data && mJson.data.active) {
+                            localStorage.setItem('SIMPEL_MAINTENANCE_MODE', JSON.stringify(mJson.data));
+                            localStorage.removeItem('SIMPEL_AUTH_SESSION');
+                            window.location.href = '../index.html?reason=maintenance';
+                            return;
+                        }
+                    }
+
+                    // 2. Cek Pemutusan Sesi Paksa (Force Logout All)
+                    const rRes = await fetch(`${settingsUrl}?key=SIMPEL_REVOKE_SESSIONS_BEFORE&_t=${Date.now()}`).catch(() => null);
+                    if (rRes && rRes.ok) {
+                        const rJson = await rRes.json();
+                        if (rJson && rJson.status === 'success' && rJson.data) {
+                            const revokeTimestamp = parseInt(rJson.data.timestamp || '0', 10);
+                            const loginTime = parseInt(sess.loginTimestamp || '0', 10);
+                            if (revokeTimestamp > 0 && loginTime < revokeTimestamp) {
+                                localStorage.setItem('SIMPEL_REVOKE_SESSIONS_BEFORE', revokeTimestamp.toString());
+                                localStorage.removeItem('SIMPEL_AUTH_SESSION');
+                                window.location.href = '../index.html?reason=soc_purge';
+                                return;
+                            }
+                        }
+                    }
+                } catch (e) { }
+            };
+
+            // Jalankan segera dan pasang polling berkala setiap 5 detik
+            verifyAdminSecurityStatus();
+            if (!window.__adminSecInterval) {
+                window.__adminSecInterval = setInterval(verifyAdminSecurityStatus, 5000);
+            }
+        }
+
         const badgeDisplay = document.getElementById('adminBadgeDisplay');
         const badgeName = document.getElementById('adminBadgeName');
+        const adminUserHandle = document.getElementById('adminUserHandle');
+        const adminAvatarBox = document.getElementById('adminAvatarBox');
+        const adminAvatarIcon = document.getElementById('adminAvatarIcon');
         const superBanner = document.getElementById('superadminBanner');
         const resetBtn = document.getElementById('btnResetDemo');
         const staffLock = document.getElementById('sidebarStaffLock');
@@ -889,15 +997,20 @@ function checkAdminAuth() {
             const btnManageStaffIcon = document.getElementById('btnManageStaffIcon');
 
             if (currentAdminRole === 'superadmin') {
-                badgeName.innerHTML = `<i class="fa-solid fa-user-shield" style="color:#facc15; margin-right:4px;"></i> Super Admin (${sess.username})`;
+                badgeName.innerText = 'Super Admin';
+                if (adminUserHandle) adminUserHandle.innerText = `@${sess.username || 'superadmin'}`;
+                if (adminAvatarBox) adminAvatarBox.className = 'sidebar-user-avatar role-superadmin';
+                if (adminAvatarIcon) adminAvatarIcon.className = 'fa-solid fa-shield-halved';
                 if (badgeDisplay) {
-                    badgeDisplay.style.color = '#facc15';
-                    badgeDisplay.style.borderColor = '#facc15';
-                    badgeDisplay.style.background = 'rgba(250, 204, 21, 0.15)';
-                    badgeDisplay.style.boxShadow = '0 0 15px rgba(234, 179, 8, 0.35)';
+                    badgeDisplay.className = 'sidebar-user-row role-superadmin';
+                    badgeDisplay.removeAttribute('style');
                 }
-                if (superBanner) superBanner.classList.remove('hidden');
+                if (superBanner) {
+                    superBanner.classList.add('hidden');
+                    superBanner.style.setProperty('display', 'none', 'important');
+                }
                 if (resetBtn) {
+                    resetBtn.style.display = 'inline-flex';
                     resetBtn.style.opacity = '1';
                     resetBtn.style.cursor = 'pointer';
                     resetBtn.title = 'Reset data demo (Wewenang Super Admin)';
@@ -908,73 +1021,76 @@ function checkAdminAuth() {
                 // Super Admin Exclusive: Dedicated Section Header & Divider
                 const superDivider = document.getElementById('sidebarSuperAdminDivider');
                 const superHeader = document.getElementById('sidebarSuperAdminHeader');
-                if (superDivider) superDivider.classList.remove('hidden');
-                if (superHeader) superHeader.classList.remove('hidden');
+                if (superDivider) { superDivider.classList.remove('hidden'); superDivider.style.display = ''; }
+                if (superHeader) { superHeader.classList.remove('hidden'); superHeader.style.display = ''; }
 
                 // Super Admin Exclusive: Atur Batas Geofencing
                 const sidebarGeofence = document.getElementById('sidebarGeofenceItem');
-                if (sidebarGeofence) sidebarGeofence.classList.remove('hidden');
+                if (sidebarGeofence) { sidebarGeofence.classList.remove('hidden'); sidebarGeofence.style.display = ''; }
                 const btnGeofence = document.getElementById('btnGeofenceConfig');
-                if (btnGeofence) btnGeofence.classList.remove('hidden');
+                if (btnGeofence) { btnGeofence.classList.remove('hidden'); btnGeofence.style.display = ''; }
 
                 // Super Admin Exclusive: Kelola Konten & Video
                 const sidebarCms = document.getElementById('sidebarCmsItem');
-                if (sidebarCms) sidebarCms.classList.remove('hidden');
+                if (sidebarCms) { sidebarCms.classList.remove('hidden'); sidebarCms.style.display = ''; }
                 const btnCms = document.getElementById('btnCmsPortal');
-                if (btnCms) btnCms.classList.remove('hidden');
+                if (btnCms) { btnCms.classList.remove('hidden'); btnCms.style.display = ''; }
 
                 // Super Admin Exclusive: Surveillance Audit & Log Sistem
                 const sidebarAudit = document.getElementById('sidebarAuditItem');
-                if (sidebarAudit) sidebarAudit.classList.remove('hidden');
+                if (sidebarAudit) { sidebarAudit.classList.remove('hidden'); sidebarAudit.style.display = ''; }
 
                 // Super Admin Exclusive: Security Operations Center (SOC) War Room
                 const sidebarSoc = document.getElementById('sidebarSocItem');
-                if (sidebarSoc) sidebarSoc.classList.remove('hidden');
+                if (sidebarSoc) { sidebarSoc.classList.remove('hidden'); sidebarSoc.style.display = ''; }
             } else {
-                badgeName.innerHTML = `<i class="fa-solid fa-user-shield" style="margin-right:4px;"></i> Admin (${sess.username})`;
+                badgeName.innerText = 'Admin Sarpras';
+                if (adminUserHandle) adminUserHandle.innerText = `@${sess.username || 'admin'}`;
+                if (adminAvatarBox) adminAvatarBox.className = 'sidebar-user-avatar role-admin';
+                if (adminAvatarIcon) adminAvatarIcon.className = 'fa-solid fa-user-shield';
                 if (badgeDisplay) {
-                    badgeDisplay.style.color = '#2dd4bf';
-                    badgeDisplay.style.borderColor = '#2dd4bf';
-                    badgeDisplay.style.background = 'rgba(45, 212, 191, 0.12)';
-                    badgeDisplay.style.boxShadow = 'none';
+                    badgeDisplay.className = 'sidebar-user-row role-admin';
+                    badgeDisplay.removeAttribute('style');
                 }
-                if (superBanner) superBanner.classList.add('hidden');
+                if (superBanner) {
+                    superBanner.classList.add('hidden');
+                    superBanner.style.display = 'none';
+                }
                 if (resetBtn) {
-                    resetBtn.style.opacity = '0.55';
-                    resetBtn.title = 'Tindakan ini memerlukan hak akses Super Admin';
+                    resetBtn.style.display = 'none'; // Sembunyikan fitur Super Admin
                 }
 
                 if (sidebarStaffText) sidebarStaffText.innerText = 'Kelola Petugas';
                 if (sidebarStaffIcon) sidebarStaffIcon.className = 'fa-solid fa-users-gear';
                 if (staffLock) staffLock.classList.add('hidden');
-                // Normal Admin: Hide Super Admin Dedicated Section Header & Divider
+                // Normal Admin: Sembunyikan Header & Divider Khusus Super Admin
                 const superDivider = document.getElementById('sidebarSuperAdminDivider');
                 const superHeader = document.getElementById('sidebarSuperAdminHeader');
-                if (superDivider) superDivider.classList.add('hidden');
-                if (superHeader) superHeader.classList.add('hidden');
+                if (superDivider) { superDivider.classList.add('hidden'); superDivider.style.display = 'none'; }
+                if (superHeader) { superHeader.classList.add('hidden'); superHeader.style.display = 'none'; }
 
-                // Normal Admin: Hide Geofence, CMS, Audit & SOC configuration
+                // Normal Admin: Sembunyikan Menu Geofence, CMS, Audit & SOC
                 const sidebarGeofence = document.getElementById('sidebarGeofenceItem');
-                if (sidebarGeofence) sidebarGeofence.classList.add('hidden');
+                if (sidebarGeofence) { sidebarGeofence.classList.add('hidden'); sidebarGeofence.style.display = 'none'; }
                 const btnGeofence = document.getElementById('btnGeofenceConfig');
-                if (btnGeofence) btnGeofence.classList.add('hidden');
+                if (btnGeofence) { btnGeofence.classList.add('hidden'); btnGeofence.style.display = 'none'; }
 
                 const sidebarCms = document.getElementById('sidebarCmsItem');
-                if (sidebarCms) sidebarCms.classList.add('hidden');
+                if (sidebarCms) { sidebarCms.classList.add('hidden'); sidebarCms.style.display = 'none'; }
                 const btnCms = document.getElementById('btnCmsPortal');
-                if (btnCms) btnCms.classList.add('hidden');
+                if (btnCms) { btnCms.classList.add('hidden'); btnCms.style.display = 'none'; }
 
                 const sidebarAuditEl = document.getElementById('sidebarAuditItem');
-                if (sidebarAuditEl) sidebarAuditEl.classList.add('hidden');
+                if (sidebarAuditEl) { sidebarAuditEl.classList.add('hidden'); sidebarAuditEl.style.display = 'none'; }
 
                 const sidebarSocEl = document.getElementById('sidebarSocItem');
-                if (sidebarSocEl) sidebarSocEl.classList.add('hidden');
+                if (sidebarSocEl) { sidebarSocEl.classList.add('hidden'); sidebarSocEl.style.display = 'none'; }
             }
 
             // Tampilkan informasi wilayah penugasan akun Admin yang sedang login
             loadStaffAccounts();
-            const myAccount = staffAccounts.find(s => 
-                (s.username && s.username.toLowerCase() === sess.username.toLowerCase()) || 
+            const myAccount = staffAccounts.find(s =>
+                (s.username && s.username.toLowerCase() === sess.username.toLowerCase()) ||
                 (s.id && s.id.toLowerCase() === sess.username.toLowerCase()) ||
                 (sess.nimNip && s.id === sess.nimNip)
             );
@@ -982,21 +1098,34 @@ function checkAdminAuth() {
             const adminWilayahPillText = document.getElementById('adminWilayahPillText');
             const btnFilterMyWilayah = document.getElementById('btnFilterMyWilayah');
 
+            const allCampusKeys = ['kampus_utama', 'gedung_cyber', 'gedung_seberang', 'pascasarjana_mahad', 'area_saladara'];
+            const isAllZones = myAccount && Array.isArray(myAccount.wilayah) && (myAccount.wilayah.includes('ALL') || allCampusKeys.every(k => myAccount.wilayah.includes(k)));
+
             if (currentAdminRole === 'admin' && myAccount && Array.isArray(myAccount.wilayah) && myAccount.wilayah.length > 0) {
-                const names = myAccount.wilayah.map(k => CAMPUS_ZONE_METAS[k]?.short || k);
-                if (adminWilayahPillText) adminWilayahPillText.innerText = `Wilayah Tugas: ${names.join(', ')}`;
-                if (adminWilayahPill) adminWilayahPill.style.display = 'inline-flex';
-                if (btnFilterMyWilayah) btnFilterMyWilayah.style.display = 'inline-flex';
+                if (isAllZones) {
+                    if (adminWilayahPillText) adminWilayahPillText.innerText = 'Cakupan: Seluruh 5 Kawasan Kampus';
+                } else {
+                    const names = myAccount.wilayah.map(k => CAMPUS_ZONE_METAS[k]?.short || k);
+                    if (adminWilayahPillText) adminWilayahPillText.innerText = `Wilayah: ${names.join(', ')}`;
+                }
+                if (adminWilayahPill) {
+                    adminWilayahPill.className = 'sidebar-scope-pill role-admin';
+                    adminWilayahPill.style.display = 'flex';
+                }
+                if (btnFilterMyWilayah) btnFilterMyWilayah.style.display = 'none';
             } else if (currentAdminRole === 'superadmin') {
                 if (adminWilayahPillText) adminWilayahPillText.innerText = 'Cakupan: Seluruh 5 Kawasan Kampus';
                 if (adminWilayahPill) {
-                    adminWilayahPill.style.display = 'inline-flex';
-                    adminWilayahPill.style.borderColor = 'rgba(250,204,21,0.35)';
-                    adminWilayahPill.style.color = '#facc15';
-                    adminWilayahPill.style.background = 'rgba(250,204,21,0.12)';
+                    adminWilayahPill.className = 'sidebar-scope-pill role-superadmin';
+                    adminWilayahPill.style.display = 'flex';
                 }
                 if (btnFilterMyWilayah) btnFilterMyWilayah.style.display = 'none';
             }
+
+            // Kontrol tombol ubah posisi tata letak layout dashboard utama (Khusus Super Admin)
+            document.querySelectorAll('.superadmin-reorder-btns').forEach(el => {
+                el.style.display = currentAdminRole === 'superadmin' ? 'inline-flex' : 'none';
+            });
         }
     } catch (e) {
         window.location.href = '../index.html';
@@ -1034,41 +1163,56 @@ function toggleTheme() {
 }
 
 function handleLogout() {
-    if (typeof Swal !== 'undefined') {
-        Swal.fire({
-            title: 'Konfirmasi Keluar',
-            text: 'Apakah Anda yakin ingin keluar dari Dashboard Admin?',
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonColor: '#005a36',
-            cancelButtonColor: '#64748b',
-            confirmButtonText: '<i class="fa-solid fa-right-from-bracket"></i> Ya, Keluar',
-            cancelButtonText: 'Batal',
-            reverseButtons: true
-        }).then((result) => {
-            if (result.isConfirmed) {
-                localStorage.removeItem('SIMPEL_AUTH_SESSION');
-                localStorage.removeItem(ACTIVITY_STORAGE_KEY);
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Sampai Jumpa!',
-                    text: 'Sesi Admin telah diakhiri dengan aman.',
-                    timer: 1100,
-                    showConfirmButton: false
-                });
-                setTimeout(() => {
-                    window.location.href = '../index.html';
-                }, 1100);
-            }
-        });
-        return;
+    try {
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                title: 'Konfirmasi Keluar',
+                text: 'Apakah Anda yakin ingin keluar dari Dashboard Admin?',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#005a36',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: '<i class="fa-solid fa-right-from-bracket"></i> Ya, Keluar',
+                cancelButtonText: 'Batal',
+                reverseButtons: true
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    executeAdminLogout();
+                }
+            });
+            return;
+        }
+    } catch (e) {
+        console.warn('Swal error during admin logout:', e);
     }
-    showToast('Anda telah berhasil keluar dari Dashboard Admin. Mengalihkan...', 'info');
-    localStorage.removeItem('SIMPEL_AUTH_SESSION');
-    localStorage.removeItem(ACTIVITY_STORAGE_KEY);
+
+    if (confirm('Apakah Anda yakin ingin keluar dari Dashboard Admin?')) {
+        executeAdminLogout();
+    }
+}
+
+function executeAdminLogout() {
+    try {
+        localStorage.removeItem('SIMPEL_AUTH_SESSION');
+        localStorage.removeItem(ACTIVITY_STORAGE_KEY);
+        sessionStorage.clear();
+        fetch('../api/auth.php?action=logout', { method: 'POST' }).catch(() => {});
+    } catch (e) { }
+
+    if (typeof Swal !== 'undefined') {
+        try {
+            Swal.fire({
+                icon: 'success',
+                title: 'Sampai Jumpa!',
+                text: 'Sesi Admin telah diakhiri dengan aman.',
+                timer: 900,
+                showConfirmButton: false
+            });
+        } catch (e) { }
+    }
     setTimeout(() => {
         window.location.href = '../index.html';
-    }, 1200);
+    }, 900);
 }
 
 // SweetAlert2 Toast Instance for Admin Dashboard
@@ -1128,7 +1272,7 @@ async function loadReports() {
             const text = await res.text();
             if (text.trim().startsWith('[')) { // Valid JSON Array from PHP
                 const data = JSON.parse(text);
-                if (Array.isArray(data) && data.length > 0) {
+                if (Array.isArray(data)) {
                     reportsData = data;
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(reportsData));
                     loadedSuccess = true;
@@ -1141,14 +1285,16 @@ async function loadReports() {
 
     if (!loadedSuccess) {
         const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
+        if (saved !== null) {
             try {
-                reportsData = JSON.parse(saved);
-                if (!Array.isArray(reportsData) || reportsData.length < 3) {
+                const parsed = JSON.parse(saved);
+                if (Array.isArray(parsed)) {
+                    reportsData = parsed;
+                } else {
                     reportsData = JSON.parse(JSON.stringify(DEFAULT_SEED_DATA));
                     saveReports();
                 }
-            } catch(e) {
+            } catch (e) {
                 reportsData = JSON.parse(JSON.stringify(DEFAULT_SEED_DATA));
                 saveReports();
             }
@@ -1176,16 +1322,78 @@ async function saveReports() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(reportsData)
         }));
-    } catch(e) {
+    } catch (e) {
         console.info('Pemberitahuan: Gagal sync ke API Laragon MySQL (offline mode active).');
     }
 }
 
+/**
+ * Mengambil daftar kunci kawasan/wilayah penugasan akun admin yang sedang login
+ * @returns {Array<string>|null} Array ID wilayah (misal: ['gedung_cyber']) atau null jika bertugas di semua kawasan / Super Admin
+ */
+function getAdminPermittedZones() {
+    if (currentAdminRole === 'superadmin') {
+        return null; // Super Admin bebas akses semua kawasan kampus
+    }
+    const sessionRaw = localStorage.getItem('SIMPEL_AUTH_SESSION');
+    if (!sessionRaw) return null;
+    try {
+        const sess = JSON.parse(sessionRaw);
+        if (sess.role === 'superadmin') return null;
+
+        loadStaffAccounts();
+        const myAcc = staffAccounts.find(s =>
+            (s.username && s.username.toLowerCase() === (sess.username || '').toLowerCase()) ||
+            (s.id && s.id.toLowerCase() === (sess.username || '').toLowerCase()) ||
+            (sess.nimNip && s.id === sess.nimNip)
+        );
+
+        if (myAcc && Array.isArray(myAcc.wilayah) && myAcc.wilayah.length > 0) {
+            const allKeys = ['kampus_utama', 'gedung_cyber', 'gedung_seberang', 'pascasarjana_mahad', 'area_saladara'];
+            const isAll = myAcc.wilayah.includes('ALL') || allKeys.every(k => myAcc.wilayah.includes(k));
+            if (isAll) {
+                return null; // Bertugas di semua kawasan kampus
+            }
+            return myAcc.wilayah;
+        }
+
+        // Fallback jika belum diatur: cek kata kunci bidang
+        if (myAcc && myAcc.bidang) {
+            const b = myAcc.bidang.toLowerCase();
+            if (b.includes('cyber')) return ['gedung_cyber'];
+            if (b.includes('sebrang') || b.includes('seberang')) return ['gedung_seberang'];
+            if (b.includes('pasca') || b.includes('mahad')) return ['pascasarjana_mahad'];
+            if (b.includes('saladara')) return ['area_saladara'];
+        }
+    } catch (e) { }
+
+    return null;
+}
+
+/**
+ * Mengambil seluruh data laporan yang diizinkan untuk diakses oleh akun admin yang sedang aktif
+ * Jika admin bertugas di kawasan tertentu (misal: Gedung Cyber), hanya laporan pada kawasan tersebut yang dikembalikan.
+ * Jika admin bertugas di semua kawasan atau Super Admin, seluruh laporan dikembalikan.
+ * @returns {Array<Object>} Daftar laporan terfilter sesuai wilayah penugasan
+ */
+function getAdminPermittedReports() {
+    const permittedZones = getAdminPermittedZones();
+    if (!permittedZones) {
+        return reportsData || [];
+    }
+    return (reportsData || []).filter(item => {
+        const repZone = getReportZone(item);
+        if (!repZone) return false;
+        return permittedZones.includes(repZone.id) || permittedZones.includes(repZone.key_code);
+    });
+}
+
 function renderKPIs() {
-    const total = reportsData.length;
-    const pending = reportsData.filter(r => r.status === 'Diajukan').length;
-    const proses = reportsData.filter(r => r.status === 'Diproses').length;
-    const selesai = reportsData.filter(r => r.status === 'Selesai').length;
+    const data = getAdminPermittedReports();
+    const total = data.length;
+    const pending = data.filter(r => r.status === 'Diajukan').length;
+    const proses = data.filter(r => r.status === 'Diproses').length;
+    const selesai = data.filter(r => r.status === 'Selesai').length;
 
     document.getElementById('kpiTotal').innerText = total;
     document.getElementById('kpiPending').innerText = pending;
@@ -1319,10 +1527,14 @@ function loadChartPanelsState() {
         if (!parsed || !Array.isArray(parsed.panels) || parsed.panels.length === 0) {
             return JSON.parse(JSON.stringify(DEFAULT_CHART_PANELS_STATE));
         }
+        const validPanels = parsed.panels.filter(p => p && CHART_DATASETS_META[p.dataset]);
+        if (validPanels.length === 0) {
+            return JSON.parse(JSON.stringify(DEFAULT_CHART_PANELS_STATE));
+        }
         return {
             scope: parsed.scope || 'ALL',
             gridCols: parsed.gridCols || '2col',
-            panels: parsed.panels.filter(p => p && CHART_DATASETS_META[p.dataset])
+            panels: validPanels
         };
     } catch (e) {
         return JSON.parse(JSON.stringify(DEFAULT_CHART_PANELS_STATE));
@@ -1341,16 +1553,17 @@ function resolveChartSourceItems(passedItems) {
     const scopeEl = document.getElementById('chartScopeFilter');
     const activeScope = scopeEl ? scopeEl.value : state.scope;
 
+    const baseData = getAdminPermittedReports();
     if (activeScope === 'FILTERED') {
-        return Array.isArray(lastFilteredReportsCache) ? lastFilteredReportsCache : reportsData;
+        return Array.isArray(lastFilteredReportsCache) ? lastFilteredReportsCache : baseData;
     }
     if (activeScope === 'ACTIVE') {
-        return reportsData.filter(r => r.status === 'Diajukan' || r.status === 'Diproses');
+        return baseData.filter(r => r.status === 'Diajukan' || r.status === 'Diproses');
     }
     if (activeScope === 'SELESAI') {
-        return reportsData.filter(r => r.status === 'Selesai');
+        return baseData.filter(r => r.status === 'Selesai');
     }
-    return reportsData;
+    return baseData;
 }
 
 function computeDatasetSeries(datasetKey, items) {
@@ -1375,14 +1588,17 @@ function computeDatasetSeries(datasetKey, items) {
     }
 
     if (datasetKey === 'kategori') {
-        const activeCats = (typeof categoriesData !== 'undefined' && categoriesData && categoriesData.length > 0)
-            ? categoriesData
-            : DEFAULT_CATEGORIES_DATA;
-        const labels = activeCats.map(c => c.nama);
-        const values = activeCats.map(c => {
-            const firstWord = c.nama.toLowerCase().split(' ')[0];
-            return items.filter(r => (r.kategori || '').toLowerCase().includes(firstWord)).length;
+        const catMap = {};
+        (items || []).forEach(r => {
+            const k = (r.kategori && String(r.kategori).trim()) ? String(r.kategori).trim() : 'Lainnya';
+            catMap[k] = (catMap[k] || 0) + 1;
         });
+        let labels = Object.keys(catMap);
+        let values = Object.values(catMap);
+        if (labels.length === 0) {
+            labels = ['Belum Ada Laporan'];
+            values = [0];
+        }
         return {
             labels,
             values,
@@ -1575,7 +1791,12 @@ function downloadAdminChartPng(panelId) {
 
 function renderAllAdminCharts(itemsToRender = reportsData) {
     if (typeof Chart === 'undefined') {
-        console.warn('Chart.js belum dimuat.');
+        console.warn('Chart.js belum dimuat atau sedang diinisialisasi. Mencoba kembali dalam 250ms...');
+        setTimeout(() => {
+            if (typeof Chart !== 'undefined') {
+                renderAllAdminCharts(itemsToRender);
+            }
+        }, 250);
         return;
     }
 
@@ -1598,7 +1819,7 @@ function renderAllAdminCharts(itemsToRender = reportsData) {
     Object.keys(dynamicChartInstances).forEach(k => {
         try {
             if (dynamicChartInstances[k]) dynamicChartInstances[k].destroy();
-        } catch (e) {}
+        } catch (e) { }
     });
     dynamicChartInstances = {};
 
@@ -1660,112 +1881,116 @@ function renderAllAdminCharts(itemsToRender = reportsData) {
 
     // Instantiate each Chart.js canvas
     state.panels.forEach(p => {
-        const canvas = document.getElementById('canvas_' + p.id);
-        if (!canvas) return;
-        const series = computeDatasetSeries(p.dataset, sourceItems);
-        const rawType = p.chartType || 'bar';
-        const actualType = rawType === 'bar_h' ? 'bar' : rawType;
-        const isCircular = ['doughnut', 'pie', 'polarArea', 'radar'].includes(actualType);
-        const isLine = actualType === 'line';
+        try {
+            const canvas = document.getElementById('canvas_' + p.id);
+            if (!canvas) return;
+            const series = computeDatasetSeries(p.dataset, sourceItems);
+            const rawType = p.chartType || 'bar';
+            const actualType = rawType === 'bar_h' ? 'bar' : rawType;
+            const isCircular = ['doughnut', 'pie', 'polarArea', 'radar'].includes(actualType);
+            const isLine = actualType === 'line';
 
-        const datasetConfig = {
-            label: series.unit || 'Jumlah',
-            data: series.values,
-            backgroundColor: isLine
-                ? 'rgba(16, 185, 129, 0.18)'
-                : (actualType === 'radar' ? 'rgba(212, 163, 67, 0.22)' : series.colors),
-            borderColor: isLine
-                ? '#10b981'
-                : (actualType === 'radar' ? '#d4a343' : (isLight ? '#ffffff' : '#061a12')),
-            borderWidth: isLine || actualType === 'radar' ? 2.5 : 1.5,
-            fill: isLine || actualType === 'radar',
-            tension: 0.35,
-            pointBackgroundColor: isLine ? '#d4a343' : series.colors,
-            pointRadius: isLine || actualType === 'radar' ? 4 : 0
-        };
+            const datasetConfig = {
+                label: series.unit || 'Jumlah',
+                data: series.values,
+                backgroundColor: isLine
+                    ? 'rgba(16, 185, 129, 0.18)'
+                    : (actualType === 'radar' ? 'rgba(212, 163, 67, 0.22)' : series.colors),
+                borderColor: isLine
+                    ? '#10b981'
+                    : (actualType === 'radar' ? '#d4a343' : (isLight ? '#ffffff' : '#061a12')),
+                borderWidth: isLine || actualType === 'radar' ? 2.5 : 1.5,
+                fill: isLine || actualType === 'radar',
+                tension: 0.35,
+                pointBackgroundColor: isLine ? '#d4a343' : series.colors,
+                pointRadius: isLine || actualType === 'radar' ? 4 : 0
+            };
 
-        if (actualType === 'bar') {
-            datasetConfig.borderRadius = 7;
-            datasetConfig.maxBarThickness = 40;
-        }
+            if (actualType === 'bar') {
+                datasetConfig.borderRadius = 7;
+                datasetConfig.maxBarThickness = 40;
+            }
 
-        const options = {
-            responsive: true,
-            maintainAspectRatio: false,
-            indexAxis: rawType === 'bar_h' ? 'y' : 'x',
-            plugins: {
-                legend: {
-                    display: isCircular && actualType !== 'radar',
-                    position: actualType === 'polarArea' ? 'bottom' : 'right',
-                    labels: {
-                        color: textColor,
-                        font: { family: "'Plus Jakarta Sans', sans-serif", size: 10.5, weight: '600' },
-                        boxWidth: 10,
-                        padding: 8,
-                        usePointStyle: true
-                    }
-                },
-                tooltip: {
-                    callbacks: {
-                        label: function (ctx) {
-                            const total = (ctx.dataset.data || []).reduce((a, b) => a + b, 0) || 1;
-                            const val = typeof ctx.raw === 'number' ? ctx.raw : 0;
-                            const pct = Math.round((val / total) * 100);
-                            return ` ${ctx.label}: ${val} ${series.unit} (${pct}%)`;
+            const options = {
+                responsive: true,
+                maintainAspectRatio: false,
+                indexAxis: rawType === 'bar_h' ? 'y' : 'x',
+                plugins: {
+                    legend: {
+                        display: isCircular && actualType !== 'radar',
+                        position: actualType === 'polarArea' ? 'bottom' : 'right',
+                        labels: {
+                            color: textColor,
+                            font: { family: "'Plus Jakarta Sans', sans-serif", size: 10.5, weight: '600' },
+                            boxWidth: 10,
+                            padding: 8,
+                            usePointStyle: true
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function (ctx) {
+                                const total = (ctx.dataset.data || []).reduce((a, b) => a + b, 0) || 1;
+                                const val = typeof ctx.raw === 'number' ? ctx.raw : 0;
+                                const pct = Math.round((val / total) * 100);
+                                return ` ${ctx.label}: ${val} ${series.unit} (${pct}%)`;
+                            }
                         }
                     }
                 }
+            };
+
+            if (actualType === 'doughnut') {
+                options.cutout = '60%';
             }
-        };
 
-        if (actualType === 'doughnut') {
-            options.cutout = '60%';
-        }
-
-        if (actualType === 'polarArea' || actualType === 'radar') {
-            options.scales = {
-                r: {
-                    beginAtZero: true,
-                    ticks: { display: false },
-                    pointLabels: {
-                        color: textColor,
-                        font: { family: "'Plus Jakarta Sans', sans-serif", size: 10.5, weight: '600' }
+            if (actualType === 'polarArea' || actualType === 'radar') {
+                options.scales = {
+                    r: {
+                        beginAtZero: true,
+                        ticks: { display: false },
+                        pointLabels: {
+                            color: textColor,
+                            font: { family: "'Plus Jakarta Sans', sans-serif", size: 10.5, weight: '600' }
+                        },
+                        grid: { color: gridColor },
+                        angleLines: { color: gridColor }
+                    }
+                };
+            } else if (!isCircular) {
+                options.scales = {
+                    x: {
+                        beginAtZero: true,
+                        grid: { display: rawType === 'bar_h', color: gridColor },
+                        ticks: {
+                            stepSize: rawType === 'bar_h' ? 1 : undefined,
+                            color: textColor,
+                            font: { family: "'Plus Jakarta Sans', sans-serif", size: 10.5, weight: '600' }
+                        }
                     },
-                    grid: { color: gridColor },
-                    angleLines: { color: gridColor }
-                }
-            };
-        } else if (!isCircular) {
-            options.scales = {
-                x: {
-                    beginAtZero: true,
-                    grid: { display: rawType === 'bar_h', color: gridColor },
-                    ticks: {
-                        stepSize: rawType === 'bar_h' ? 1 : undefined,
-                        color: textColor,
-                        font: { family: "'Plus Jakarta Sans', sans-serif", size: 10.5, weight: '600' }
+                    y: {
+                        beginAtZero: true,
+                        grid: { display: rawType !== 'bar_h', color: gridColor },
+                        ticks: {
+                            stepSize: rawType !== 'bar_h' ? 1 : undefined,
+                            color: textColor,
+                            font: { family: "'Plus Jakarta Sans', sans-serif", size: 10.5, weight: '600' }
+                        }
                     }
-                },
-                y: {
-                    beginAtZero: true,
-                    grid: { display: rawType !== 'bar_h', color: gridColor },
-                    ticks: {
-                        stepSize: rawType !== 'bar_h' ? 1 : undefined,
-                        color: textColor,
-                        font: { family: "'Plus Jakarta Sans', sans-serif", size: 10.5, weight: '600' }
-                    }
-                }
-            };
-        }
+                };
+            }
 
-        dynamicChartInstances[p.id] = new Chart(canvas.getContext('2d'), {
-            type: actualType,
-            data: {
-                labels: series.labels,
-                datasets: [datasetConfig]
-            },
-            options
-        });
+            dynamicChartInstances[p.id] = new Chart(canvas.getContext('2d'), {
+                type: actualType,
+                data: {
+                    labels: series.labels,
+                    datasets: [datasetConfig]
+                },
+                options
+            });
+        } catch(panelErr) {
+            console.error('Error rendering chart panel ' + p.id + ':', panelErr);
+        }
     });
 }
 
@@ -1955,29 +2180,13 @@ function renderAdminTable() {
     const gedungFilter = document.getElementById('filterGedung').value;
     const search = document.getElementById('searchInput').value.trim().toLowerCase();
 
-    const filtered = reportsData.filter(item => {
+    // Data dasar dibatasi secara ketat sesuai wilayah kawasan tugas akun admin yang login
+    const baseReports = getAdminPermittedReports();
+
+    const filtered = baseReports.filter(item => {
         if (isDuplicateFilterActive && !dupMap[item.id]) return false;
         if (statusFilter !== 'ALL' && item.status !== statusFilter) return false;
 
-        // Filter Penugasan Wilayah Admin (Jika mode Wilayah Tugas Saya aktif)
-        if (isMyWilayahFilterActive && currentAdminRole === 'admin') {
-            const sessionRaw = localStorage.getItem('SIMPEL_AUTH_SESSION');
-            if (sessionRaw) {
-                try {
-                    const sess = JSON.parse(sessionRaw);
-                    loadStaffAccounts();
-                    const myAcc = staffAccounts.find(s => 
-                        (s.username && s.username.toLowerCase() === sess.username.toLowerCase()) || 
-                        (s.id && s.id.toLowerCase() === sess.username.toLowerCase()) ||
-                        (sess.nimNip && s.id === sess.nimNip)
-                    );
-                    if (myAcc && Array.isArray(myAcc.wilayah) && myAcc.wilayah.length > 0) {
-                        const repZone = getReportZone(item);
-                        if (!repZone || !myAcc.wilayah.includes(repZone.id)) return false;
-                    }
-                } catch(e) {}
-            }
-        }
         if (gedungFilter !== 'ALL') {
             const itemGedung = (item.gedung || '').toLowerCase();
             const filterLower = gedungFilter.toLowerCase();
@@ -1999,7 +2208,7 @@ function renderAdminTable() {
     });
 
     const tbody = document.getElementById('adminTableBody');
-    
+
     // Update marker peta GIS & Grafik Statistik secara real-time berdasarkan filter aktif
     renderAdminOverviewMarkers(filtered);
     renderChart(filtered);
@@ -2028,8 +2237,8 @@ function renderAdminTable() {
                     <strong>${escapeHtml(item.namaPelapor)}</strong>
                     <div style="font-size:11px; margin-top:2px;">
                         ${item.peranPelapor === 'Mitra Kampus'
-                            ? `<span style="background:rgba(234,179,8,0.15); color:#facc15; border:1px solid rgba(234,179,8,0.3); padding:1px 6px; border-radius:8px; font-weight:700;"><i class="fa-solid fa-handshake"></i> Mitra</span>`
-                            : `<span style="color:var(--text-muted);">${escapeHtml(item.peranPelapor || 'User')}</span>`}
+                ? `<span class="badge-role-mitra-pill"><i class="fa-solid fa-handshake"></i> Mitra</span>`
+                : `<span style="color:var(--text-muted);">${escapeHtml(item.peranPelapor || 'User')}</span>`}
                         <span style="color:var(--text-muted);">(${escapeHtml(item.nimNip)})</span>
                     </div>
                 </td>
@@ -2045,10 +2254,10 @@ function renderAdminTable() {
                 <td style="font-size:12px; font-weight:700;">${escapeHtml(item.teknisi)}</td>
                 <td style="text-align:center;">
                     <button class="btn-act" onclick="openAdminModal('${item.id}')" title="Kelola Tiket & Tindak Lanjut"><i class="fa-solid fa-pen-to-square"></i></button>
-                    ${currentAdminRole === 'superadmin' 
-                        ? `<button class="btn-act btn-del" onclick="deleteReport('${item.id}')" title="Hapus Laporan (Wewenang Super Admin)"><i class="fa-solid fa-trash-can"></i></button>`
-                        : ''
-                    }
+                    ${currentAdminRole === 'superadmin'
+                ? `<button class="btn-act btn-del" onclick="deleteReport('${item.id}')" title="Hapus Laporan (Wewenang Super Admin)"><i class="fa-solid fa-trash-can"></i></button>`
+                : ''
+            }
                 </td>
             </tr>
         `;
@@ -2056,14 +2265,24 @@ function renderAdminTable() {
 }
 
 function openAdminModal(id) {
-    const report = reportsData.find(r => r.id === id);
-    if (!report) return;
+    const permitted = getAdminPermittedReports();
+    const report = permitted.find(r => r.id === id);
+    if (!report) {
+        showToast('Akses dibatasi: Tiket ini berada di luar kawasan tugas operasional Anda.', 'warning');
+        return;
+    }
 
     editingId = id;
     currentAdminFoto = report.foto || '';
     const fileInput = document.getElementById('modalFotoInput');
     if (fileInput) fileInput.value = '';
     renderAdminFotoPreview();
+
+    // Kontrol tombol hapus laporan di modal (Khusus Otoritas Super Admin)
+    const modalBtnDel = document.getElementById('modalBtnDeleteReport');
+    if (modalBtnDel) {
+        modalBtnDel.style.display = (currentAdminRole === 'superadmin') ? 'inline-flex' : 'none';
+    }
 
     document.getElementById('modalTicketCode').innerText = report.id;
     document.getElementById('modalStatusSelect').value = report.status;
@@ -2103,7 +2322,7 @@ function openAdminModal(id) {
                         <div style="background:rgba(0,0,0,0.25); padding:8px 12px; border-radius:8px; display:flex; justify-content:space-between; align-items:center; font-size:12px; border:1px solid var(--border-color);">
                             <div>
                                 <strong style="color:var(--gold); font-family:monospace;">${d.id}</strong> - ${escapeHtml(d.namaPelapor)} (${d.nimNip})
-                                <div style="font-size:11px; color:var(--text-muted);">${escapeHtml(d.deskripsi.substring(0, 70))}...</div>
+                                <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">${renderTruncatedText(d.deskripsi, 65, 'dup_desc_' + d.id)}</div>
                             </div>
                             <span class="badge-status badge-${d.status}" style="font-size:10px; padding:2px 8px;">${d.status}</span>
                         </div>
@@ -2127,7 +2346,13 @@ function openAdminModal(id) {
                     center: [reportLat, reportLng],
                     zoom: 16,
                     minZoom: 14,
-                    maxZoom: 22
+                    maxZoom: 22,
+                    dragging: true,
+                    tap: false,
+                    touchZoom: true,
+                    scrollWheelZoom: true,
+                    inertia: true,
+                    inertiaDeceleration: 3000
                 });
                 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                     minZoom: 14,
@@ -2138,7 +2363,7 @@ function openAdminModal(id) {
 
                 // Render White Mask Overlay (Default Masking Putih)
                 const outerWorld = [[90, -180], [90, 180], [-90, 180], [-90, -180]];
-                const campusHoles = CAMPUS_ZONES.map(z => z.polygon);
+                const campusHoles = CAMPUS_ZONES.map(z => z.polygon || z.coordinates).filter(p => Array.isArray(p) && p.length >= 3);
 
                 L.polygon([outerWorld, ...campusHoles], {
                     color: '#c59235',
@@ -2150,12 +2375,16 @@ function openAdminModal(id) {
                 }).addTo(adminMapInstance);
 
                 CAMPUS_ZONES.forEach(z => {
-                    L.polygon(z.polygon, {
-                        color: '#c59235',
-                        weight: 2,
-                        fillColor: '#005a36',
-                        fillOpacity: 0.25
-                    }).addTo(adminMapInstance);
+                    const poly = z.polygon || z.coordinates;
+                    if (Array.isArray(poly) && poly.length >= 3) {
+                        L.polygon(poly, {
+                            color: '#c59235',
+                            weight: 2,
+                            fillColor: '#005a36',
+                            fillOpacity: 0.25,
+                            interactive: false
+                        }).addTo(adminMapInstance);
+                    }
                 });
 
                 adminMarkerInstance = L.marker([reportLat, reportLng]).addTo(adminMapInstance);
@@ -2211,7 +2440,7 @@ function saveReportUpdates() {
     if (idx === -1) return;
 
     const now = new Date();
-    const timeStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+    const timeStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
     let selectedTeknisi = 'Belum Ditunjuk';
     const select = document.getElementById('modalTeknisiSelect');
@@ -2242,8 +2471,8 @@ function saveReportUpdates() {
                 catatanAdmin: reportsData[idx].catatanAdmin,
                 urgensi: reportsData[idx].urgensi
             })
-        }).catch(() => {});
-    } catch(errPut) {}
+        }).catch(() => { });
+    } catch (errPut) { }
     renderKPIs();
     renderChart();
     renderAdminTable();
@@ -2262,15 +2491,33 @@ async function deleteReport(id) {
         return;
     }
 
+    const reportTarget = reportsData.find(r => r.id === id);
+    const detailText = reportTarget 
+        ? `<div style="text-align:left; background:rgba(0,0,0,0.06); border:1px solid var(--border-color); border-left:4px solid #ef4444; border-radius:8px; padding:10px 14px; margin-top:10px; font-size:12px; color:var(--text-main);">
+             <div><strong>Kode Tiket:</strong> <span style="font-family:monospace; color:var(--gold); font-weight:800;">${escapeHtml(id)}</span></div>
+             <div><strong>Pelapor:</strong> ${escapeHtml(reportTarget.namaPelapor)} (${escapeHtml(reportTarget.nimNip)})</div>
+             <div><strong>Lokasi:</strong> ${escapeHtml(reportTarget.gedung)} &bull; ${escapeHtml(reportTarget.ruangan)}</div>
+             <div><strong>Kategori:</strong> ${escapeHtml(reportTarget.kategori)} &bull; <strong>Status:</strong> ${escapeHtml(reportTarget.status)}</div>
+           </div>`
+        : `<b>${escapeHtml(id)}</b>`;
+
     if (typeof Swal !== 'undefined') {
         const result = await Swal.fire({
             title: 'Hapus Laporan Permanen?',
-            html: `Apakah Anda yakin ingin menghapus tiket <b>${escapeHtml(id)}</b> secara permanen?<br><span style="font-size:12px; color:var(--text-muted);">Tindakan ini tidak dapat dibatalkan.</span>`,
+            html: `
+                <div style="font-size:13px; line-height:1.6; text-align:left;">
+                    Apakah Anda yakin ingin menghapus data laporan ini secara permanen dari sistem kampus?
+                    ${detailText}
+                    <div style="margin-top:10px; font-size:11.5px; color:#ef4444; font-weight:600;">
+                        Tindakan ini tidak dapat dibatalkan dan seluruh rekam fisik laporan akan dihapus dari basis data.
+                    </div>
+                </div>
+            `,
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#ef4444',
             cancelButtonColor: '#64748b',
-            confirmButtonText: '<i class="fa-solid fa-trash"></i> Ya, Hapus',
+            confirmButtonText: '<i class="fa-solid fa-trash-can"></i> Ya, Hapus Permanen',
             cancelButtonText: 'Batal',
             reverseButtons: true
         });
@@ -2281,33 +2528,54 @@ async function deleteReport(id) {
         }
     }
 
-    reportsData = reportsData.filter(r => r.id !== id);
-    saveReports();
+    // Tutup modal edit jika sedang terbuka
+    if (typeof closeAdminModal === 'function') {
+        closeAdminModal();
+    }
 
-    // Hapus juga di server backend MySQL jika online
+    // Tampilkan toast progres
+    showToast(`Sedang menghapus tiket #${id}...`, 'info');
+
+    // Hapus dari state lokal
+    reportsData = reportsData.filter(r => r.id !== id);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(reportsData));
+
+    // Sinkronkan penghapusan ke API backend MySQL
     try {
-        fetch('../api/reports.php?id=' + encodeURIComponent(id), { method: 'DELETE' })
+        await fetch('../api/reports.php?id=' + encodeURIComponent(id), { method: 'DELETE' })
             .catch(() => fetch('../api.php?resource=reports&id=' + encodeURIComponent(id), { method: 'DELETE' }));
-    } catch(errDel) {}
+    } catch (errDel) {
+        console.warn('Kendala koneksi saat menghapus di database backend:', errDel);
+    }
+
+    // Catat ke audit log sistem
+    if (typeof logAudit === 'function') {
+        logAudit('delete', 'Penghapusan Laporan', `Laporan ${id} dihapus permanen oleh Super Admin.`);
+    }
+
+    // Render ulang seluruh komponen UI
     renderKPIs();
     renderChart();
     renderAdminTable();
     renderAdminOverviewMarkers();
     if (typeof renderSlaTeknisiView === 'function') renderSlaTeknisiView();
+
     showToast(`Laporan ${id} berhasil dihapus permanen oleh Super Admin.`, 'success');
 }
+window.deleteReport = deleteReport;
 
 function exportCSV() {
-    if (reportsData.length === 0) return;
+    const data = getAdminPermittedReports();
+    if (data.length === 0) return;
     let csv = 'Kode Tiket,Tanggal,Nama,NIM,Gedung,Ruangan,Latitude,Longitude,Kategori,Urgensi,Status,Teknisi,Catatan\n';
-    reportsData.forEach(r => {
-        csv += `"${r.id}","${r.tanggalLapor}","${r.namaPelapor}","${r.nimNip}","${r.gedung}","${r.ruangan}","${r.lat||'-6.737400'}","${r.lng||'108.553100'}","${r.kategori}","${r.urgensi}","${r.status}","${r.teknisi}","${(r.catatanAdmin||'').replace(/"/g, '""')}"\n`;
+    data.forEach(r => {
+        csv += `"${r.id}","${r.tanggalLapor}","${r.namaPelapor}","${r.nimNip}","${r.gedung}","${r.ruangan}","${r.lat || '-6.737400'}","${r.lng || '108.553100'}","${r.kategori}","${r.urgensi}","${r.status}","${r.teknisi}","${(r.catatanAdmin || '').replace(/"/g, '""')}"\n`;
     });
 
     const blob = new Blob([csv], { type: 'text/csv' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = `Laporan_Sarpras_${new Date().toISOString().slice(0,10)}.csv`;
+    link.download = `Laporan_Sarpras_${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     showToast('Export CSV berhasil diunduh!', 'success');
 }
@@ -2354,37 +2622,101 @@ function escapeHtml(str) {
     return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+/**
+ * Memformat teks panjang dengan pemotongan rapi dan opsi interaktif 'Lihat Selengkapnya' / 'Sembunyikan'
+ * @param {string} text - Teks lengkap yang akan ditampilkan
+ * @param {number} limit - Batas maksimal karakter sebelum dipotong (default 50)
+ * @param {string} idPrefix - Prefix id unik elemen DOM
+ * @returns {string} String HTML
+ */
+function renderTruncatedText(text, limit = 50, idPrefix = '') {
+    if (!text || text === '-') return '-';
+    const trimmed = String(text).trim();
+    if (trimmed.length <= limit) {
+        return `<span>${escapeHtml(trimmed)}</span>`;
+    }
+
+    const shortText = trimmed.substring(0, limit).trim();
+    const safeId = (idPrefix || ('trc_' + Math.random().toString(36).substring(2, 9))).replace(/[^a-zA-Z0-9_-]/g, '_');
+
+    return `
+        <span class="truncate-text-container" id="${safeId}">
+            <span class="text-preview">${escapeHtml(shortText)}...</span>
+            <span class="text-full hidden">${escapeHtml(trimmed)}</span>
+            <a href="javascript:void(0)" class="btn-toggle-truncate" onclick="toggleTruncatedText('${safeId}')" title="Klik untuk melihat teks lengkap / memperpendek">Lihat Selengkapnya</a>
+        </span>
+    `;
+}
+
+function toggleTruncatedText(containerId) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    const preview = el.querySelector('.text-preview');
+    const full = el.querySelector('.text-full');
+    const btn = el.querySelector('.btn-toggle-truncate');
+    if (!preview || !full || !btn) return;
+
+    const isFullVisible = !full.classList.contains('hidden');
+    if (isFullVisible) {
+        full.classList.add('hidden');
+        preview.classList.remove('hidden');
+        btn.innerHTML = 'Lihat Selengkapnya';
+        btn.classList.remove('is-expanded');
+    } else {
+        full.classList.remove('hidden');
+        preview.classList.add('hidden');
+        btn.innerHTML = 'Sembunyikan';
+        btn.classList.add('is-expanded');
+    }
+}
+window.renderTruncatedText = renderTruncatedText;
+window.toggleTruncatedText = toggleTruncatedText;
+
 
 
 function focusAdminMapToCampus() {
-    if (!adminOverviewMapInstance || CAMPUS_ZONES.length === 0) return;
+    if (!adminOverviewMapInstance || !CAMPUS_ZONES || CAMPUS_ZONES.length === 0) return;
     const polygonGroup = L.featureGroup();
     CAMPUS_ZONES.forEach(z => {
-        polygonGroup.addLayer(L.polygon(z.polygon));
+        const polyCoords = z.polygon || z.coordinates;
+        if (Array.isArray(polyCoords) && polyCoords.length >= 3) {
+            polygonGroup.addLayer(L.polygon(polyCoords));
+        }
     });
-    adminOverviewMapInstance.fitBounds(polygonGroup.getBounds(), { padding: [30, 30] });
-    showToast('Kamera Peta Admin terfokus kembali ke area Kampus UINSSC', 'info');
+    if (polygonGroup.getLayers().length > 0) {
+        adminOverviewMapInstance.fitBounds(polygonGroup.getBounds(), { padding: [30, 30] });
+        showToast('Kamera Peta Admin terfokus kembali ke area Kampus UINSSC', 'info');
+    }
 }
 
 let adminOverviewMaskPolygon = null;
-let isAdminMaskEnabled = false; // Default: Masking off saat login
+let isAdminMaskEnabled = true; // Default: Masking aktif fokus kawasan kampus
 
 function toggleAdminCampusMask() {
-    if (!adminOverviewMapInstance || !adminOverviewMaskPolygon) return;
+    if (!adminOverviewMapInstance) return;
     const btn = document.getElementById('adminMaskToggleBtn');
-    const container = document.getElementById('adminOverviewMap');
     if (isAdminMaskEnabled) {
-        adminOverviewMapInstance.removeLayer(adminOverviewMaskPolygon);
+        if (adminOverviewMaskPolygon) {
+            try { adminOverviewMapInstance.removeLayer(adminOverviewMaskPolygon); } catch(e) {}
+        }
+        try {
+            adminOverviewMapInstance.eachLayer(layer => {
+                if (layer === adminOverviewMaskPolygon || (layer && layer.options && layer.options.fillColor === '#ffffff' && (layer.options.fillOpacity > 0.5 || layer.options.dashArray === '5, 5'))) {
+                    try { adminOverviewMapInstance.removeLayer(layer); } catch(e) {}
+                }
+            });
+        } catch(e) {}
         isAdminMaskEnabled = false;
-        if (container) container.style.background = '#ffffff';
         if (btn) btn.innerHTML = `<i class="fa-solid fa-eye" style="color:var(--gold);"></i> Tampilkan Masking`;
-        showToast('Masking putih peta admin dinonaktifkan (Peta Bebas)', 'info');
+        showToast('Masking peta admin dinonaktifkan (Peta Bebas)', 'info');
     } else {
-        adminOverviewMaskPolygon.addTo(adminOverviewMapInstance);
+        if (adminOverviewMaskPolygon) {
+            try { adminOverviewMapInstance.removeLayer(adminOverviewMaskPolygon); } catch(e) {}
+            try { adminOverviewMaskPolygon.addTo(adminOverviewMapInstance); } catch(e) {}
+        }
         isAdminMaskEnabled = true;
-        if (container) container.style.background = '#ffffff';
         if (btn) btn.innerHTML = `<i class="fa-solid fa-eye-slash"></i> Sembunyikan Masking`;
-        showToast('Masking putih peta admin diaktifkan (Fokus Kampus)', 'info');
+        showToast('Masking peta admin diaktifkan (Fokus Kampus)', 'info');
     }
 }
 
@@ -2416,72 +2748,102 @@ function initAdminOverviewMap() {
     const container = document.getElementById('adminOverviewMap');
     if (!container || typeof L === 'undefined') return;
 
+    if (adminOverviewMapInstance) {
+        try { adminOverviewMapInstance.invalidateSize(); } catch(e) {}
+        return;
+    }
+
     try {
-        if (!adminOverviewMapInstance) {
-            adminOverviewZoneGroup = L.featureGroup();
-            CAMPUS_ZONES.forEach(z => {
-                const poly = L.polygon(z.polygon, {
+        if (container._leaflet_id) {
+            delete container._leaflet_id;
+        }
+
+        const zones = (Array.isArray(CAMPUS_ZONES) && CAMPUS_ZONES.length > 0) ? CAMPUS_ZONES : DEFAULT_CAMPUS_ZONES;
+
+        adminOverviewZoneGroup = L.featureGroup();
+        zones.forEach(z => {
+            const polyCoords = z.polygon || z.coordinates;
+            if (Array.isArray(polyCoords) && polyCoords.length >= 3) {
+                const poly = L.polygon(polyCoords, {
                     color: '#c59235',
                     weight: 2,
                     fillColor: '#005a36',
-                    fillOpacity: 0.25
+                    fillOpacity: 0.25,
+                    interactive: false
                 });
                 adminOverviewZoneGroup.addLayer(poly);
-            });
-
-            const combinedBounds = adminOverviewZoneGroup.getBounds();
-            const centerAll = combinedBounds.getCenter();
-
-            adminOverviewMapInstance = L.map('adminOverviewMap', {
-                center: [centerAll.lat, centerAll.lng],
-                zoom: 16,
-                minZoom: 2,
-                maxZoom: 22
-            });
-
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                minZoom: 2,
-                maxZoom: 22,
-                maxNativeZoom: 19,
-                attribution: '&copy; OpenStreetMap & UINSSC'
-            }).addTo(adminOverviewMapInstance);
-
-            // Outer White Mask Overlay dengan batas Mercator presisi & custom padding SVG (Default: OFF)
-            const outerCoords = [
-                [85.0511, -179.99],
-                [85.0511, 179.99],
-                [-85.0511, 179.99],
-                [-85.0511, -179.99]
-            ];
-            const holes = CAMPUS_ZONES.map(z => z.polygon);
-            const safeSvgRenderer = L.svg({ padding: 2.0 });
-
-            adminOverviewMaskPolygon = L.polygon([outerCoords, ...holes], {
-                renderer: safeSvgRenderer,
-                color: '#c59235',
-                weight: 2.5,
-                dashArray: '5, 5',
-                fillColor: '#ffffff',
-                fillOpacity: 0.76,
-                interactive: false
-            });
-
-            // Hanya tambahkan ke peta jika isAdminMaskEnabled bernilai true (Default: OFF)
-            if (isAdminMaskEnabled) {
-                adminOverviewMaskPolygon.addTo(adminOverviewMapInstance);
             }
+        });
 
-            adminOverviewZoneGroup.addTo(adminOverviewMapInstance);
+        const combinedBounds = adminOverviewZoneGroup.getBounds();
+        const centerAll = combinedBounds.isValid() ? combinedBounds.getCenter() : { lat: -6.735000, lng: 108.533600 };
 
-            adminOverviewMarkersGroup = L.featureGroup().addTo(adminOverviewMapInstance);
+        adminOverviewMapInstance = L.map('adminOverviewMap', {
+            center: [centerAll.lat, centerAll.lng],
+            zoom: 16,
+            minZoom: 2,
+            maxZoom: 22,
+            dragging: true,
+            tap: false,
+            touchZoom: true,
+            scrollWheelZoom: true,
+            doubleClickZoom: true,
+            boxZoom: true,
+            keyboard: true,
+            inertia: true,
+            inertiaDeceleration: 3000,
+            inertiaMaxSpeed: 2500,
+            easeLinearity: 0.2
+        });
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            minZoom: 2,
+            maxZoom: 22,
+            maxNativeZoom: 19,
+            attribution: '&copy; OpenStreetMap &amp; UINSSC'
+        }).addTo(adminOverviewMapInstance);
+
+        // Outer Mask Overlay dengan batas Mercator presisi
+        const outerCoords = [
+            [85.0511, -179.99],
+            [85.0511, 179.99],
+            [-85.0511, 179.99],
+            [-85.0511, -179.99]
+        ];
+        const holes = zones.map(z => z.polygon || z.coordinates).filter(p => Array.isArray(p) && p.length >= 3);
+        const safeSvgRenderer = L.svg({ padding: 2.0 });
+
+        adminOverviewMaskPolygon = L.polygon([outerCoords, ...holes], {
+            renderer: safeSvgRenderer,
+            color: '#c59235',
+            weight: 2.5,
+            dashArray: '5, 5',
+            fillColor: '#ffffff',
+            fillOpacity: 0.76,
+            interactive: false
+        });
+
+        if (isAdminMaskEnabled) {
+            adminOverviewMaskPolygon.addTo(adminOverviewMapInstance);
         }
 
+        adminOverviewZoneGroup.addTo(adminOverviewMapInstance);
+        adminOverviewMarkersGroup = L.featureGroup().addTo(adminOverviewMapInstance);
+
         renderAdminOverviewMarkers();
+
+        [100, 300, 700, 1500].forEach(delay => {
+            setTimeout(() => {
+                if (adminOverviewMapInstance) {
+                    adminOverviewMapInstance.invalidateSize();
+                }
+            }, delay);
+        });
 
         // Sinkronisasi status tombol Masking & Heatmap
         const maskBtn = document.getElementById('adminMaskToggleBtn');
         if (maskBtn) {
-            maskBtn.innerHTML = isAdminMaskEnabled 
+            maskBtn.innerHTML = isAdminMaskEnabled
                 ? `<i class="fa-solid fa-eye-slash"></i> Sembunyikan Masking`
                 : `<i class="fa-solid fa-eye" style="color:var(--gold);"></i> Tampilkan Masking`;
         }
@@ -2499,7 +2861,7 @@ function initAdminOverviewMap() {
                 modeBtn.style.borderColor = 'var(--border-color)';
             }
         }
-    } catch(e) {
+    } catch (e) {
         console.warn('Overview map init error', e);
     }
 }
@@ -2560,7 +2922,10 @@ function filterAdminMapByCategory() {
     }
 }
 
-function renderAdminOverviewMarkers(itemsToRender = reportsData) {
+function renderAdminOverviewMarkers(itemsToRender = null) {
+    if (!itemsToRender || itemsToRender === reportsData) {
+        itemsToRender = getAdminPermittedReports();
+    }
     if (!adminOverviewMapInstance || !adminOverviewMarkersGroup) return;
     adminOverviewMarkersGroup.clearLayers();
 
@@ -2828,7 +3193,7 @@ function dispatchTaskToTeknisi() {
         `Mohon segera tindak lanjuti ke lokasi. Terima kasih atas dedikasinya.\n` +
         `_SIMPEL UINSSC - Admin Sarpras & Pemeliharaan Kampus_`;
 
-    const waUrl = formattedPhone 
+    const waUrl = formattedPhone
         ? `https://api.whatsapp.com/send?phone=${formattedPhone}&text=${encodeURIComponent(message)}`
         : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
 
@@ -2896,7 +3261,7 @@ function notifyUserPelapor() {
         `Terima kasih atas kepedulian Anda bersama menjaga fasilitas kampus UINSSC.\n` +
         `_Bagian Sarana & Prasarana UINSSC_`;
 
-    const waUrl = formattedPhone 
+    const waUrl = formattedPhone
         ? `https://api.whatsapp.com/send?phone=${formattedPhone}&text=${encodeURIComponent(message)}`
         : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
 
@@ -2929,7 +3294,7 @@ function renderStaffZonesBadges(wilayahArray) {
     }
     const allKeys = Object.keys(CAMPUS_ZONE_METAS);
     if (allKeys.every(k => wilayahArray.includes(k))) {
-        return `<span style="background:rgba(250,204,21,0.15); color:#facc15; border:1px solid rgba(250,204,21,0.35); padding:3px 9px; border-radius:8px; font-size:11px; font-weight:700; display:inline-flex; align-items:center; gap:5px;" title="Bertanggung jawab di seluruh 5 kawasan kampus UINSSC">
+        return `<span class="badge-all-zones-pill" title="Bertanggung jawab di seluruh 5 kawasan kampus UINSSC">
             <i class="fa-solid fa-globe"></i> Semua Kawasan (5/5)
         </span>`;
     }
@@ -2940,7 +3305,7 @@ function renderStaffZonesBadges(wilayahArray) {
                 <i class="fa-solid ${meta.icon}"></i> ${escapeHtml(meta.short)}
             </span>`;
         }).join('') +
-    `</div>`;
+        `</div>`;
 }
 
 function renderAddStaffZoneCheckboxes() {
@@ -2984,7 +3349,7 @@ function openAssignWilayahModal(staffId) {
 
     document.getElementById('assignStaffIdHidden').value = staff.id;
     document.getElementById('assignStaffName').innerText = staff.nama;
-    
+
     let roleBadge = '';
     if (staff.role === 'admin') {
         roleBadge = `<span class="badge-role-admin" style="font-size:11px; padding:2px 8px;"><i class="fa-solid fa-user-shield"></i> Admin Sarpras</span>`;
@@ -3030,7 +3395,7 @@ function updateModalSelectedCount() {
         } else if (checked.length === 0) {
             el.innerHTML = `<span style="color:#ef4444;"><i class="fa-solid fa-triangle-exclamation"></i> 0 Kawasan (Wajib Pilih Minimal 1)</span>`;
         } else {
-            el.innerHTML = `<span style="color:#facc15;"><i class="fa-solid fa-check"></i> ${checked.length} dari 5 Kawasan Terpilih</span>`;
+            el.innerHTML = `<span class="sa-gold-text"><i class="fa-solid fa-check"></i> ${checked.length} dari 5 Kawasan Terpilih</span>`;
         }
     }
 }
@@ -3453,7 +3818,7 @@ function renderStaffView() {
     const actionHeader = document.getElementById('staffActionColHeader');
 
     if (currentAdminRole === 'superadmin') {
-        if (titleIcon) { titleIcon.className = 'fa-solid fa-users-gear'; titleIcon.style.color = '#facc15'; }
+        if (titleIcon) { titleIcon.className = 'fa-solid fa-users-gear'; titleIcon.style.color = 'var(--gold)'; }
         if (titleText) titleText.innerText = 'Manajemen Otoritas Kampus (Kelola Admin, Petugas & Mitra)';
         if (subtitle) subtitle.innerHTML = 'Wewenang Eksklusif Super Admin: Mengatur akun <strong>Admin Sarpras</strong>, <strong>Tim Petugas Lapangan</strong>, dan <strong>Mitra Kampus</strong> (Kantin, Vendor, Bank).';
         if (formTitleText) formTitleText.innerText = 'Daftarkan Akun Admin, Petugas & Mitra Baru';
@@ -3588,6 +3953,64 @@ function renderStaffTable() {
     if (document.getElementById('countTabPetugas')) document.getElementById('countTabPetugas').innerText = petugasCount;
     if (document.getElementById('countTabMitra')) document.getElementById('countTabMitra').innerText = mitraCount;
 
+    // Sembunyikan elemen khusus wewenang Super Admin bagi Admin biasa
+    const staffAdminCard = document.getElementById('staffAdminCountCard');
+    const staffMitraCard = document.getElementById('staffMitraCountCard');
+    const tabFilterAdmin = document.getElementById('btnFilterStaffAdmin');
+    const tabFilterMitra = document.getElementById('btnFilterStaffMitra');
+    const staffModalTitleText = document.getElementById('staffModalTitleText');
+    const staffModalSubtitle = document.getElementById('staffModalSubtitle');
+    const staffFormTitleText = document.getElementById('staffFormTitleText');
+    const staffRoleSelect = document.getElementById('staffRoleSelect');
+    const staffWilayahHelpText = document.getElementById('staffWilayahHelpText');
+    const thAksi = document.getElementById('staffActionColHeader');
+
+    if (currentAdminRole !== 'superadmin') {
+        if (staffAdminCard) staffAdminCard.style.display = 'none';
+        if (staffMitraCard) staffMitraCard.style.display = 'none';
+        if (tabFilterAdmin) tabFilterAdmin.style.display = 'none';
+        if (tabFilterMitra) tabFilterMitra.style.display = 'none';
+        if (thAksi) thAksi.style.display = 'none';
+        if (staffModalTitleText) staffModalTitleText.innerText = 'Kelola Petugas Lapangan';
+        if (staffModalSubtitle) staffModalSubtitle.innerText = 'Pusat kendali teknisi lapangan sarpras: atur pendaftaran akun petugas, spesialisasi keahlian, status ketersediaan, serta nomor WhatsApp penugasan.';
+        if (staffFormTitleText) staffFormTitleText.innerText = 'Daftarkan Petugas Lapangan Baru';
+        const btnSubmitText = document.getElementById('btnSubmitAddStaffText');
+        if (btnSubmitText) btnSubmitText.innerText = 'Tambah Petugas';
+        if (staffRoleSelect) {
+            const optAdmin = staffRoleSelect.querySelector('option[value="admin"]');
+            const optMitra = staffRoleSelect.querySelector('option[value="mitra"]');
+            if (optAdmin) optAdmin.style.display = 'none';
+            if (optMitra) optMitra.style.display = 'none';
+            staffRoleSelect.value = 'petugas';
+        }
+        if (staffWilayahHelpText) {
+            staffWilayahHelpText.innerHTML = '<i class="fa-solid fa-circle-info"></i> Tetapkan wilayah penugasan operasional petugas lapangan.';
+        }
+    } else {
+        if (staffAdminCard) staffAdminCard.style.display = '';
+        if (staffMitraCard) staffMitraCard.style.display = '';
+        if (tabFilterAdmin) tabFilterAdmin.style.display = '';
+        if (tabFilterMitra) tabFilterMitra.style.display = '';
+        if (thAksi) thAksi.style.display = '';
+        if (staffModalTitleText) staffModalTitleText.innerText = 'Manajemen Otoritas: Admin & Petugas Sarpras';
+        if (staffModalSubtitle) staffModalSubtitle.innerText = 'Pusat kendali personil kampus: atur pendaftaran akun teknisi lapangan, spesialisasi keahlian, status ketersediaan, serta nomor WhatsApp penugasan.';
+        if (staffFormTitleText) staffFormTitleText.innerText = 'Daftarkan Akun Admin, Petugas & Mitra Baru';
+        const btnSubmitText = document.getElementById('btnSubmitAddStaffText');
+        if (btnSubmitText) {
+            const curRole = staffRoleSelect ? staffRoleSelect.value : 'petugas';
+            btnSubmitText.innerText = (curRole === 'admin') ? 'Tambah Akun Admin' : (curRole === 'mitra' ? 'Tambah Akun Mitra' : 'Tambah Petugas');
+        }
+        if (staffRoleSelect) {
+            const optAdmin = staffRoleSelect.querySelector('option[value="admin"]');
+            const optMitra = staffRoleSelect.querySelector('option[value="mitra"]');
+            if (optAdmin) optAdmin.style.display = '';
+            if (optMitra) optMitra.style.display = '';
+        }
+        if (staffWilayahHelpText) {
+            staffWilayahHelpText.innerHTML = '<i class="fa-solid fa-circle-info"></i> Wewenang Super Admin: Tetapkan satu atau lebih zona kawasan kampus untuk penugasan Admin Sarpras maupun Petugas Lapangan.';
+        }
+    }
+
     const search = (document.getElementById('searchStaffInput')?.value || '').trim().toLowerCase();
 
     // Guard: Admin hanya dapat melihat dan mengelola Petugas Lapangan. Akun Admin & Mitra khusus Super Admin.
@@ -3605,7 +4028,7 @@ function renderStaffTable() {
     if (!tbody) return;
 
     if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:24px; color:var(--text-muted);">Tidak ada data ${currentAdminRole === 'superadmin' ? 'staf / mitra' : 'petugas'} yang cocok.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${currentAdminRole === 'superadmin' ? 8 : 7}" style="text-align:center; padding:24px; color:var(--text-muted);">Tidak ada data ${currentAdminRole === 'superadmin' ? 'staf / mitra' : 'petugas'} yang cocok.</td></tr>`;
         return;
     }
 
@@ -3614,29 +4037,45 @@ function renderStaffTable() {
         if (s.role === 'admin') {
             roleBadge = `<span class="badge-role-admin"><i class="fa-solid fa-user-shield"></i> Admin Sarpras</span>`;
         } else if (s.role === 'mitra') {
-            roleBadge = `<span class="badge-role-mitra" style="background:rgba(234,179,8,0.15); color:#facc15; border:1px solid rgba(234,179,8,0.3); padding:3px 10px; border-radius:12px; font-size:11px; font-weight:700; display:inline-flex; align-items:center; gap:5px;"><i class="fa-solid fa-handshake"></i> Mitra Kampus</span>`;
+            roleBadge = `<span class="badge-role-mitra"><i class="fa-solid fa-handshake"></i> Mitra Kampus</span>`;
         } else {
             roleBadge = `<span class="badge-role-petugas"><i class="fa-solid fa-screwdriver-wrench"></i> Petugas Lapangan</span>`;
         }
 
-        const statusBadge = s.status === 'Aktif'
-            ? `<span class="badge-status-aktif"><i class="fa-solid fa-circle-check"></i> Aktif</span>`
-            : `<span class="badge-status-nonaktif"><i class="fa-solid fa-circle-xmark"></i> Nonaktif</span>`;
+        // Status Siaga interaktif langsung di kolom status sebelah kiri
+        const statusBadge = `<button type="button" class="btn-staff-pill btn-staff-status ${s.status === 'Aktif' ? 'is-active' : 'is-inactive'}" onclick="toggleStaffStatus('${s.id}')" title="Klik untuk ubah status siaga (${s.status})">
+            ${s.status === 'Aktif' ? '<i class="fa-solid fa-circle-check"></i> Aktif' : '<i class="fa-solid fa-circle-xmark"></i> Nonaktif'}
+        </button>`;
 
         const waClean = (s.wa || '').replace(/[^0-9]/g, '');
         const waLink = waClean.startsWith('0') ? '62' + waClean.substring(1) : waClean;
 
         const authCredentialInfo = (s.role === 'mitra')
-            ? `<div style="font-size:11px; color:#facc15; margin-top:2px; font-family:monospace; display:inline-flex; align-items:center; gap:4px;"><i class="fa-solid fa-key" style="font-size:10px;"></i> Login: <b>${escapeHtml(s.username || s.id)}</b> (pwd: ${escapeHtml(s.password || 'mitra123')})</div>`
+            ? `<div class="sa-gold-text" style="font-size:11px; margin-top:2px; font-family:monospace; display:inline-flex; align-items:center; gap:4px;"><i class="fa-solid fa-key" style="font-size:10px;"></i> Login: <b>${escapeHtml(s.username || s.id)}</b> (pwd: ${escapeHtml(s.password || 'mitra123')})</div>`
             : '';
 
         const wilayahBadges = renderStaffZonesBadges(s.wilayah);
 
-        // Tombol penugasan wilayah khusus Super Admin (Super Admin bisa menugaskan Admin maupun Petugas ke wilayah mana saja)
+        // Tombol aksi baris staf khusus wewenang Super Admin: Atur Wilayah dan Edit Akun
         const btnWilayah = (currentAdminRole === 'superadmin')
-            ? `<button class="btn-act" onclick="openAssignWilayahModal('${s.id}')" title="Tugaskan / Atur Wilayah Operasional (${escapeHtml(s.nama)})" style="background:rgba(250,204,21,0.15); color:#facc15; border:1px solid rgba(250,204,21,0.35); font-size:11px; padding:3px 8px; border-radius:6px; margin-right:4px;">
+            ? `<button type="button" class="btn-staff-pill btn-staff-wilayah" onclick="openAssignWilayahModal('${s.id}')" title="Tugaskan / Atur Wilayah Operasional (${escapeHtml(s.nama)})">
                 <i class="fa-solid fa-map-location-dot"></i> Wilayah
             </button>`
+            : '';
+
+        const btnEdit = (currentAdminRole === 'superadmin')
+            ? `<button type="button" class="btn-staff-pill btn-staff-edit" onclick="openEditStaffModal('${s.id}')" title="Edit Profil, Wewenang & Hapus Akun (${escapeHtml(s.nama)})">
+                <i class="fa-solid fa-pen-to-square"></i> Edit
+            </button>`
+            : '';
+
+        const actionTd = (currentAdminRole === 'superadmin')
+            ? `<td style="text-align:center; white-space:nowrap;">
+                    <div class="staff-action-group">
+                        ${btnWilayah}
+                        ${btnEdit}
+                    </div>
+                </td>`
             : '';
 
         return `
@@ -3653,18 +4092,10 @@ function renderStaffTable() {
                     ${authCredentialInfo}
                 </td>
                 <td>${roleBadge}</td>
-                <td style="font-size:12px; color:var(--text-muted);">${escapeHtml(s.bidang)}</td>
+                <td style="font-size:12px; color:var(--text-muted); max-width:180px; line-height:1.4;">${renderTruncatedText(s.bidang, 30, `staff_bidang_${s.id}`)}</td>
                 <td>${wilayahBadges}</td>
-                <td>${statusBadge}</td>
-                <td style="text-align:center; white-space:nowrap;">
-                    ${btnWilayah}
-                    <button class="btn-toggle-status" onclick="toggleStaffStatus('${s.id}')" title="Ubah Status Aktif/Nonaktif">
-                        ${s.status === 'Aktif' ? '<i class="fa-solid fa-toggle-on" style="color:#22c55e;"></i> Matikan' : '<i class="fa-solid fa-toggle-off" style="color:#94a3b8;"></i> Aktifkan'}
-                    </button>
-                    <button class="btn-act btn-del" onclick="deleteStaffAccount('${s.id}')" title="Hapus ${s.role === 'admin' ? 'Admin' : (s.role === 'mitra' ? 'Mitra' : 'Petugas')}" style="margin-left:6px;">
-                        <i class="fa-solid fa-trash-can"></i>
-                    </button>
-                </td>
+                <td style="text-align:center;">${statusBadge}</td>
+                ${actionTd}
             </tr>
         `;
     }).join('');
@@ -3774,9 +4205,9 @@ async function deleteStaffAccount(id) {
     const staff = staffAccounts.find(s => s.id === id);
     if (!staff) return;
 
-    // Guard: Hanya Super Admin yang bisa menghapus akun Admin atau Mitra
-    if ((staff.role === 'admin' || staff.role === 'mitra') && currentAdminRole !== 'superadmin') {
-        warnSuperAdminOnly(`menghapus akun ${staff.role === 'mitra' ? 'Mitra Kampus' : 'Admin'}`);
+    // Guard: Hanya Super Admin yang bisa menghapus akun Admin, Mitra, maupun Petugas
+    if (currentAdminRole !== 'superadmin') {
+        warnSuperAdminOnly(`menghapus akun ${staff.role === 'mitra' ? 'Mitra Kampus' : (staff.role === 'admin' ? 'Admin' : 'Petugas')}`);
         return;
     }
 
@@ -3785,12 +4216,12 @@ async function deleteStaffAccount(id) {
     if (typeof Swal !== 'undefined') {
         const result = await Swal.fire({
             title: `Hapus ${roleName}?`,
-            html: `Apakah Anda yakin ingin menghapus akun <b>${escapeHtml(staff.nama)}</b> (${escapeHtml(staff.id)})?<br><span style="font-size:12px; color:var(--text-muted);">${staff.role === 'petugas' ? 'Petugas ini tidak akan dapat dipilih lagi dalam penugasan tiket.' : 'Akun ini tidak akan dapat login lagi ke dalam sistem.'}</span>`,
+            html: `Apakah Anda yakin ingin menghapus akun <b>${escapeHtml(staff.nama)}</b> (${escapeHtml(staff.id)}) secara permanen?<br><span style="font-size:12px; color:var(--text-muted);">${staff.role === 'petugas' ? 'Petugas ini tidak akan dapat dipilih lagi dalam penugasan tiket.' : 'Akun ini tidak akan dapat login lagi ke dalam sistem.'}</span>`,
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#ef4444',
             cancelButtonColor: '#64748b',
-            confirmButtonText: 'Ya, Hapus',
+            confirmButtonText: '<i class="fa-solid fa-trash-can"></i> Ya, Hapus',
             cancelButtonText: 'Batal',
             reverseButtons: true
         });
@@ -3798,11 +4229,196 @@ async function deleteStaffAccount(id) {
         if (!result.isConfirmed) return;
     }
 
+    // Tutup modal edit jika sedang terbuka
+    if (typeof closeEditStaffModal === 'function') {
+        closeEditStaffModal();
+    }
+
     staffAccounts = staffAccounts.filter(s => s.id !== id);
     saveStaffAccounts();
+
+    // Hapus juga secara langsung di backend API MySQL jika online
+    try {
+        fetch('../api/staff.php?id=' + encodeURIComponent(id), { method: 'DELETE' }).catch(() => {});
+    } catch (e) {}
+
     renderStaffTable();
-    showToast(`Akun ${staff.nama} berhasil dihapus.`, 'success');
+    if (typeof renderStaffStats === 'function') renderStaffStats();
+    showToast(`Akun ${staff.nama} berhasil dihapus permanen.`, 'success');
 }
+window.deleteStaffAccount = deleteStaffAccount;
+
+// ==========================================================================
+// MODAL EDIT AKUN PERSONIL, PETUGAS & MITRA (SUPER ADMIN EXCLUSIVE)
+// ==========================================================================
+
+function openEditStaffModal(staffId) {
+    if (currentAdminRole !== 'superadmin') {
+        warnSuperAdminOnly('mengedit data personil dan mitra');
+        return;
+    }
+
+    loadStaffAccounts();
+    const staff = staffAccounts.find(s => s.id === staffId);
+    if (!staff) {
+        showToast('Data personil tidak ditemukan.', 'error');
+        return;
+    }
+
+    const modal = document.getElementById('editStaffModal');
+    if (!modal) return;
+
+    document.getElementById('editStaffIdHidden').value = staff.id;
+    document.getElementById('editStaffIdText').innerText = staff.id;
+    document.getElementById('editStaffNamaInput').value = staff.nama || '';
+    document.getElementById('editStaffRoleSelect').value = staff.role || 'petugas';
+    document.getElementById('editStaffBidangInput').value = staff.bidang || '';
+    document.getElementById('editStaffWaInput').value = staff.wa || '';
+    document.getElementById('editStaffStatusSelect').value = staff.status || 'Aktif';
+
+    // Badge preview role
+    let roleBadge = '';
+    if (staff.role === 'admin') {
+        roleBadge = `<span class="badge-role-admin" style="font-size:11px; padding:3px 10px;"><i class="fa-solid fa-user-shield"></i> Admin Sarpras</span>`;
+    } else if (staff.role === 'mitra') {
+        roleBadge = `<span class="badge-role-mitra" style="font-size:11px; padding:3px 10px;"><i class="fa-solid fa-handshake"></i> Mitra Kampus</span>`;
+    } else {
+        roleBadge = `<span class="badge-role-petugas" style="font-size:11px; padding:3px 10px;"><i class="fa-solid fa-screwdriver-wrench"></i> Petugas Lapangan</span>`;
+    }
+    const roleBadgeEl = document.getElementById('editStaffRoleBadgePreview');
+    if (roleBadgeEl) roleBadgeEl.innerHTML = roleBadge;
+
+    // Credentials (username & password)
+    const usernameInput = document.getElementById('editStaffUsernameInput');
+    const passwordInput = document.getElementById('editStaffPasswordInput');
+    if (usernameInput) usernameInput.value = staff.username || '';
+    if (passwordInput) passwordInput.value = staff.password || '';
+    toggleEditStaffAuthFields();
+
+    // Render 5 Checkbox Kawasan Kampus
+    const listContainer = document.getElementById('editStaffWilayahCheckboxes');
+    const staffZones = Array.isArray(staff.wilayah) ? staff.wilayah : [];
+    const allKeys = Object.keys(CAMPUS_ZONE_METAS);
+
+    listContainer.innerHTML = allKeys.map(key => {
+        const meta = CAMPUS_ZONE_METAS[key];
+        const isChecked = staffZones.includes(key);
+        return `
+            <label style="display:flex; align-items:center; gap:8px; font-size:12px; color:var(--text-main); cursor:pointer; background:rgba(255,255,255,0.03); padding:8px 12px; border-radius:8px; border:1px solid ${isChecked ? meta.color + '66' : 'var(--border-color)'}; user-select:none; transition:all 0.2s ease;">
+                <input type="checkbox" name="editStaffWilayahCheckbox" value="${key}" ${isChecked ? 'checked' : ''} style="cursor:pointer; accent-color:#facc15; width:16px; height:16px;">
+                <span style="color:${meta.color}; font-weight:700; display:inline-flex; align-items:center; gap:5px;">
+                    <i class="fa-solid ${meta.icon}"></i> ${escapeHtml(meta.short)}
+                </span>
+            </label>
+        `;
+    }).join('');
+
+    modal.classList.remove('hidden');
+}
+window.openEditStaffModal = openEditStaffModal;
+
+function closeEditStaffModal() {
+    const modal = document.getElementById('editStaffModal');
+    if (modal) modal.classList.add('hidden');
+}
+window.closeEditStaffModal = closeEditStaffModal;
+
+function closeEditStaffModalOnBackdrop(e) {
+    if (e.target.id === 'editStaffModal') {
+        closeEditStaffModal();
+    }
+}
+window.closeEditStaffModalOnBackdrop = closeEditStaffModalOnBackdrop;
+
+function toggleEditStaffAuthFields() {
+    const role = document.getElementById('editStaffRoleSelect')?.value;
+    const authBox = document.getElementById('editStaffAuthBox');
+    if (authBox) {
+        authBox.style.display = (role === 'admin' || role === 'mitra') ? 'block' : 'none';
+    }
+    const roleBadgeEl = document.getElementById('editStaffRoleBadgePreview');
+    if (roleBadgeEl) {
+        if (role === 'admin') {
+            roleBadgeEl.innerHTML = `<span class="badge-role-admin" style="font-size:11px; padding:3px 10px;"><i class="fa-solid fa-user-shield"></i> Admin Sarpras</span>`;
+        } else if (role === 'mitra') {
+            roleBadgeEl.innerHTML = `<span class="badge-role-mitra" style="font-size:11px; padding:3px 10px;"><i class="fa-solid fa-handshake"></i> Mitra Kampus</span>`;
+        } else {
+            roleBadgeEl.innerHTML = `<span class="badge-role-petugas" style="font-size:11px; padding:3px 10px;"><i class="fa-solid fa-screwdriver-wrench"></i> Petugas Lapangan</span>`;
+        }
+    }
+}
+window.toggleEditStaffAuthFields = toggleEditStaffAuthFields;
+
+function editStaffSetAllZones(checked) {
+    const cbs = document.querySelectorAll('input[name="editStaffWilayahCheckbox"]');
+    cbs.forEach(cb => cb.checked = !!checked);
+}
+window.editStaffSetAllZones = editStaffSetAllZones;
+
+async function saveEditStaffChanges() {
+    if (currentAdminRole !== 'superadmin') {
+        warnSuperAdminOnly('menyimpan perubahan data personil');
+        return;
+    }
+
+    const id = document.getElementById('editStaffIdHidden').value;
+    loadStaffAccounts();
+    const staff = staffAccounts.find(s => s.id === id);
+    if (!staff) {
+        showToast('Data personil tidak ditemukan.', 'error');
+        return;
+    }
+
+    const nama = document.getElementById('editStaffNamaInput').value.trim();
+    const role = document.getElementById('editStaffRoleSelect').value;
+    const bidang = document.getElementById('editStaffBidangInput').value.trim();
+    const wa = document.getElementById('editStaffWaInput').value.trim();
+    const status = document.getElementById('editStaffStatusSelect').value;
+    const username = document.getElementById('editStaffUsernameInput')?.value.trim();
+    const password = document.getElementById('editStaffPasswordInput')?.value.trim();
+
+    if (!nama || !bidang || !wa) {
+        showToast('Mohon lengkapi seluruh isian data wajib.', 'error');
+        return;
+    }
+
+    // Ambil wilayah terpilih
+    const checkedBoxes = document.querySelectorAll('input[name="editStaffWilayahCheckbox"]:checked');
+    const selectedZones = Array.from(checkedBoxes).map(cb => cb.value);
+
+    if (selectedZones.length === 0) {
+        showToast('Pilih minimal 1 wilayah kawasan tugas kampus.', 'error');
+        return;
+    }
+
+    staff.nama = nama;
+    staff.role = role;
+    staff.bidang = bidang;
+    staff.wa = wa;
+    staff.status = status;
+    staff.wilayah = selectedZones;
+    if (role === 'admin' || role === 'mitra') {
+        if (username) staff.username = username;
+        if (password) staff.password = password;
+    }
+
+    saveStaffAccounts();
+    closeEditStaffModal();
+    renderStaffTable();
+    if (typeof renderStaffStats === 'function') renderStaffStats();
+
+    showToast(`Data personil ${staff.nama} (${staff.id}) berhasil diperbarui!`, 'success');
+}
+window.saveEditStaffChanges = saveEditStaffChanges;
+
+async function deleteStaffFromEditModal() {
+    const id = document.getElementById('editStaffIdHidden').value;
+    if (!id) return;
+
+    // Eksekusi penghapusan akun dari dalam modal
+    await deleteStaffAccount(id);
+}
+window.deleteStaffFromEditModal = deleteStaffFromEditModal;
 
 // ==========================================================================
 // SUPER ADMIN EXCLUSIVE: PENGATURAN BATAS WILAYAH GEOFENCING KAMPUS
@@ -3815,6 +4431,101 @@ let geofenceActivePolygonLayer = null;
 let geofenceBackgroundZoneGroup = null;
 let geofenceVertexMarkersGroup = null;
 let isGeofenceDrawMode = false;
+
+// Riwayat Undo & Redo untuk Kustomisasi Koordinat Geofencing
+let geofenceHistory = {
+    past: [],
+    future: []
+};
+const MAX_GEOFENCE_HISTORY = 40;
+
+function recordGeofenceHistory(actionName = 'Ubah Koordinat') {
+    const currentZone = geofenceEditableZones.find(z => z.id === geofenceActiveZoneId);
+    if (!currentZone) return;
+    geofenceHistory.past.push({
+        zoneId: geofenceActiveZoneId,
+        polygon: JSON.parse(JSON.stringify(currentZone.polygon || [])),
+        action: actionName
+    });
+    if (geofenceHistory.past.length > MAX_GEOFENCE_HISTORY) {
+        geofenceHistory.past.shift();
+    }
+    geofenceHistory.future = [];
+    updateGeofenceUndoRedoButtons();
+}
+
+function undoGeofenceChange() {
+    if (!geofenceHistory.past.length) {
+        showToast('Tidak ada perubahan koordinat yang dapat di-undo.', 'info');
+        return;
+    }
+    const currentZone = geofenceEditableZones.find(z => z.id === geofenceActiveZoneId);
+    if (!currentZone) return;
+
+    geofenceHistory.future.push({
+        zoneId: geofenceActiveZoneId,
+        polygon: JSON.parse(JSON.stringify(currentZone.polygon || []))
+    });
+
+    const prev = geofenceHistory.past.pop();
+    if (prev.zoneId !== geofenceActiveZoneId) {
+        geofenceActiveZoneId = prev.zoneId;
+        switchGeofenceActiveZone(prev.zoneId);
+    }
+    const targetZone = geofenceEditableZones.find(z => z.id === geofenceActiveZoneId);
+    if (targetZone) {
+        targetZone.polygon = JSON.parse(JSON.stringify(prev.polygon));
+        loadGeofenceZoneToEditor(geofenceActiveZoneId);
+        showToast(`Undo: Batalkan "${prev.action || 'Perubahan Koordinat'}"`, 'info');
+    }
+    updateGeofenceUndoRedoButtons();
+}
+
+function redoGeofenceChange() {
+    if (!geofenceHistory.future.length) {
+        showToast('Tidak ada perubahan koordinat yang dapat di-redo.', 'info');
+        return;
+    }
+    const currentZone = geofenceEditableZones.find(z => z.id === geofenceActiveZoneId);
+    if (!currentZone) return;
+
+    geofenceHistory.past.push({
+        zoneId: geofenceActiveZoneId,
+        polygon: JSON.parse(JSON.stringify(currentZone.polygon || []))
+    });
+
+    const next = geofenceHistory.future.pop();
+    if (next.zoneId !== geofenceActiveZoneId) {
+        geofenceActiveZoneId = next.zoneId;
+        switchGeofenceActiveZone(next.zoneId);
+    }
+    const targetZone = geofenceEditableZones.find(z => z.id === geofenceActiveZoneId);
+    if (targetZone) {
+        targetZone.polygon = JSON.parse(JSON.stringify(next.polygon));
+        loadGeofenceZoneToEditor(geofenceActiveZoneId);
+        showToast('Redo: Koordinat diterapkan kembali.', 'info');
+    }
+    updateGeofenceUndoRedoButtons();
+}
+
+function updateGeofenceUndoRedoButtons() {
+    const btnUndo = document.getElementById('btnGeofenceUndo');
+    const btnRedo = document.getElementById('btnGeofenceRedo');
+    if (btnUndo) {
+        const canUndo = geofenceHistory.past.length > 0;
+        btnUndo.disabled = !canUndo;
+        btnUndo.style.opacity = canUndo ? '1' : '0.4';
+        btnUndo.style.cursor = canUndo ? 'pointer' : 'not-allowed';
+        btnUndo.title = canUndo ? `Undo perubahan koordinat (${geofenceHistory.past.length} langkah tersimpan, Ctrl+Z)` : 'Tidak ada riwayat undo';
+    }
+    if (btnRedo) {
+        const canRedo = geofenceHistory.future.length > 0;
+        btnRedo.disabled = !canRedo;
+        btnRedo.style.opacity = canRedo ? '1' : '0.4';
+        btnRedo.style.cursor = canRedo ? 'pointer' : 'not-allowed';
+        btnRedo.title = canRedo ? `Redo perubahan koordinat (${geofenceHistory.future.length} langkah tersimpan, Ctrl+Y)` : 'Tidak ada riwayat redo';
+    }
+}
 
 // ==========================================================================
 // VIEW MANAJEMEN WILAYAH & GEOFENCING KAMPUS (HALAMAN UTAMA SUPER ADMIN)
@@ -3851,6 +4562,7 @@ function renderGeofenceManagementView() {
     renderGeofenceZoneTabs();
     initGeofenceEditorMap();
     loadGeofenceZoneToEditor(geofenceActiveZoneId);
+    updateGeofenceUndoRedoButtons();
 
     setTimeout(() => {
         if (geofenceEditorMapInstance) {
@@ -4088,7 +4800,7 @@ function renderGeofenceZoneTabs() {
         const meta = CAMPUS_ZONE_METAS[zone.id] || { color: '#facc15' };
         const color = zone.color || meta.color || '#facc15';
         const pointCount = (zone.polygon || []).length;
-        const activeStyle = isActive 
+        const activeStyle = isActive
             ? `background: #005a36; color: #fef08a; border: 1.5px solid var(--gold); font-weight: 800; box-shadow:0 0 10px rgba(250,204,21,0.3);`
             : 'background: rgba(255,255,255,0.05); color: var(--text-muted); border: 1px solid var(--border-color); font-weight: 500;';
         return `
@@ -4209,29 +4921,37 @@ function renderGeofenceVertexMarkers(zone) {
     geofenceVertexMarkersGroup.clearLayers();
 
     zone.polygon.forEach((coord, idx) => {
+        const pointNumber = idx + 1;
         const handleHtml = `
-            <div style="width:16px; height:16px; background:#facc15; border:2.5px solid #005a36; border-radius:50%; box-shadow:0 2px 6px rgba(0,0,0,0.45); cursor:grab; transition:transform 0.15s ease;"
-                 onmouseover="this.style.transform='scale(1.35)'; this.style.borderColor='#ef4444';"
-                 onmouseout="this.style.transform='scale(1)'; this.style.borderColor='#005a36';">
+            <div style="width:24px; height:24px; background:#facc15; border:2px solid #005a36; border-radius:50%; box-shadow:0 2px 8px rgba(0,0,0,0.55); cursor:grab; display:flex; align-items:center; justify-content:center; color:#005a36; font-size:11px; font-weight:800; font-family:'Plus Jakarta Sans',sans-serif; user-select:none; transition:all 0.15s ease;"
+                 onmouseover="this.style.transform='scale(1.25)'; this.style.borderColor='#ef4444'; this.style.background='#ffea79';"
+                 onmouseout="this.style.transform='scale(1)'; this.style.borderColor='#005a36'; this.style.background='#facc15';"
+                 title="Titik Urutan #${pointNumber}">
+                ${pointNumber}
             </div>
         `;
 
         const dragIcon = L.divIcon({
             className: 'geofence-draggable-handle',
             html: handleHtml,
-            iconSize: [16, 16],
-            iconAnchor: [8, 8]
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
         });
 
         const marker = L.marker(coord, {
             draggable: true,
             icon: dragIcon,
-            title: `Geser Titik ${idx + 1} untuk mengubah koordinat batas kawasan`
+            title: `Geser Titik ${pointNumber} untuk mengubah koordinat batas kawasan`
         });
 
-        marker.bindTooltip(`<b>Titik ${idx + 1}</b> (Tahan &amp; Geser Koordinat)<br>${coord[0].toFixed(6)}, ${coord[1].toFixed(6)}`, {
+        marker.bindTooltip(`<b>Titik Urutan ${pointNumber}</b> (Tahan &amp; Geser Koordinat)<br>${coord[0].toFixed(6)}, ${coord[1].toFixed(6)}`, {
             direction: 'top',
-            offset: [0, -8]
+            offset: [0, -12]
+        });
+
+        // Event saat mulai digeser (dragstart) - simpan snapshot riwayat untuk Undo
+        marker.on('dragstart', () => {
+            recordGeofenceHistory(`Geser Titik #${pointNumber}`);
         });
 
         // Event saat pin digeser secara real-time
@@ -4241,19 +4961,22 @@ function renderGeofenceVertexMarkers(zone) {
             if (geofenceActivePolygonLayer) {
                 geofenceActivePolygonLayer.setLatLngs(zone.polygon);
             }
-            marker.setTooltipContent(`<b>Titik ${idx + 1}</b> (Sedang Digeser...)<br>${latlng.lat.toFixed(6)}, ${latlng.lng.toFixed(6)}`);
+            marker.setTooltipContent(`<b>Titik Urutan ${pointNumber}</b> (Sedang Digeser...)<br>${latlng.lat.toFixed(6)}, ${latlng.lng.toFixed(6)}`);
         });
 
         // Event saat pin selesai digeser (dragend)
         marker.on('dragend', (e) => {
             const latlng = e.target.getLatLng();
-            zone.polygon[idx] = [latlng.lat, latlng.lng];
+            const rLat = parseFloat(latlng.lat.toFixed(6));
+            const rLng = parseFloat(latlng.lng.toFixed(6));
+            zone.polygon[idx] = [rLat, rLng];
             if (geofenceActivePolygonLayer) {
                 geofenceActivePolygonLayer.setLatLngs(zone.polygon);
             }
-            marker.setTooltipContent(`<b>Titik ${idx + 1}</b> (Tahan &amp; Geser Koordinat)<br>${latlng.lat.toFixed(6)}, ${latlng.lng.toFixed(6)}`);
+            marker.setTooltipContent(`<b>Titik Urutan ${pointNumber}</b> (Tahan &amp; Geser Koordinat)<br>${rLat.toFixed(6)}, ${rLng.toFixed(6)}`);
             renderGeofencePointsList(zone);
-            showToast(`Titik ${idx + 1} (${zone.name}) digeser ke: [${latlng.lat.toFixed(6)}, ${latlng.lng.toFixed(6)}]`, 'info');
+            updateGeofenceUndoRedoButtons();
+            showToast(`Titik ${pointNumber} (${zone.name}) digeser ke: [${rLat}, ${rLng}]`, 'info');
         });
 
         marker.on('click', (e) => {
@@ -4397,6 +5120,8 @@ function handleGeofenceMapClick(lat, lng) {
     const currentZone = geofenceEditableZones.find(z => z.id === geofenceActiveZoneId);
     if (!currentZone) return;
 
+    recordGeofenceHistory('Tambah Titik Klik Peta');
+
     const roundedLat = parseFloat(lat.toFixed(6));
     const roundedLng = parseFloat(lng.toFixed(6));
 
@@ -4421,6 +5146,8 @@ function addManualGeofencePoint() {
     const currentZone = geofenceEditableZones.find(z => z.id === geofenceActiveZoneId);
     if (!currentZone) return;
 
+    recordGeofenceHistory('Tambah Titik Manual');
+
     const roundedLat = parseFloat(lat.toFixed(6));
     const roundedLng = parseFloat(lng.toFixed(6));
 
@@ -4436,6 +5163,8 @@ function deleteGeofencePoint(index) {
     const currentZone = geofenceEditableZones.find(z => z.id === geofenceActiveZoneId);
     if (!currentZone || !currentZone.polygon[index]) return;
 
+    recordGeofenceHistory(`Hapus Titik #${index + 1}`);
+
     currentZone.polygon.splice(index, 1);
     loadGeofenceZoneToEditor(geofenceActiveZoneId);
     showToast(`Titik ${index + 1} dihapus.`, 'info');
@@ -4446,6 +5175,7 @@ function clearCurrentZonePoints() {
     if (!currentZone) return;
 
     if (confirm(`Apakah Anda yakin ingin mengosongkan seluruh titik untuk ${currentZone.name}?`)) {
+        recordGeofenceHistory(`Kosongkan Titik ${currentZone.name}`);
         currentZone.polygon = [];
         loadGeofenceZoneToEditor(geofenceActiveZoneId);
         showToast(`Seluruh titik ${currentZone.name} dikosongkan.`, 'info');
@@ -4457,6 +5187,8 @@ function resetCurrentZoneToDefault() {
     const currentZone = geofenceEditableZones.find(z => z.id === geofenceActiveZoneId);
     if (!defaultZone || !currentZone) return;
 
+    recordGeofenceHistory(`Reset ${currentZone.name} ke Default`);
+
     currentZone.polygon = JSON.parse(JSON.stringify(defaultZone.polygon));
     loadGeofenceZoneToEditor(geofenceActiveZoneId);
     showToast(`Batas ${currentZone.name} dikembalikan ke koordinat bawaan kampus.`, 'success');
@@ -4464,6 +5196,7 @@ function resetCurrentZoneToDefault() {
 
 function resetAllZonesToDefault() {
     if (confirm('Apakah Anda yakin ingin mengembalikan SELURUH batas 5 kawasan kampus ke koordinat awal bawaan?')) {
+        recordGeofenceHistory('Reset Seluruh Kawasan ke Default');
         geofenceEditableZones = JSON.parse(JSON.stringify(DEFAULT_CAMPUS_ZONES));
         loadGeofenceZoneToEditor(geofenceActiveZoneId);
         showToast('Seluruh kawasan kampus dikembalikan ke koordinat awal.', 'success');
@@ -4596,9 +5329,9 @@ function extractYouTubeEmbedId(url) {
     return '';
 }
 
-function openPortalContentModal() {
+function openPortalContentModal(defaultTab = 'video') {
     if (currentAdminRole !== 'superadmin') {
-        warnSuperAdminOnly('mengelola konten, banner portal, dan video profil login');
+        warnSuperAdminOnly('mengelola konten, banner portal, media login, dan informasi perbaikan');
         return;
     }
 
@@ -4606,9 +5339,74 @@ function openPortalContentModal() {
     if (!modal) return;
 
     loadPortalContentForAdmin();
-    switchCmsTab('features');
+    switchCmsTab(defaultTab || 'video');
     modal.classList.remove('hidden');
 }
+
+function toggleOngoingRepairsWidget() {
+    if (currentAdminRole !== 'superadmin') {
+        warnSuperAdminOnly('mengaktifkan atau menonaktifkan widget informasi perbaikan');
+        return;
+    }
+
+    const content = getStoredPortalContent();
+    const currentStatus = (content.video && content.video.showOngoingRepairs !== false);
+    const newStatus = !currentStatus;
+
+    if (!content.video) content.video = {};
+    content.video.showOngoingRepairs = newStatus;
+    content.lastUpdated = new Date().toISOString();
+    content.updatedBy = 'superadmin';
+
+    localStorage.setItem('SIMPEL_PORTAL_CONTENT_V1', JSON.stringify(content));
+
+    // Sinkronkan ke SiteBuilder config
+    if (window.SimpelSiteBuilder) {
+        const sCfg = window.SimpelSiteBuilder.getSiteConfig();
+        if (sCfg && sCfg.login && sCfg.login.blocks && sCfg.login.blocks.video_profile) {
+            sCfg.login.blocks.video_profile.showOngoingRepairs = newStatus;
+            window.SimpelSiteBuilder.saveSiteConfig(sCfg);
+        }
+    }
+
+    // Sinkronkan ke backend database MySQL
+    try {
+        const settingsPayload = {
+            key: 'SIMPEL_PORTAL_CONTENT_V1',
+            data: content
+        };
+        fetch('../api/settings.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(settingsPayload)
+        }).catch(() => fetch('../api/index.php?resource=settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(settingsPayload)
+        }));
+    } catch (e) { }
+
+    if (typeof Swal !== 'undefined') {
+        Swal.fire({
+            icon: newStatus ? 'success' : 'info',
+            title: newStatus ? 'Widget Informasi Perbaikan Aktif (ON)' : 'Widget Informasi Perbaikan Nonaktif (OFF)',
+            html: `
+                <div style="font-size:13px; line-height:1.6; text-align:center; color:var(--text-main);">
+                    Bagian <strong>Informasi Perbaikan yang Sedang Dilakukan</strong> pada halaman login sekarang 
+                    <span style="color:${newStatus ? '#10b981' : '#ef4444'}; font-weight:800;">${newStatus ? 'DITAMPILKAN (ON)' : 'DISEMBUNYIKAN (OFF)'}</span>.
+                </div>
+            `,
+            confirmButtonText: 'Selesai',
+            confirmButtonColor: '#005a36',
+            timer: 2200
+        });
+    }
+
+    if (typeof renderPageBuilderView === 'function') {
+        renderPageBuilderView();
+    }
+}
+window.toggleOngoingRepairsWidget = toggleOngoingRepairsWidget;
 
 function closePortalContentModal() {
     const modal = document.getElementById('portalContentModal');
@@ -4667,8 +5465,8 @@ function loadPortalContentForAdmin() {
     currentCmsBannerImage = b.bgImage || '';
     updateCmsBannerPreview();
 
-    // Populate Video Form
-    const v = content.video;
+    // Populate Video & Media Form
+    const v = content.video || {};
     const vUrl = document.getElementById('cmsVideoUrlInput');
     const vTitle = document.getElementById('cmsVideoTitleInput');
     const vDesc = document.getElementById('cmsVideoDescInput');
@@ -4678,8 +5476,133 @@ function loadPortalContentForAdmin() {
     if (vTitle) vTitle.value = v.title || '';
     if (vDesc) vDesc.value = v.desc || '';
     if (vEnabled) vEnabled.checked = (v.enabled !== false);
+
+    // Mode Media (Video vs Slideshow)
+    const mode = v.mode || 'video';
+    const rVideo = document.getElementById('cmsMediaModeVideo');
+    const rGallery = document.getElementById('cmsMediaModeGallery');
+    if (rVideo && rGallery) {
+        if (mode === 'gallery') rGallery.checked = true;
+        else rVideo.checked = true;
+    }
+
+    // Galeri Foto Slideshow
+    currentCmsGalleryImages = (Array.isArray(v.galleryImages) && v.galleryImages.length > 0)
+        ? JSON.parse(JSON.stringify(v.galleryImages))
+        : JSON.parse(JSON.stringify(CMS_CAMPUS_PHOTO_PRESETS));
+    const intervalSelect = document.getElementById('cmsGalleryIntervalSelect');
+    if (intervalSelect) intervalSelect.value = String(v.galleryInterval || 5000);
+    renderCmsGalleryList();
+
+    // Widget Informasi Perbaikan
+    const repairsCheck = document.getElementById('cmsShowOngoingRepairsInput');
+    const repairsTitleIn = document.getElementById('cmsRepairsTitleInput');
+    if (repairsCheck) repairsCheck.checked = (v.showOngoingRepairs !== false);
+    if (repairsTitleIn) repairsTitleIn.value = v.repairsTitle || 'Informasi Perbaikan yang Sedang Dilakukan';
+
     updateCmsVideoPreview();
 }
+
+let currentCmsGalleryImages = [];
+
+const CMS_CAMPUS_PHOTO_PRESETS = [
+    {
+        url: 'https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?auto=format&fit=crop&w=1200&q=80',
+        title: 'Gedung Cyber & ICT Center UINSSC',
+        desc: 'Pusat integrasi teknologi informasi, server terpadu, dan operasional digital kampus.'
+    },
+    {
+        url: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1200&q=80',
+        title: 'Smart Classroom & Laboratorium Multimedia',
+        desc: 'Fasilitas perkuliahan interaktif dengan konektivitas audio visual presisi dan pendingin sentral.'
+    },
+    {
+        url: 'https://images.unsplash.com/photo-1498243691581-b145c3f54a5a?auto=format&fit=crop&w=1200&q=80',
+        title: 'Perpustakaan Digital & Ruang Riset Mahasiswa',
+        desc: 'Kawasan pembelajaran mandiri yang nyaman dengan akses literasi digital berkecepatan tinggi.'
+    },
+    {
+        url: 'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1200&q=80',
+        title: 'Kawasan Kampus Utama & Infrastruktur Hijau',
+        desc: 'Pemeliharaan berkala sarana pedestrian, tata cahaya ramah lingkungan, dan fasilitas publik kampus.'
+    }
+];
+
+function renderCmsGalleryList() {
+    const listEl = document.getElementById('cmsGalleryItemsList');
+    if (!listEl) return;
+
+    if (!Array.isArray(currentCmsGalleryImages) || currentCmsGalleryImages.length === 0) {
+        listEl.innerHTML = `
+            <div style="font-size:12px; color:var(--text-muted); text-align:center; padding:12px; border:1px dashed var(--border-color); border-radius:8px;">
+                Belum ada foto dalam slideshow. Klik 'Gunakan Foto Preset Kampus' atau tambahkan foto baru.
+            </div>
+        `;
+        return;
+    }
+
+    listEl.innerHTML = currentCmsGalleryImages.map((img, idx) => `
+        <div style="display:flex; align-items:center; gap:10px; background:rgba(0,0,0,0.25); border:1px solid var(--border-color); border-radius:8px; padding:6px 10px;">
+            <img src="${escapeHtml(img.url)}" alt="${escapeHtml(img.title)}" style="width:48px; height:36px; object-fit:cover; border-radius:6px; flex-shrink:0;" onerror="this.src='https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?auto=format&fit=crop&w=1200&q=80'">
+            <div style="flex:1; min-width:0;">
+                <strong style="font-size:12px; color:var(--text-main); display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${idx + 1}. ${escapeHtml(img.title || 'Foto Slide')}</strong>
+                <small style="font-size:10.5px; color:var(--text-muted); display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(img.desc || img.url)}</small>
+            </div>
+            <button type="button" class="btn btn-secondary" onclick="removeCmsGallerySlide(${idx})" style="padding:4px 8px; font-size:11px; color:#ef4444; border-color:rgba(239,68,68,0.3);" title="Hapus foto ini dari slideshow">
+                <i class="fa-solid fa-trash-can"></i>
+            </button>
+        </div>
+    `).join('');
+}
+window.renderCmsGalleryList = renderCmsGalleryList;
+
+function addCmsGallerySlide() {
+    const urlIn = document.getElementById('cmsNewSlideUrl');
+    const titleIn = document.getElementById('cmsNewSlideTitle');
+    const descIn = document.getElementById('cmsNewSlideDesc');
+
+    const url = urlIn ? urlIn.value.trim() : '';
+    const title = titleIn ? titleIn.value.trim() : '';
+    const desc = descIn ? descIn.value.trim() : '';
+
+    if (!url) {
+        showToast('Mohon masukkan tautan URL foto gambar!', 'error');
+        return;
+    }
+
+    currentCmsGalleryImages.push({
+        url,
+        title: title || 'Fasilitas Kampus UINSSC',
+        desc: desc || 'Sarana dan prasarana penunjang aktivitas akademik.'
+    });
+
+    if (urlIn) urlIn.value = '';
+    if (titleIn) titleIn.value = '';
+    if (descIn) descIn.value = '';
+
+    renderCmsGalleryList();
+    updateCmsVideoPreview();
+    showToast('Foto berhasil ditambahkan ke slideshow!', 'success');
+}
+window.addCmsGallerySlide = addCmsGallerySlide;
+
+function removeCmsGallerySlide(index) {
+    if (index >= 0 && index < currentCmsGalleryImages.length) {
+        currentCmsGalleryImages.splice(index, 1);
+        renderCmsGalleryList();
+        updateCmsVideoPreview();
+        showToast('Foto dihapus dari slideshow.', 'info');
+    }
+}
+window.removeCmsGallerySlide = removeCmsGallerySlide;
+
+function loadCmsPresetGallery() {
+    currentCmsGalleryImages = JSON.parse(JSON.stringify(CMS_CAMPUS_PHOTO_PRESETS));
+    renderCmsGalleryList();
+    updateCmsVideoPreview();
+    showToast('4 Foto rekomendasi kampus UINSSC berhasil dimuat!', 'success');
+}
+window.loadCmsPresetGallery = loadCmsPresetGallery;
 
 const CMS_ICON_OPTIONS = [
     { value: 'fa-map-location-dot', label: 'Peta & Lokasi (fa-map-location-dot)' },
@@ -4817,7 +5740,7 @@ function handleCmsBannerUpload(event) {
     }
 
     const reader = new FileReader();
-    reader.onload = function(e) {
+    reader.onload = function (e) {
         currentCmsBannerImage = e.target.result;
         updateCmsBannerPreview();
         showToast('Gambar latar banner berhasil dimuat!', 'success');
@@ -4834,41 +5757,78 @@ function clearCmsBannerImage() {
 }
 
 function updateCmsVideoPreview() {
-    const urlVal = document.getElementById('cmsVideoUrlInput') ? document.getElementById('cmsVideoUrlInput').value : '';
-    const titleVal = document.getElementById('cmsVideoTitleInput') ? document.getElementById('cmsVideoTitleInput').value : '';
-    const descVal = document.getElementById('cmsVideoDescInput') ? document.getElementById('cmsVideoDescInput').value : '';
+    const isGallery = document.getElementById('cmsMediaModeGallery')?.checked;
     const enabledVal = document.getElementById('cmsVideoEnabledInput') ? document.getElementById('cmsVideoEnabledInput').checked : true;
 
-    const iframe = document.getElementById('cmsVideoPreviewIframe');
+    const videoInputs = document.getElementById('cmsVideoInputsWrapper');
+    const galleryInputs = document.getElementById('cmsGalleryInputsWrapper');
+    const videoPreview = document.getElementById('cmsVideoPreviewContainer');
+    const galleryPreview = document.getElementById('cmsGalleryPreviewContainer');
+    const galleryTrack = document.getElementById('cmsGalleryPreviewTrack');
     const titleText = document.getElementById('cmsVideoPreviewTitleText');
     const descText = document.getElementById('cmsVideoPreviewDescText');
-    const container = document.getElementById('cmsVideoPreviewContainer');
 
-    const embedId = extractYouTubeEmbedId(urlVal) || 'bUhLVKdbRd0';
+    if (isGallery) {
+        if (videoInputs) videoInputs.style.display = 'none';
+        if (galleryInputs) galleryInputs.style.display = 'block';
+        if (videoPreview) videoPreview.style.display = 'none';
+        if (galleryPreview) {
+            galleryPreview.style.display = 'block';
+            galleryPreview.style.opacity = enabledVal ? '1' : '0.4';
+        }
 
-    if (iframe) {
-        iframe.src = `https://www.youtube.com/embed/${embedId}?rel=0`;
-    }
-    if (titleText) titleText.innerText = titleVal || 'Profil Kampus UIN Siber Syekh Nurjati Cirebon';
-    if (descText) descText.innerText = descVal || 'Mengenal sarana, prasarana, dan ekosistem digital kampus UINSSC Cirebon.';
+        const firstImg = (currentCmsGalleryImages && currentCmsGalleryImages[0]) || CMS_CAMPUS_PHOTO_PRESETS[0];
+        if (galleryTrack && firstImg) {
+            galleryTrack.innerHTML = `
+                <div class="login-slide-item active" style="opacity:1; visibility:visible;">
+                    <img src="${escapeHtml(firstImg.url)}" alt="${escapeHtml(firstImg.title)}" class="login-slide-img" onerror="this.src='https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?auto=format&fit=crop&w=1200&q=80'">
+                    <div class="login-slide-overlay"></div>
+                    <div class="login-slide-caption">
+                        <h5><i class="fa-solid fa-images"></i> ${escapeHtml(firstImg.title || 'Galeri Kampus UINSSC')}</h5>
+                        <p>${escapeHtml(firstImg.desc || '')}</p>
+                    </div>
+                </div>
+            `;
+        }
 
-    if (container) {
-        container.style.opacity = enabledVal ? '1' : '0.4';
+        if (titleText) titleText.innerText = (firstImg ? firstImg.title : 'Galeri Sarpras Kampus UINSSC');
+        if (descText) descText.innerText = (firstImg ? firstImg.desc : 'Koleksi dokumentasi foto fasilitas sarana prasarana.');
+    } else {
+        if (galleryInputs) galleryInputs.style.display = 'none';
+        if (videoInputs) videoInputs.style.display = 'block';
+        if (galleryPreview) galleryPreview.style.display = 'none';
+        if (videoPreview) {
+            videoPreview.style.display = 'block';
+            videoPreview.style.opacity = enabledVal ? '1' : '0.4';
+        }
+
+        const urlVal = document.getElementById('cmsVideoUrlInput') ? document.getElementById('cmsVideoUrlInput').value : '';
+        const titleVal = document.getElementById('cmsVideoTitleInput') ? document.getElementById('cmsVideoTitleInput').value : '';
+        const descVal = document.getElementById('cmsVideoDescInput') ? document.getElementById('cmsVideoDescInput').value : '';
+        const iframe = document.getElementById('cmsVideoPreviewIframe');
+
+        const embedId = extractYouTubeEmbedId(urlVal) || 'bUhLVKdbRd0';
+        if (iframe) {
+            iframe.src = `https://www.youtube.com/embed/${embedId}?rel=0`;
+        }
+        if (titleText) titleText.innerText = titleVal || 'Profil Kampus UIN Siber Syekh Nurjati Cirebon';
+        if (descText) descText.innerText = descVal || 'Mengenal sarana, prasarana, dan ekosistem digital kampus UINSSC Cirebon.';
     }
 }
 
 function resetPortalContentToDefault() {
-    if (confirm('Kembalikan semua konten 3 fitur login, banner portal, dan profil video ke standar bawaan institusi?')) {
+    if (confirm('Kembalikan semua konten 3 fitur login, banner portal, dan media profil ke standar bawaan institusi?')) {
         localStorage.removeItem('SIMPEL_PORTAL_CONTENT_V1');
         currentCmsBannerImage = '';
+        currentCmsGalleryImages = JSON.parse(JSON.stringify(CMS_CAMPUS_PHOTO_PRESETS));
         loadPortalContentForAdmin();
-        showToast('Konten portal & video dikembalikan ke pengaturan bawaan.', 'success');
+        showToast('Konten portal & media dikembalikan ke pengaturan bawaan.', 'success');
     }
 }
 
 function savePortalContentChanges() {
     if (currentAdminRole !== 'superadmin') {
-        warnSuperAdminOnly('menyimpan konfigurasi konten dan video portal');
+        warnSuperAdminOnly('menyimpan konfigurasi konten dan media portal');
         return;
     }
 
@@ -4905,15 +5865,25 @@ function savePortalContentChanges() {
         return;
     }
 
-    // Collect video data
+    // Collect media mode & options
+    const isGallery = document.getElementById('cmsMediaModeGallery')?.checked;
+    const mediaMode = isGallery ? 'gallery' : 'video';
     const videoUrl = document.getElementById('cmsVideoUrlInput') ? document.getElementById('cmsVideoUrlInput').value.trim() : '';
     const videoTitle = document.getElementById('cmsVideoTitleInput') ? document.getElementById('cmsVideoTitleInput').value.trim() : '';
     const videoDesc = document.getElementById('cmsVideoDescInput') ? document.getElementById('cmsVideoDescInput').value.trim() : '';
     const videoEnabled = document.getElementById('cmsVideoEnabledInput') ? document.getElementById('cmsVideoEnabledInput').checked : true;
+    const galleryInterval = document.getElementById('cmsGalleryIntervalSelect') ? parseInt(document.getElementById('cmsGalleryIntervalSelect').value, 10) : 5000;
+    const showOngoingRepairs = document.getElementById('cmsShowOngoingRepairsInput') ? document.getElementById('cmsShowOngoingRepairsInput').checked : true;
+    const repairsTitle = document.getElementById('cmsRepairsTitleInput') ? document.getElementById('cmsRepairsTitleInput').value.trim() : 'Informasi Perbaikan yang Sedang Dilakukan';
 
     const embedId = extractYouTubeEmbedId(videoUrl);
-    if (videoEnabled && !embedId) {
+    if (!isGallery && videoEnabled && !embedId) {
         showToast('URL video YouTube tidak valid! Masukkan tautan seperti https://youtu.be/...', 'error');
+        return;
+    }
+
+    if (isGallery && videoEnabled && (!currentCmsGalleryImages || currentCmsGalleryImages.length === 0)) {
+        showToast('Mohon sediakan minimal 1 foto ke dalam daftar slideshow!', 'error');
         return;
     }
 
@@ -4928,10 +5898,15 @@ function savePortalContentChanges() {
         },
         video: {
             enabled: videoEnabled,
-            title: videoTitle || 'Profil Kampus UIN Siber Syekh Nurjati Cirebon',
-            desc: videoDesc || '',
+            mode: mediaMode,
+            title: videoTitle || (isGallery && currentCmsGalleryImages[0] ? currentCmsGalleryImages[0].title : 'Profil Kampus UIN Siber Syekh Nurjati Cirebon'),
+            desc: videoDesc || (isGallery && currentCmsGalleryImages[0] ? currentCmsGalleryImages[0].desc : ''),
             url: videoUrl,
-            embedId: embedId || 'bUhLVKdbRd0'
+            embedId: embedId || 'bUhLVKdbRd0',
+            galleryInterval: galleryInterval || 5000,
+            galleryImages: currentCmsGalleryImages,
+            showOngoingRepairs: showOngoingRepairs,
+            repairsTitle: repairsTitle || 'Informasi Perbaikan yang Sedang Dilakukan'
         },
         lastUpdated: new Date().toISOString(),
         updatedBy: 'superadmin'
@@ -4939,14 +5914,38 @@ function savePortalContentChanges() {
 
     localStorage.setItem('SIMPEL_PORTAL_CONTENT_V1', JSON.stringify(payload));
 
+    // Sinkronisasi otomatis ke Database MySQL Server (site_settings)
+    try {
+        const settingsPayload = {
+            key: 'SIMPEL_PORTAL_CONTENT_V1',
+            data: payload
+        };
+        fetch('../api/settings.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(settingsPayload)
+        }).catch(() => {
+            return fetch('../api/index.php?resource=settings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(settingsPayload)
+            });
+        });
+    } catch (e) { }
+
     if (window.SimpelSiteBuilder) {
         const sCfg = window.SimpelSiteBuilder.getSiteConfig();
         if (sCfg && sCfg.login && sCfg.login.blocks && sCfg.login.blocks.video_profile) {
             sCfg.login.blocks.video_profile.enabled = videoEnabled;
-            sCfg.login.blocks.video_profile.title = videoTitle || sCfg.login.blocks.video_profile.title;
-            sCfg.login.blocks.video_profile.desc = videoDesc || '';
+            sCfg.login.blocks.video_profile.mode = mediaMode;
+            sCfg.login.blocks.video_profile.title = payload.video.title;
+            sCfg.login.blocks.video_profile.desc = payload.video.desc;
             sCfg.login.blocks.video_profile.url = videoUrl;
             sCfg.login.blocks.video_profile.embedId = embedId || sCfg.login.blocks.video_profile.embedId;
+            sCfg.login.blocks.video_profile.galleryInterval = galleryInterval;
+            sCfg.login.blocks.video_profile.galleryImages = currentCmsGalleryImages;
+            sCfg.login.blocks.video_profile.showOngoingRepairs = showOngoingRepairs;
+            sCfg.login.blocks.video_profile.repairsTitle = repairsTitle;
             window.SimpelSiteBuilder.saveSiteConfig(sCfg);
         }
     }
@@ -4954,12 +5953,12 @@ function savePortalContentChanges() {
     if (typeof Swal !== 'undefined') {
         Swal.fire({
             icon: 'success',
-            title: 'Konten Portal & Video Berhasil Disimpan!',
-            html: 'Perubahan tulisan & ikon 3 fitur login, gambar banner, serta profil video YouTube telah aktif di seluruh sistem.',
+            title: 'Pengaturan Media & Informasi Login Disimpan!',
+            html: `Pengaturan tampilan media (<b>${isGallery ? 'Mode Galeri Foto Slideshow' : 'Mode Video Profil YouTube'}</b>) serta widget <b>Informasi Perbaikan</b> telah resmi diperbarui dan aktif di halaman login.`,
             confirmButtonColor: '#005a36'
         });
     } else {
-        showToast('Konten portal & video berhasil diperbarui!', 'success');
+        showToast('Konten media portal berhasil diperbarui!', 'success');
     }
 
     closePortalContentModal();
@@ -5074,13 +6073,33 @@ let gisSurveillanceLayerGroup = null;
 let gisSurveillanceZoneGroup = null;
 let gisSurveillanceHeatLayer = null;
 let gisMaskPolygon = null;
-let isGisMaskEnabled = false; // Default: Masking OFF saat login
+let isGisMaskEnabled = true; // Default: Masking aktif fokus kawasan kampus
 let currentGisRadarMode = 'heatmap'; // Default: Heatmap ON saat login
 
 function renderGisSurveillanceView() {
     renderGisZoneScorecards();
     renderGisZoneTable();
     initGisSurveillanceMap();
+}
+
+function refreshGisSurveillanceZones() {
+    if (!gisSurveillanceMapInstance || !gisSurveillanceZoneGroup) return;
+    gisSurveillanceZoneGroup.clearLayers();
+    const zones = CAMPUS_ZONES || DEFAULT_CAMPUS_ZONES;
+    zones.forEach(z => {
+        const polyCoords = z.polygon || z.coordinates;
+        if (Array.isArray(polyCoords) && polyCoords.length >= 3) {
+            const poly = L.polygon(polyCoords, {
+                color: z.color || '#c59235',
+                weight: 2,
+                fillColor: '#005a36',
+                fillOpacity: 0.22,
+                dashArray: '4, 4',
+                interactive: false
+            });
+            gisSurveillanceZoneGroup.addLayer(poly);
+        }
+    });
 }
 
 function initGisSurveillanceMap() {
@@ -5092,18 +6111,15 @@ function initGisSurveillanceMap() {
             gisSurveillanceZoneGroup = L.featureGroup();
             const zones = CAMPUS_ZONES || DEFAULT_CAMPUS_ZONES;
             zones.forEach(z => {
-                if (z.polygon && z.polygon.length >= 3) {
-                    const poly = L.polygon(z.polygon, {
-                        color: '#c59235',
+                const polyCoords = z.polygon || z.coordinates;
+                if (Array.isArray(polyCoords) && polyCoords.length >= 3) {
+                    const poly = L.polygon(polyCoords, {
+                        color: z.color || '#c59235',
                         weight: 2,
                         fillColor: '#005a36',
                         fillOpacity: 0.22,
-                        dashArray: '4, 4'
-                    });
-                    poly.bindTooltip(`<b>${escapeHtml(z.name)}</b>`, {
-                        permanent: false,
-                        direction: 'center',
-                        className: 'gis-zone-tooltip'
+                        dashArray: '4, 4',
+                        interactive: false
                     });
                     gisSurveillanceZoneGroup.addLayer(poly);
                 }
@@ -5116,7 +6132,13 @@ function initGisSurveillanceMap() {
                 center: [centerAll.lat, centerAll.lng],
                 zoom: 17,
                 minZoom: 14,
-                maxZoom: 22
+                maxZoom: 22,
+                dragging: true,
+                tap: false,
+                touchZoom: true,
+                scrollWheelZoom: true,
+                inertia: true,
+                inertiaDeceleration: 3000
             });
 
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -5132,7 +6154,7 @@ function initGisSurveillanceMap() {
                 [-85.0511, 179.99],
                 [-85.0511, -179.99]
             ];
-            const holes = zones.filter(z => z.polygon && z.polygon.length >= 3).map(z => z.polygon);
+            const holes = zones.map(z => z.polygon || z.coordinates).filter(p => Array.isArray(p) && p.length >= 3);
             const safeSvgRenderer = L.svg({ padding: 2.0 });
 
             gisMaskPolygon = L.polygon([outerCoords, ...holes], {
@@ -5151,6 +6173,8 @@ function initGisSurveillanceMap() {
 
             gisSurveillanceZoneGroup.addTo(gisSurveillanceMapInstance);
             gisSurveillanceLayerGroup = L.featureGroup().addTo(gisSurveillanceMapInstance);
+        } else {
+            refreshGisSurveillanceZones();
         }
 
         // Sinkronisasi tombol kontrol bawah peta
@@ -5174,13 +6198,17 @@ function focusGisMapToCampus() {
     if (!zones || zones.length === 0) return;
     const polygonGroup = L.featureGroup();
     zones.forEach(z => {
-        if (z.polygon && z.polygon.length >= 3) {
-            polygonGroup.addLayer(L.polygon(z.polygon));
+        const polyCoords = z.polygon || z.coordinates;
+        if (Array.isArray(polyCoords) && polyCoords.length >= 3) {
+            polygonGroup.addLayer(L.polygon(polyCoords));
         }
     });
     if (polygonGroup.getLayers().length > 0) {
         gisSurveillanceMapInstance.fitBounds(polygonGroup.getBounds(), { padding: [35, 35] });
         showToast('Kamera Radar Spasial GIS difokuskan ke area Kampus UINSSC', 'info');
+    } else {
+        gisSurveillanceMapInstance.setView([-6.735000, 108.533600], 17);
+        showToast('Kamera fokus ke Kampus Utama UINSSC', 'info');
     }
 }
 
@@ -5188,12 +6216,24 @@ function toggleGisCampusMask() {
     if (!gisSurveillanceMapInstance || !gisMaskPolygon) return;
     const container = document.getElementById('gisSurveillanceMap');
     if (isGisMaskEnabled) {
-        gisSurveillanceMapInstance.removeLayer(gisMaskPolygon);
+        if (gisMaskPolygon) {
+            try { gisSurveillanceMapInstance.removeLayer(gisMaskPolygon); } catch (e) {}
+        }
+        try {
+            gisSurveillanceMapInstance.eachLayer(layer => {
+                if (layer === gisMaskPolygon || (layer && layer.options && layer.options.fillColor === '#ffffff' && (layer.options.fillOpacity > 0.5 || layer.options.dashArray === '5, 5'))) {
+                    try { gisSurveillanceMapInstance.removeLayer(layer); } catch(e) {}
+                }
+            });
+        } catch(e) {}
         isGisMaskEnabled = false;
         if (container) container.style.background = '#ffffff';
         showToast('Masking putih Radar GIS dinonaktifkan (Peta Bebas)', 'info');
     } else {
-        gisMaskPolygon.addTo(gisSurveillanceMapInstance);
+        if (gisMaskPolygon) {
+            try { gisSurveillanceMapInstance.removeLayer(gisMaskPolygon); } catch (e) {}
+            try { gisMaskPolygon.addTo(gisSurveillanceMapInstance); } catch (e) {}
+        }
         isGisMaskEnabled = true;
         if (container) container.style.background = '#ffffff';
         showToast('Masking putih Radar GIS diaktifkan (Fokus Kampus)', 'info');
@@ -5299,27 +6339,30 @@ function getReportZone(report, zones = (CAMPUS_ZONES || DEFAULT_CAMPUS_ZONES)) {
     const lat = parseFloat(report.lat);
     const lng = parseFloat(report.lng);
     if (!isNaN(lat) && !isNaN(lng)) {
-        const polyMatch = zones.find(z => z.polygon && isPointInSinglePolygon([lat, lng], z.polygon));
+        const polyMatch = zones.find(z => {
+            const polyCoords = z.polygon || z.coordinates;
+            return Array.isArray(polyCoords) && polyCoords.length >= 3 && isPointInSinglePolygon([lat, lng], polyCoords);
+        });
         if (polyMatch) return polyMatch;
     }
 
     // 3. Pemetaan semantik kata kunci nama gedung kampus
     if (gName.includes('cyber')) {
-        return zones.find(z => z.id === 'gedung_cyber');
+        return zones.find(z => z.id === 'gedung_cyber' || z.key_code === 'gedung_cyber');
     }
     if (gName.includes('sebrang') || gName.includes('seberang')) {
-        return zones.find(z => z.id === 'gedung_seberang');
+        return zones.find(z => z.id === 'gedung_seberang' || z.key_code === 'gedung_seberang');
     }
     if (gName.includes('pasca') || gName.includes('mahad') || gName.includes('ma\'had')) {
-        return zones.find(z => z.id === 'pascasarjana_mahad');
+        return zones.find(z => z.id === 'pascasarjana_mahad' || z.key_code === 'pascasarjana_mahad');
     }
     if (gName.includes('saladara') || gName.includes('kampus 2')) {
-        return zones.find(z => z.id === 'area_saladara');
+        return zones.find(z => z.id === 'area_saladara' || z.key_code === 'area_saladara');
     }
     // Kampus Utama (Rektorat, ICT, Perpustakaan, FITK, Tarbiyah, FSEI, Syariah, FUAD, dsb.)
-    if (gName.includes('utama') || gName.includes('rektorat') || gName.includes('ict') || 
-        gName.includes('lab') || gName.includes('perpustakaan') || gName.includes('tarbiyah') || 
-        gName.includes('fitk') || gName.includes('syariah') || gName.includes('fsei') || 
+    if (gName.includes('utama') || gName.includes('rektorat') || gName.includes('ict') ||
+        gName.includes('lab') || gName.includes('perpustakaan') || gName.includes('tarbiyah') ||
+        gName.includes('fitk') || gName.includes('syariah') || gName.includes('fsei') ||
         gName.includes('fuad') || gName.includes('ushuluddin')) {
         return zones.find(z => z.id === 'kampus_utama');
     }
@@ -5347,14 +6390,8 @@ function drawGisSurveillanceLayers() {
     }
     gisSurveillanceLayerGroup.clearLayers();
 
-    // Data Laporan Insiden - ambil data termutakhir
-    let reports = (reportsData && reportsData.length > 0) ? reportsData : [];
-    if (!reports.length) {
-        const raw = localStorage.getItem(ADMIN_STORAGE_KEY);
-        if (raw) {
-            try { reports = JSON.parse(raw); } catch (e) { reports = []; }
-        }
-    }
+    // Data Laporan Insiden - ambil data termutakhir terfilter sesuai wilayah kawasan admin
+    let reports = getAdminPermittedReports();
 
     // Hanya tampilkan laporan aktif (Diajukan & Diproses)
     // Kerusakan yang sudah 'Selesai' atau 'Ditolak' otomatis HILANG dari radar spasial
@@ -5515,19 +6552,22 @@ function focusGisSurveillanceZone(zoneId) {
     if (!gisSurveillanceMapInstance) return;
 
     if (zoneId === 'ALL') {
-        gisSurveillanceMapInstance.setView([-6.735000, 108.533600], 17);
+        focusGisMapToCampus();
         if (label) label.innerText = 'Semua Kawasan Kampus';
-        showToast('Peta radar menampilkan seluruh kawasan kampus.', 'info');
         return;
     }
 
     const zones = CAMPUS_ZONES || DEFAULT_CAMPUS_ZONES;
-    const target = zones.find(z => z.id === zoneId);
-    if (target && target.polygon && target.polygon.length) {
-        const bounds = L.latLngBounds(target.polygon);
+    const target = zones.find(z => z.id === zoneId || z.key_code === zoneId || z.key === zoneId);
+    const polyCoords = target ? (target.polygon || target.coordinates) : null;
+    if (polyCoords && polyCoords.length >= 3) {
+        const bounds = L.latLngBounds(polyCoords);
         gisSurveillanceMapInstance.fitBounds(bounds, { padding: [40, 40] });
         if (label) label.innerText = target.name;
         showToast(`Kamera fokus ke ${target.name}.`, 'info');
+    } else if (target) {
+        if (label) label.innerText = target.name;
+        showToast(`Kawasan ${target.name} belum memiliki titik koordinat batas yang valid.`, 'warning');
     }
 }
 
@@ -5663,7 +6703,7 @@ function logAudit(category, action, details, level = 'info') {
             const sess = JSON.parse(sessRaw);
             username = sess.username || username;
             role = sess.role || role;
-        } catch (e) {}
+        } catch (e) { }
     }
 
     const now = new Date();
@@ -5765,7 +6805,7 @@ function renderAuditLogTable() {
                 <td>${roleBadge}</td>
                 <td><span style="font-size:11px; background:rgba(255,255,255,0.06); padding:2px 6px; border-radius:4px;">${escapeHtml(l.category)}</span></td>
                 <td><b>${escapeHtml(l.action)}</b></td>
-                <td style="font-size:12px; color:var(--text-muted);">${escapeHtml(l.details)}</td>
+                <td style="font-size:12px; color:var(--text-muted); max-width:320px; line-height:1.45;">${renderTruncatedText(l.details, 60, `audit_det_${l.id}`)}</td>
                 <td>${levelBadge}</td>
             </tr>
         `;
@@ -5826,7 +6866,8 @@ function renderSlaTrackerView() {
     const technicians = staffAccounts.filter(s => s.role === 'petugas');
     const activeStaffCount = technicians.filter(s => s.status === 'Aktif').length;
 
-    const activeTickets = reportsData.filter(r => r.status === 'Diajukan' || r.status === 'Diproses');
+    const permittedReports = getAdminPermittedReports();
+    const activeTickets = permittedReports.filter(r => r.status === 'Diajukan' || r.status === 'Diproses');
     const criticalTickets = activeTickets.filter(r => r.urgensi === 'Darurat' || r.urgensi === 'Tinggi');
 
     // Update SLA KPI Metrics
@@ -5845,19 +6886,25 @@ function renderSlaTrackerView() {
             workloadContainer.innerHTML = `<div style="grid-column:1/-1; padding:20px; text-align:center; color:var(--text-muted);">Belum ada akun teknisi lapangan terdaftar.</div>`;
         } else {
             workloadContainer.innerHTML = technicians.map(tech => {
-                const assigned = activeTickets.filter(r => r.teknisi && r.teknisi.toLowerCase().includes(tech.nama.toLowerCase().split(' ')[0]));
+                const techFirstName = (tech.nama || '').trim().split(' ')[0].toLowerCase();
+                const techFullName = (tech.nama || '').trim().toLowerCase();
+                const assigned = activeTickets.filter(r => {
+                    if (!r.teknisi) return false;
+                    const rt = r.teknisi.toLowerCase();
+                    return rt.includes(techFullName) || techFullName.includes(rt) || rt.includes(techFirstName);
+                });
                 const count = assigned.length;
 
-                let loadStatusBadge = '<span style="color:#22c55e; background:rgba(34,197,94,0.12); padding:3px 10px; border-radius:12px; font-weight:800; font-size:11px;"><i class="fa-solid fa-circle-check"></i> Siaga (Tersedia)</span>';
+                let loadStatusBadge = '<span style="color:#22c55e; background:rgba(34,197,94,0.12); padding:4px 10px; border-radius:12px; font-weight:800; font-size:11px; cursor:pointer; display:inline-flex; align-items:center; gap:5px;"><i class="fa-solid fa-circle-check"></i> Siaga (Tersedia)</span>';
                 let barColor = '#22c55e';
                 let pct = Math.min(100, count * 35);
 
                 if (count >= 3) {
-                    loadStatusBadge = '<span style="color:#ef4444; background:rgba(239,68,68,0.15); padding:3px 10px; border-radius:12px; font-weight:800; font-size:11px;"><i class="fa-solid fa-triangle-exclamation"></i> Beban Penuh (Overload)</span>';
+                    loadStatusBadge = `<span style="color:#ef4444; background:rgba(239,68,68,0.15); padding:4px 10px; border-radius:12px; font-weight:800; font-size:11px; cursor:pointer; display:inline-flex; align-items:center; gap:5px;"><i class="fa-solid fa-triangle-exclamation"></i> Beban Penuh (${count} Tiket)</span>`;
                     barColor = '#ef4444';
                     pct = 100;
                 } else if (count >= 1) {
-                    loadStatusBadge = `<span style="color:#f59e0b; background:rgba(245,158,11,0.12); padding:3px 10px; border-radius:12px; font-weight:800; font-size:11px;"><i class="fa-solid fa-screwdriver-wrench"></i> Bertugas (${count} Tiket)</span>`;
+                    loadStatusBadge = `<span style="color:#f59e0b; background:rgba(245,158,11,0.12); padding:4px 10px; border-radius:12px; font-weight:800; font-size:11px; cursor:pointer; display:inline-flex; align-items:center; gap:5px;"><i class="fa-solid fa-screwdriver-wrench"></i> Bertugas (${count} Tiket)</span>`;
                     barColor = '#f59e0b';
                 }
 
@@ -5865,7 +6912,7 @@ function renderSlaTrackerView() {
                 const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(`Halo Pak ${tech.nama}, dari Admin Sarpras UINSSC. Mohon atensi tiket perbaikan sarana prasarana yang sedang ditugaskan.`)}`;
 
                 return `
-                    <div class="workload-card">
+                    <div class="workload-card" onclick="openTechnicianTasksModal('${escapeHtml(tech.id)}')" style="cursor:pointer;" title="Klik untuk melihat pekerjaan yang sedang dikerjakan oleh ${escapeHtml(tech.nama)}">
                         <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px;">
                             <div style="display:flex; align-items:center; gap:10px;">
                                 <div style="width:38px; height:38px; border-radius:50%; background:rgba(197,146,53,0.15); border:1px solid var(--gold); display:flex; align-items:center; justify-content:center; color:var(--gold); font-weight:800; font-size:14px;">
@@ -5889,8 +6936,10 @@ function renderSlaTrackerView() {
                         </div>
 
                         <div style="display:flex; justify-content:space-between; align-items:center; padding-top:10px; border-top:1px solid var(--border-color); gap:8px;">
-                            ${loadStatusBadge}
-                            <a href="${waUrl}" target="_blank" class="chip-btn" style="background:#25D366; color:#ffffff; font-size:11px; padding:4px 10px; border-radius:8px; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
+                            <button type="button" onclick="openTechnicianTasksModal('${escapeHtml(tech.id)}'); event.stopPropagation();" style="background:transparent; border:none; padding:0; cursor:pointer;" title="Klik untuk rincian pekerjaan">
+                                ${loadStatusBadge}
+                            </button>
+                            <a href="${waUrl}" target="_blank" onclick="event.stopPropagation();" class="chip-btn" style="background:#25D366; color:#ffffff; font-size:11px; padding:5px 12px; border-radius:8px; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:4px;" title="Hubungi via WhatsApp">
                                 <i class="fa-brands fa-whatsapp"></i> Hubungi
                             </a>
                         </div>
@@ -5941,15 +6990,229 @@ function renderSlaTrackerView() {
                                 <i class="fa-solid fa-user-gear"></i> ${escapeHtml(r.teknisi || 'Belum Ditugaskan')}
                             </span>
                         </td>
-                        <td>
-                            <button type="button" class="btn-act" onclick="openDisposisiModal('${r.id}')" title="Disposisi & Tangani Tiket" style="color:#005a36; background:rgba(197,146,53,0.15); font-weight:700; gap:5px; padding:6px 12px; border-radius:6px; cursor:pointer;">
-                                <i class="fa-solid fa-pen-to-square"></i> Disposisi
+                        <td style="text-align:center; white-space:nowrap;">
+                            <button type="button" class="btn-sla-disposisi" onclick="openDisposisiModal('${r.id}')" title="Disposisi Petugas &amp; Tangani Tiket">
+                                <i class="fa-solid fa-share-from-square"></i> Disposisi
                             </button>
                         </td>
                     </tr>
                 `;
             }).join('');
         }
+    }
+}
+
+function renderSlaTeknisiView() {
+    renderSlaTrackerView();
+}
+
+/**
+ * Buka Modal Pop-up Daftar Pekerjaan yang Sedang Dikerjakan Teknisi
+ * @param {string} techId - ID teknisi atau nama teknisi
+ */
+function openTechnicianTasksModal(techId) {
+    loadStaffAccounts();
+    const tech = (staffAccounts && staffAccounts.length > 0)
+        ? staffAccounts.find(s => s.id === techId || s.nama === techId || (s.nama && techId && s.nama.toLowerCase() === techId.toLowerCase()))
+        : DEFAULT_STAFF_DATA.find(s => s.id === techId || s.nama === techId);
+
+    if (!tech) {
+        showToast('Data teknisi tidak ditemukan.', 'warning');
+        return;
+    }
+
+    const techName = (tech.nama || '').trim();
+    const techFirstName = techName.split(' ')[0].toLowerCase();
+
+    // Saring tiket pekerjaan aktif untuk teknisi ini
+    const activeTasks = (reportsData || []).filter(r => {
+        if (r.status !== 'Diajukan' && r.status !== 'Diproses') return false;
+        if (!r.teknisi) return false;
+        const t = r.teknisi.toLowerCase();
+        return t.includes(techName.toLowerCase()) || 
+               techName.toLowerCase().includes(t) ||
+               t.includes(techFirstName);
+    });
+
+    const completedTasks = (reportsData || []).filter(r => {
+        if (r.status !== 'Selesai') return false;
+        if (!r.teknisi) return false;
+        const t = r.teknisi.toLowerCase();
+        return t.includes(techName.toLowerCase()) || 
+               techName.toLowerCase().includes(t) ||
+               t.includes(techFirstName);
+    });
+
+    // Render Modal Header
+    const modalHeader = document.getElementById('techModalHeader');
+    if (modalHeader) {
+        const count = activeTasks.length;
+        let badgeColor = '#22c55e';
+        let badgeBg = 'rgba(34,197,94,0.12)';
+        let badgeText = 'Siaga (Tersedia)';
+        let badgeIcon = 'fa-circle-check';
+        if (count >= 3) {
+            badgeColor = '#ef4444';
+            badgeBg = 'rgba(239,68,68,0.15)';
+            badgeText = `Beban Penuh (${count} Tiket)`;
+            badgeIcon = 'fa-triangle-exclamation';
+        } else if (count >= 1) {
+            badgeColor = '#f59e0b';
+            badgeBg = 'rgba(245,158,11,0.12)';
+            badgeText = `Sedang Bertugas (${count} Tiket)`;
+            badgeIcon = 'fa-screwdriver-wrench';
+        }
+
+        const waPhone = (tech.wa || '081234567890').replace(/^0/, '62');
+        const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(`Halo Pak ${tech.nama}, dari Admin Sarpras UINSSC terkait koordinasi tugas perbaikan sarana prasarana.`)}`;
+
+        modalHeader.innerHTML = `
+            <div style="display:flex; align-items:center; gap:14px;">
+                <div style="width:48px; height:48px; border-radius:50%; background:rgba(197,146,53,0.15); border:2px solid var(--gold); display:flex; align-items:center; justify-content:center; color:var(--gold); font-weight:900; font-size:18px;">
+                    ${escapeHtml(tech.nama.charAt(0))}
+                </div>
+                <div>
+                    <h4 style="margin:0; font-size:16px; font-weight:800; color:var(--text-main);">${escapeHtml(tech.nama)}</h4>
+                    <div style="font-size:12px; color:var(--text-muted); margin-top:3px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <span style="color:var(--gold); font-weight:700;"><i class="fa-solid fa-tag"></i> ${escapeHtml(tech.bidang)}</span>
+                        <span>&bull;</span>
+                        <span style="font-family:monospace;"><i class="fa-solid fa-id-badge"></i> ${escapeHtml(tech.id)}</span>
+                    </div>
+                </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span style="color:${badgeColor}; background:${badgeBg}; padding:6px 12px; border-radius:20px; font-weight:800; font-size:12px; display:inline-flex; align-items:center; gap:6px;">
+                    <i class="fa-solid ${badgeIcon}"></i> ${badgeText}
+                </span>
+                <a href="${waUrl}" target="_blank" class="chip-btn" style="background:#25D366; color:#ffffff; font-size:12px; padding:6px 14px; border-radius:20px; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                    <i class="fa-brands fa-whatsapp"></i> Hubungi
+                </a>
+            </div>
+        `;
+    }
+
+    // Render Badge Jumlah Tugas
+    const countBadge = document.getElementById('techModalTaskCountBadge');
+    if (countBadge) {
+        countBadge.innerText = `${activeTasks.length} Tiket Sedang Dikerjakan`;
+    }
+
+    // Render List Tugas
+    const tasksList = document.getElementById('techModalTasksList');
+    if (tasksList) {
+        if (activeTasks.length === 0) {
+            tasksList.innerHTML = `
+                <div style="text-align:center; padding:32px 18px; background:rgba(34,197,94,0.04); border:1px dashed rgba(34,197,94,0.3); border-radius:12px;">
+                    <div style="width:50px; height:50px; border-radius:50%; background:rgba(34,197,94,0.12); color:#22c55e; display:inline-flex; align-items:center; justify-content:center; font-size:24px; margin-bottom:10px;">
+                        <i class="fa-solid fa-circle-check"></i>
+                    </div>
+                    <h5 style="margin:0 0 6px 0; font-size:15px; font-weight:800; color:#22c55e;">Tidak Ada Pekerjaan Aktif</h5>
+                    <p style="margin:0; font-size:12.5px; color:var(--text-muted); max-width:420px; margin-inline:auto; line-height:1.5;">
+                        Saat ini tidak ada tiket perbaikan sarpras yang sedang ditugaskan kepada <strong>${escapeHtml(tech.nama)}</strong>. Teknisi berstatus Siaga (Tersedia) dan siap menerima disposisi pekerjaan baru.
+                    </p>
+                </div>
+            `;
+        } else {
+            tasksList.innerHTML = activeTasks.map(r => {
+                let urgBadge = '<span style="background:rgba(34,197,94,0.15); color:#22c55e; padding:3px 8px; border-radius:6px; font-size:11px; font-weight:800;"><i class="fa-solid fa-shield"></i> Rendah</span>';
+                if (r.urgensi === 'Darurat') urgBadge = '<span style="background:#ef4444; color:#fff; padding:3px 8px; border-radius:6px; font-size:11px; font-weight:800; animation:blinkRec 1.2s infinite;"><i class="fa-solid fa-fire"></i> Darurat</span>';
+                else if (r.urgensi === 'Tinggi') urgBadge = '<span style="background:rgba(239,68,68,0.15); color:#ef4444; padding:3px 8px; border-radius:6px; font-size:11px; font-weight:800;"><i class="fa-solid fa-triangle-exclamation"></i> Tinggi</span>';
+                else if (r.urgensi === 'Sedang') urgBadge = '<span style="background:rgba(245,158,11,0.15); color:#f59e0b; padding:3px 8px; border-radius:6px; font-size:11px; font-weight:800;"><i class="fa-solid fa-circle-exclamation"></i> Sedang</span>';
+
+                let statusBadge = r.status === 'Diproses'
+                    ? '<span style="background:rgba(245,158,11,0.15); color:#f59e0b; padding:3px 8px; border-radius:6px; font-size:11px; font-weight:800;"><i class="fa-solid fa-spinner fa-spin"></i> Sedang Diproses</span>'
+                    : '<span style="background:rgba(239,68,68,0.15); color:#ef4444; padding:3px 8px; border-radius:6px; font-size:11px; font-weight:800;"><i class="fa-solid fa-inbox"></i> Diajukan (Menunggu Penanganan)</span>';
+
+                return `
+                    <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border-color); border-radius:12px; padding:14px 16px; transition:border-color 0.2s;">
+                        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                <span style="font-family:monospace; font-weight:800; color:var(--gold); font-size:13px; background:rgba(197,146,53,0.12); padding:2px 8px; border-radius:6px; border:1px solid rgba(197,146,53,0.3);">
+                                    ${escapeHtml(r.id)}
+                                </span>
+                                <strong style="font-size:13.5px; color:var(--text-main);">${escapeHtml(r.kategori)}</strong>
+                            </div>
+                            <div style="display:flex; gap:6px; align-items:center;">
+                                ${urgBadge}
+                                ${statusBadge}
+                            </div>
+                        </div>
+
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:8px; font-size:12px; margin-bottom:10px; color:var(--text-muted); background:rgba(0,0,0,0.2); padding:8px 12px; border-radius:8px;">
+                            <div>
+                                <i class="fa-solid fa-location-dot" style="color:#2dd4bf;"></i>
+                                <strong style="color:var(--text-main);">${escapeHtml(r.gedung)}</strong> - ${escapeHtml(r.ruangan)}
+                            </div>
+                            <div>
+                                <i class="fa-solid fa-user" style="color:var(--gold);"></i>
+                                Pelapor: <strong style="color:var(--text-main);">${escapeHtml(r.namaPelapor)}</strong>
+                            </div>
+                            <div>
+                                <i class="fa-solid fa-calendar-days" style="color:#60a5fa;"></i>
+                                Tanggal: ${escapeHtml(r.tanggalLapor || '-')}
+                            </div>
+                            <div>
+                                <i class="fa-solid fa-phone" style="color:#22c55e;"></i>
+                                Kontak: ${escapeHtml(r.kontakPelapor || '-')}
+                            </div>
+                        </div>
+
+                        <div style="font-size:12.5px; color:var(--text-main); line-height:1.5; margin-bottom:12px; background:rgba(255,255,255,0.02); padding:10px 12px; border-left:3px solid var(--gold); border-radius:0 8px 8px 0;">
+                            <strong>Deskripsi Kerusakan:</strong> ${escapeHtml(r.deskripsi || 'Tidak ada catatan kerusakan tambahan.')}
+                        </div>
+
+                        <div style="display:flex; justify-content:flex-end; gap:8px; align-items:center; padding-top:6px; border-top:1px dashed var(--border-color);">
+                            <button type="button" class="btn btn-primary" onclick="closeTechnicianTasksModal(); openAdminModal('${r.id}');" style="font-size:11.5px; padding:6px 14px; font-weight:700; border-radius:8px; display:inline-flex; align-items:center; gap:6px;">
+                                <i class="fa-solid fa-pen-to-square"></i> Kelola / Proses Tiket
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+    }
+
+    // Render Riwayat Pekerjaan Selesai jika ada
+    const completedContainer = document.getElementById('techModalCompletedSection');
+    if (completedContainer) {
+        if (completedTasks.length > 0) {
+            completedContainer.style.display = 'block';
+            completedContainer.innerHTML = `
+                <details style="margin-top:14px; background:rgba(255,255,255,0.02); border:1px solid var(--border-color); border-radius:10px; padding:10px 14px;">
+                    <summary style="font-size:12.5px; font-weight:700; color:var(--text-muted); cursor:pointer;">
+                        <i class="fa-solid fa-clock-rotate-left"></i> Riwayat Pekerjaan Selesai (${completedTasks.length} Tiket)
+                    </summary>
+                    <div style="margin-top:10px; display:flex; flex-direction:column; gap:8px;">
+                        ${completedTasks.map(cr => `
+                            <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; padding:6px 10px; background:rgba(0,0,0,0.15); border-radius:6px;">
+                                <div>
+                                    <span style="font-family:monospace; color:var(--gold); font-weight:700;">${escapeHtml(cr.id)}</span> - 
+                                    <strong>${escapeHtml(cr.kategori)}</strong> di ${escapeHtml(cr.ruangan)}
+                                </div>
+                                <span style="color:#22c55e; font-weight:700; font-size:11px;"><i class="fa-solid fa-circle-check"></i> Selesai</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </details>
+            `;
+        } else {
+            completedContainer.style.display = 'none';
+            completedContainer.innerHTML = '';
+        }
+    }
+
+    const modal = document.getElementById('technicianTasksModal');
+    if (modal) {
+        modal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+    }
+}
+
+function closeTechnicianTasksModal() {
+    const modal = document.getElementById('technicianTasksModal');
+    if (modal) {
+        modal.classList.add('hidden');
+        document.body.style.overflow = '';
     }
 }
 
@@ -5973,6 +7236,64 @@ function renderSocSecurityView() {
     const storageEl = document.getElementById('socStorageUsage');
     if (storageEl) storageEl.innerText = `${kb} KB`;
 
+    // Render Status Kartu Mode Perbaikan Server (Maintenance Mode)
+    const mCfg = getServerMaintenanceConfig();
+    const mBadge = document.getElementById('socMaintenanceBadge');
+    const mTitle = document.getElementById('socMaintenanceTitle');
+    const mDesc = document.getElementById('socMaintenanceDesc');
+    const mBtn = document.getElementById('btnToggleMaintenance');
+    const mCard = document.getElementById('socMaintenanceCard');
+
+    if (mCfg && mCfg.active) {
+        if (mBadge) {
+            mBadge.innerText = 'SEDANG DIPERBAIKI (ON)';
+            mBadge.style.background = 'rgba(239,68,68,0.2)';
+            mBadge.style.color = '#ef4444';
+        }
+        if (mTitle) {
+            mTitle.innerHTML = '<i class="fa-solid fa-triangle-exclamation" style="color:#ef4444;"></i> Perbaikan Aktif';
+            mTitle.style.color = '#ef4444';
+        }
+        if (mDesc) {
+            mDesc.innerText = mCfg.message || 'Login User & Admin diblokir sementara.';
+            mDesc.style.color = '#fca5a5';
+        }
+        if (mBtn) {
+            mBtn.innerHTML = '<i class="fa-solid fa-toggle-on"></i> Matikan Perbaikan (Online Normal)';
+            mBtn.style.color = '#10b981';
+            mBtn.style.borderColor = 'rgba(16,185,129,0.4)';
+            mBtn.style.background = 'rgba(16,185,129,0.1)';
+        }
+        if (mCard) {
+            mCard.style.borderColor = 'rgba(239,68,68,0.6)';
+            mCard.style.boxShadow = '0 0 15px rgba(239,68,68,0.15)';
+        }
+    } else {
+        if (mBadge) {
+            mBadge.innerText = 'NORMAL (OFF)';
+            mBadge.style.background = 'rgba(34,197,94,0.15)';
+            mBadge.style.color = '#22c55e';
+        }
+        if (mTitle) {
+            mTitle.innerHTML = '<i class="fa-solid fa-server" style="color:#22c55e;"></i> Server Online';
+            mTitle.style.color = '#22c55e';
+        }
+        if (mDesc) {
+            mDesc.innerText = 'Semua user & admin dapat login normal.';
+            mDesc.style.color = 'var(--text-muted)';
+        }
+        if (mBtn) {
+            mBtn.innerHTML = '<i class="fa-solid fa-wrench"></i> Aktifkan Perbaikan Server';
+            mBtn.style.color = '#ef4444';
+            mBtn.style.borderColor = 'rgba(239,68,68,0.4)';
+            mBtn.style.background = 'rgba(239,68,68,0.08)';
+        }
+        if (mCard) {
+            mCard.style.borderColor = 'rgba(234, 179, 8, 0.35)';
+            mCard.style.boxShadow = 'none';
+        }
+    }
+
     // Render Simulated Active Sessions
     const tbody = document.getElementById('socActiveSessionsBody');
     if (!tbody) return;
@@ -5981,7 +7302,7 @@ function renderSocSecurityView() {
     let currentUsername = 'superadmin';
     try {
         if (currentSessRaw) currentUsername = JSON.parse(currentSessRaw).username || 'superadmin';
-    } catch(e) {}
+    } catch (e) { }
 
     const mockSessions = [
         {
@@ -6041,6 +7362,186 @@ function forceLogoutSession(username) {
         logAudit('security', 'Force Logout Sesi', `Super Admin memutus paksa sesi autentikasi akun ${username}`, 'warning');
         showToast(`Sesi akun '${username}' berhasil diputus paksa (Force Logout)!`, 'success');
         renderSocSecurityView();
+    }
+}
+
+function forceLogoutAllUsersAndAdmins() {
+    if (currentAdminRole !== 'superadmin') {
+        warnSuperAdminOnly('memutuskan seluruh sesi aktif');
+        return;
+    }
+
+    if (typeof Swal !== 'undefined') {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Konfirmasi Darurat Otoritas SOC',
+            html: `
+                <div style="text-align:left; font-size:13px; line-height:1.6;">
+                    <p>Apakah Anda yakin ingin <b>memutuskan paksa & me-logout SELURUH sesi aktif User dan Admin</b>?</p>
+                    <div style="background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); border-radius:8px; padding:10px 14px; margin:10px 0; color:#ef4444;">
+                        <i class="fa-solid fa-triangle-exclamation"></i> Seluruh mahasiswa, staf sarpras, dan admin yang sedang login akan langsung ter-logout otomatis saat mereka membuka sistem. Sesi <b>Super Admin</b> Anda akan tetap aktif.
+                    </div>
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonText: '<i class="fa-solid fa-power-off"></i> Ya, Logout Semua Sekarang',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#ef4444',
+            cancelButtonColor: '#64748b'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                executePurgeAllSessions();
+            }
+        });
+    } else {
+        if (confirm('[PERINGATAN SOC] Apakah Anda yakin ingin me-logout SELURUH akun User dan Admin di semua perangkat?')) {
+            executePurgeAllSessions();
+        }
+    }
+}
+
+function executePurgeAllSessions() {
+    const purgeTime = Date.now();
+    localStorage.setItem('SIMPEL_REVOKE_SESSIONS_BEFORE', purgeTime.toString());
+
+    // Sinkronisasi ke backend server jika aktif
+    fetch('../api/settings.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            key: 'SIMPEL_REVOKE_SESSIONS_BEFORE',
+            data: { timestamp: purgeTime, purgedBy: 'superadmin', reason: 'SOC Emergency Force Logout All' }
+        })
+    }).catch(() => { });
+
+    if (typeof recordAuditLog === 'function') {
+        recordAuditLog('security', 'Emergency Force Logout All', 'Super Admin memutuskan seluruh sesi aktif User dan Admin melalui SOC War Room', 'danger');
+    }
+
+    if (typeof Swal !== 'undefined') {
+        Swal.fire({
+            icon: 'success',
+            title: 'Seluruh Sesi Berhasil Diputus',
+            html: 'Seluruh personil Admin dan Mahasiswa telah diputus sesi loginnya secara serentak demi keamanan sistem.',
+            confirmButtonColor: '#005a36'
+        });
+    } else {
+        showToast('Seluruh sesi aktif User dan Admin berhasil diputus!', 'success');
+    }
+
+    renderSocSecurityView();
+}
+
+const MAINTENANCE_STORAGE_KEY = 'SIMPEL_MAINTENANCE_MODE';
+
+function getServerMaintenanceConfig() {
+    try {
+        const raw = localStorage.getItem(MAINTENANCE_STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+    } catch (e) { }
+    return { active: false, message: 'Server SIMPEL UINSSC sedang dalam perbaikan dan pemeliharaan darurat.' };
+}
+
+function saveServerMaintenanceConfig(cfg) {
+    localStorage.setItem(MAINTENANCE_STORAGE_KEY, JSON.stringify(cfg));
+    // Sinkronisasi ke API settings backend
+    fetch('../api/settings.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            key: MAINTENANCE_STORAGE_KEY,
+            data: cfg
+        })
+    }).catch(() => { });
+}
+
+function toggleServerMaintenanceMode() {
+    if (currentAdminRole !== 'superadmin') {
+        warnSuperAdminOnly('mengubah mode perbaikan server');
+        return;
+    }
+
+    const currentCfg = getServerMaintenanceConfig();
+    const willActive = !currentCfg.active;
+
+    if (willActive) {
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Aktifkan Mode Perbaikan Server?',
+                html: `
+                    <div style="text-align:left; font-size:13px; line-height:1.6;">
+                        <p>Ketika mode perbaikan aktif:</p>
+                        <ul style="margin:6px 0 12px 18px; padding:0;">
+                            <li>Mahasiswa dan Admin <b>TIDAK BISA LOGIN</b> ke sistem.</li>
+                            <li>Sesi User dan Admin yang sedang aktif akan otomatis dibatasi.</li>
+                            <li>Hanya akun <b>Super Administrator</b> yang tetap memiliki akses penuh.</li>
+                        </ul>
+                        <label style="font-weight:700; font-size:12px; display:block; margin-bottom:4px;">Pesan Pemeliharaan untuk Pengguna:</label>
+                        <textarea id="swalMaintenanceMsg" style="width:100%; font-size:12px; padding:8px; border-radius:8px; border:1px solid var(--border-color); background:rgba(0,0,0,0.2); color:var(--text-main); height:70px;">Server SIMPEL UINSSC sedang dalam perbaikan dan pemeliharaan darurat. Akses login dibuka kembali setelah proses perbaikan selesai.</textarea>
+                    </div>
+                `,
+                showCancelButton: true,
+                confirmButtonText: '<i class="fa-solid fa-wrench"></i> Aktifkan Mode Perbaikan',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#ef4444',
+                cancelButtonColor: '#64748b'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    const customMsg = document.getElementById('swalMaintenanceMsg')?.value.trim() || 'Server SIMPEL UINSSC sedang dalam perbaikan dan pemeliharaan darurat.';
+                    const newCfg = {
+                        active: true,
+                        message: customMsg,
+                        activatedAt: Date.now(),
+                        activatedBy: 'superadmin'
+                    };
+                    saveServerMaintenanceConfig(newCfg);
+                    if (typeof recordAuditLog === 'function') {
+                        recordAuditLog('security', 'Mode Perbaikan Server Aktif', `Super Admin mengaktifkan status maintenance server: ${customMsg}`, 'danger');
+                    }
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Mode Perbaikan Server Diaktifkan',
+                        text: 'Akses login Mahasiswa dan Admin kini ditutup sementara.',
+                        confirmButtonColor: '#005a36'
+                    });
+                    renderSocSecurityView();
+                }
+            });
+        }
+    } else {
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                icon: 'question',
+                title: 'Matikan Mode Perbaikan Server?',
+                text: 'Server akan kembali online normal dan seluruh mahasiswa serta admin dapat login seperti biasa.',
+                showCancelButton: true,
+                confirmButtonText: 'Ya, Kembalikan Normal',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#10b981',
+                cancelButtonColor: '#64748b'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    const newCfg = {
+                        active: false,
+                        message: '',
+                        deactivatedAt: Date.now(),
+                        deactivatedBy: 'superadmin'
+                    };
+                    saveServerMaintenanceConfig(newCfg);
+                    if (typeof recordAuditLog === 'function') {
+                        recordAuditLog('security', 'Mode Perbaikan Server Dimatikan', 'Super Admin menonaktifkan status perbaikan server, sistem kembali online normal', 'info');
+                    }
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Sistem Kembali Online Normal',
+                        text: 'Seluruh pengguna dan admin kini dapat masuk kembali ke portal.',
+                        confirmButtonColor: '#005a36'
+                    });
+                    renderSocSecurityView();
+                }
+            });
+        }
     }
 }
 
@@ -6180,7 +7681,7 @@ function loadCategories() {
                 categoriesData = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES_DATA));
                 saveCategories();
             }
-        } catch(e) {
+        } catch (e) {
             categoriesData = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES_DATA));
             saveCategories();
         }
@@ -6202,7 +7703,7 @@ function saveCategories() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(categoriesData)
         }));
-    } catch(e) {}
+    } catch (e) { }
 }
 
 function renderCategoryTable(itemsToRender = categoriesData) {
@@ -6212,7 +7713,7 @@ function renderCategoryTable(itemsToRender = categoriesData) {
     if (itemsToRender.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="7" style="text-align:center; padding:32px 16px; color:var(--text-muted);">
+                <td colspan="8" style="text-align:center; padding:32px 16px; color:var(--text-muted);">
                     <i class="fa-solid fa-tags" style="font-size:32px; margin-bottom:8px; display:block; opacity:0.4;"></i>
                     Tidak ada data kategori yang sesuai filter pencarian.
                 </td>
@@ -6224,19 +7725,22 @@ function renderCategoryTable(itemsToRender = categoriesData) {
     tbody.innerHTML = itemsToRender.map((cat, idx) => {
         const isAktif = cat.status === 'Aktif';
         const badgeStatus = isAktif
-            ? `<span style="background:rgba(16,185,129,0.15); color:#10b981; border:1px solid #10b981; padding:3px 10px; border-radius:12px; font-size:11px; font-weight:700;"><i class="fa-solid fa-circle-check"></i> Aktif</span>`
-            : `<span style="background:rgba(100,116,139,0.15); color:#94a3b8; border:1px solid #64748b; padding:3px 10px; border-radius:12px; font-size:11px; font-weight:700;"><i class="fa-solid fa-circle-xmark"></i> Nonaktif</span>`;
+            ? `<span class="cat-status-badge status-aktif"><i class="fa-solid fa-circle-check"></i> Aktif</span>`
+            : `<span class="cat-status-badge status-nonaktif"><i class="fa-solid fa-circle-xmark"></i> Nonaktif</span>`;
 
         let urgensiColor = '#10b981';
         if (cat.urgensi === 'Darurat') urgensiColor = '#ef4444';
         else if (cat.urgensi === 'Penting') urgensiColor = '#f59e0b';
+
+        // Hitung total laporan sarpras yang terkait dengan kategori ini
+        const catReportCount = (reportsData || []).filter(r => (r.kategori || '').toLowerCase().trim() === (cat.nama || '').toLowerCase().trim()).length;
 
         return `
             <tr>
                 <td style="text-align:center; font-weight:700; color:var(--text-muted);">${idx + 1}</td>
                 <td>
                     <div style="display:flex; align-items:center; gap:10px;">
-                        <div style="width:34px; height:34px; border-radius:8px; background:rgba(0,90,54,0.15); border:1px solid #005a36; display:flex; align-items:center; justify-content:center; color:var(--gold); font-size:15px; flex-shrink:0;">
+                        <div class="cat-icon-badge">
                             <i class="fa-solid ${escapeHtml(cat.icon || 'fa-tag')}"></i>
                         </div>
                         <div>
@@ -6245,29 +7749,29 @@ function renderCategoryTable(itemsToRender = categoriesData) {
                         </div>
                     </div>
                 </td>
-                <td style="font-size:12px; color:var(--text-muted); max-width:240px; line-height:1.4;">
-                    ${escapeHtml(cat.deskripsi || '-')}
+                <td style="font-size:12px; color:var(--text-muted); max-width:260px; line-height:1.45;">
+                    ${renderTruncatedText(cat.deskripsi, 48, `cat_desc_${cat.id}`)}
                 </td>
-                <td>
-                    <span style="background:rgba(0,90,54,0.1); color:var(--primary); font-weight:700; padding:3px 8px; border-radius:6px; font-size:11px; border:1px solid rgba(0,90,54,0.2);">
+                <td style="text-align:center;">
+                    <span style="background:rgba(0,90,54,0.1); color:var(--primary); font-weight:700; padding:4px 10px; border-radius:6px; font-size:11px; border:1px solid rgba(0,90,54,0.2); display:inline-flex; align-items:center; gap:4px;">
                         <i class="fa-solid fa-clock"></i> ${cat.sla || 24} Jam
                     </span>
                 </td>
-                <td>
-                    <span style="color:${urgensiColor}; font-weight:700; font-size:11px; background:${urgensiColor}18; padding:3px 8px; border-radius:6px; border:1px solid ${urgensiColor}40;">
+                <td style="text-align:center;">
+                    <span style="color:${urgensiColor}; font-weight:700; font-size:11px; background:${urgensiColor}18; padding:3px 10px; border-radius:6px; border:1px solid ${urgensiColor}40; display:inline-block;">
                         ${escapeHtml(cat.urgensi || 'Standar')}
                     </span>
                 </td>
-                <td>${badgeStatus}</td>
-                <td>
-                    <div style="display:flex; gap:6px;">
-                        <button type="button" class="btn-act" onclick="openCategoryModal('${cat.id}')" title="Edit Kategori" style="color:#facc15; border-color:rgba(250,204,21,0.3);">
-                            <i class="fa-solid fa-pen-to-square"></i>
-                        </button>
-                        <button type="button" class="btn-act btn-del" onclick="deleteCategory('${cat.id}')" title="Hapus Kategori">
-                            <i class="fa-solid fa-trash-can"></i>
-                        </button>
-                    </div>
+                <td style="text-align:center;">
+                    <span style="font-weight:800; font-size:12px; color:${catReportCount > 0 ? 'var(--gold)' : 'var(--text-muted)'}; background:rgba(255,255,255,0.04); padding:3px 8px; border-radius:6px; border:1px solid var(--border-color);">
+                        ${catReportCount} Tiket
+                    </span>
+                </td>
+                <td style="text-align:center;">${badgeStatus}</td>
+                <td style="text-align:center; white-space:nowrap;">
+                    <button type="button" class="btn-staff-pill btn-staff-edit" onclick="openCategoryModal('${cat.id}')" title="Edit Kategori (${escapeHtml(cat.nama)})">
+                        <i class="fa-solid fa-pen-to-square"></i> Edit
+                    </button>
                 </td>
             </tr>
         `;
@@ -6278,11 +7782,11 @@ function renderCategoryManagementView() {
     loadCategories();
     renderCategoryTable();
 
-    // KPI Summary
-    const totalEl = document.getElementById('catKpiTotal');
-    const activeEl = document.getElementById('catKpiActive');
-    const topEl = document.getElementById('catKpiTop');
-    const slaEl = document.getElementById('catKpiSla');
+    // KPI Summary (Dukungan ID catTotalCount dan catKpiTotal)
+    const totalEl = document.getElementById('catTotalCount') || document.getElementById('catKpiTotal');
+    const activeEl = document.getElementById('catActiveCount') || document.getElementById('catKpiActive');
+    const topEl = document.getElementById('catMostReported') || document.getElementById('catKpiTop');
+    const slaEl = document.getElementById('catAvgSla') || document.getElementById('catKpiSla');
 
     if (totalEl) totalEl.innerText = categoriesData.length;
     if (activeEl) activeEl.innerText = categoriesData.filter(c => c.status === 'Aktif').length;
@@ -6294,12 +7798,12 @@ function renderCategoryManagementView() {
             const k = r.kategori || 'Lainnya';
             counts[k] = (counts[k] || 0) + 1;
         });
-        let topCat = 'Belum Ada';
+        let topCat = '-';
         let maxCount = 0;
         Object.entries(counts).forEach(([k, c]) => {
             if (c > maxCount) {
                 maxCount = c;
-                topCat = k.split(' ')[0];
+                topCat = k;
             }
         });
         topEl.innerText = topCat;
@@ -6320,8 +7824,8 @@ function filterCategoryTable() {
     }
     const filtered = categoriesData.filter(c => {
         return (c.nama || '').toLowerCase().includes(query) ||
-               (c.id || '').toLowerCase().includes(query) ||
-               (c.deskripsi || '').toLowerCase().includes(query);
+            (c.id || '').toLowerCase().includes(query) ||
+            (c.deskripsi || '').toLowerCase().includes(query);
     });
     renderCategoryTable(filtered);
 }
@@ -6336,6 +7840,7 @@ function openCategoryModal(catId = null) {
     const urgensiInput = document.getElementById('categoryUrgensiInput');
     const statusInput = document.getElementById('categoryStatusInput');
     const descInput = document.getElementById('categoryDescInput');
+    const deleteBtn = document.getElementById('modalBtnDeleteCategory');
 
     if (!modal) return;
 
@@ -6350,6 +7855,7 @@ function openCategoryModal(catId = null) {
         if (urgensiInput) urgensiInput.value = cat.urgensi || 'Standar';
         if (statusInput) statusInput.value = cat.status || 'Aktif';
         if (descInput) descInput.value = cat.deskripsi || '';
+        if (deleteBtn) deleteBtn.style.display = 'inline-flex';
     } else {
         if (titleEl) titleEl.innerHTML = `<i class="fa-solid fa-tags" style="color:var(--gold);"></i> Tambah Kategori Fasilitas Baru`;
         if (editIdInput) editIdInput.value = '';
@@ -6359,6 +7865,7 @@ function openCategoryModal(catId = null) {
         if (urgensiInput) urgensiInput.value = 'Standar';
         if (statusInput) statusInput.value = 'Aktif';
         if (descInput) descInput.value = '';
+        if (deleteBtn) deleteBtn.style.display = 'none';
     }
 
     modal.classList.remove('hidden');
@@ -6373,6 +7880,13 @@ function closeCategoryModalOnBackdrop(e) {
     if (e.target && e.target.id === 'categoryModal') {
         closeCategoryModal();
     }
+}
+
+function deleteCategoryFromModal() {
+    const editId = document.getElementById('categoryEditId')?.value;
+    if (!editId) return;
+    closeCategoryModal();
+    deleteCategory(editId);
 }
 
 function handleCategoryFormSubmit(e) {
@@ -6440,13 +7954,25 @@ function deleteCategory(catId) {
     // Cek laporan terkait
     const usedCount = (reportsData || []).filter(r => (r.kategori || '').toLowerCase().includes(cat.nama.toLowerCase().split(' ')[0])).length;
 
-    const doDelete = () => {
+    const doDelete = async () => {
         categoriesData = categoriesData.filter(c => c.id !== catId);
         saveCategories();
+
+        // Hapus permanen di server/database MySQL
+        try {
+            await fetch(`../api/categories.php?id=${encodeURIComponent(catId)}`, {
+                method: 'DELETE'
+            }).catch(() => fetch(`../api/index.php?resource=categories&id=${encodeURIComponent(catId)}`, {
+                method: 'DELETE'
+            }));
+        } catch (errDel) {
+            console.warn('Gagal sinkron DELETE kategori ke API:', errDel);
+        }
+
         renderCategoryManagementView();
         populateCategoryDropdowns();
         renderAllAdminCharts();
-        showToast(`Kategori "${cat.nama}" berhasil dihapus.`, 'success');
+        showToast(`Kategori "${cat.nama}" berhasil dihapus secara permanen.`, 'success');
         logAudit('delete', 'Penghapusan Kategori', `Kategori "${cat.nama}" (${catId}) dihapus dari sistem.`);
     };
 
@@ -6455,7 +7981,7 @@ function deleteCategory(catId) {
             title: `Hapus Kategori "${cat.nama}"?`,
             html: usedCount > 0
                 ? `<div style="font-size:13px; color:#ef4444; font-weight:700;">Perhatian: Kategori ini terhubung dengan ${usedCount} riwayat laporan!</div>`
-                : 'Data kategori ini akan dihapus dari opsi sistem.',
+                : 'Data kategori ini akan dihapus permanen dari sistem dan basis data.',
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#ef4444',
@@ -6653,16 +8179,13 @@ function buildLoginStudioHtml(lCfg) {
                             <i class="fa-solid fa-pen"></i> Edit
                         </button>
                     ` : ''}
+                    <button type="button" class="btn-toggle-switch ${enabled ? 'is-on' : 'is-off'}" onclick="builderToggleEnabled('login', '${escapeHtml(id)}', ${isCustom})" title="Klik untuk ${enabled ? 'Menonaktifkan (OFF)' : 'Mengaktifkan (ON)'} bagian ini">
+                        <span class="switch-indicator"></span>
+                        <span>${enabled ? 'ON (Aktif)' : 'OFF (Nonaktif)'}</span>
+                    </button>
                     ${isCustom ? `
-                        <button type="button" class="btn btn-secondary" style="min-height:30px; padding:4px 10px; font-size:11.5px;" onclick="builderToggleEnabled('login', '${escapeHtml(id)}', true)">
-                            <i class="fa-solid ${enabled ? 'fa-eye' : 'fa-eye-slash'}"></i> ${enabled ? 'Aktif' : 'Nonaktif'}
-                        </button>
                         <button type="button" class="chart-icon-btn danger" onclick="builderDeleteCustomBlock('login', '${escapeHtml(id)}')" title="Hapus Permanen Blok Ini"><i class="fa-solid fa-trash-can"></i></button>
-                    ` : `
-                        <button type="button" class="btn btn-secondary" style="min-height:30px; padding:4px 10px; font-size:11.5px; color:${enabled ? '#ef4444' : '#10b981'}; border-color:${enabled ? 'rgba(239,68,68,0.35)' : 'rgba(16,185,129,0.4)'};" onclick="builderToggleEnabled('login', '${escapeHtml(id)}', false)">
-                            <i class="fa-solid ${enabled ? 'fa-trash-can' : 'fa-rotate-left'}"></i> ${enabled ? 'Hapus dari Halaman' : 'Pulihkan Seksi'}
-                        </button>
-                    `}
+                    ` : ''}
                 </div>
             </div>
         `;
@@ -6719,8 +8242,9 @@ function buildLoginStudioHtml(lCfg) {
                     </div>
                     <div class="builder-row-actions">
                         <button type="button" class="btn btn-secondary" style="min-height:30px; padding:4px 10px; font-size:11.5px;" onclick="openBuilderEditModal('topbar', 'login')"><i class="fa-solid fa-pen"></i> Edit</button>
-                        <button type="button" class="btn btn-secondary" style="min-height:30px; padding:4px 10px; font-size:11.5px; color:${lCfg.showTopBar ? '#ef4444' : '#10b981'};" onclick="builderToggleTopBar('login')">
-                            ${lCfg.showTopBar ? 'Sembunyikan' : 'Tampilkan'}
+                        <button type="button" class="btn-toggle-switch ${lCfg.showTopBar ? 'is-on' : 'is-off'}" onclick="builderToggleTopBar('login')" title="Aktif / Nonaktifkan Bar Kontak Atas">
+                            <span class="switch-indicator"></span>
+                            <span>${lCfg.showTopBar ? 'ON (Tampil)' : 'OFF (Sembunyi)'}</span>
                         </button>
                     </div>
                 </div>
@@ -6728,10 +8252,14 @@ function buildLoginStudioHtml(lCfg) {
                 <div class="builder-block-row">
                     <div>
                         <div style="font-size:13px; font-weight:800;">Kartu Form Login &amp; Kotak Akun Demo</div>
-                        <div style="font-size:11.5px; color:var(--text-muted);">${escapeHtml(lCfg.loginBox.title)} &bull; Demo: ${lCfg.loginBox.showPresetDemo !== false ? 'Tampil' : 'Disembunyikan'}</div>
+                        <div style="font-size:11.5px; color:var(--text-muted);">${escapeHtml(lCfg.loginBox.title)} &bull; Demo: ${lCfg.loginBox.showPresetDemo !== false ? 'Aktif (Tampil)' : 'Nonaktif (Disembunyikan)'}</div>
                     </div>
                     <div class="builder-row-actions">
-                        <button type="button" class="btn btn-secondary" style="min-height:30px; padding:4px 10px; font-size:11.5px;" onclick="openBuilderEditModal('login_box', 'login')"><i class="fa-solid fa-pen"></i> Edit Kartu Login</button>
+                        <button type="button" class="btn btn-secondary" style="min-height:30px; padding:4px 10px; font-size:11.5px;" onclick="openBuilderEditModal('login_box', 'login')"><i class="fa-solid fa-pen"></i> Edit</button>
+                        <button type="button" class="btn-toggle-switch ${lCfg.loginBox.showPresetDemo !== false ? 'is-on' : 'is-off'}" onclick="builderTogglePresetDemo()" title="Aktif / Nonaktifkan Kotak Akun Demo">
+                            <span class="switch-indicator"></span>
+                            <span>${lCfg.loginBox.showPresetDemo !== false ? 'ON (Demo)' : 'OFF (Demo)'}</span>
+                        </button>
                     </div>
                 </div>
             </div>
@@ -6761,6 +8289,48 @@ function buildLoginStudioHtml(lCfg) {
                 </button>
             </div>
             <div class="builder-block-list">${featRows || '<div style="padding:16px; text-align:center; color:var(--text-muted); font-size:13px;">Belum ada kartu fitur. Klik "+ Tambah Kartu Fitur" untuk membuat baru.</div>'}</div>
+        </div>
+
+        <!-- Widget Informasi Perbaikan Fasilitas yang Sedang Dilakukan (ON/OFF Control) -->
+        <div class="glass-card" style="padding:20px 22px; margin-bottom:20px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+                <div>
+                    <h3 style="font-size:15.5px; font-weight:800; margin:0;"><i class="fa-solid fa-screwdriver-wrench" style="color:var(--gold);"></i> D. Widget Informasi Perbaikan yang Sedang Dilakukan</h3>
+                    <span style="font-size:12px; color:var(--text-muted);">Kontrol on/off untuk menampilkan atau menyembunyikan daftar tiket perbaikan sarpras (status 'Diproses') di halaman login.</span>
+                </div>
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-secondary" style="font-size:12px; min-height:36px;" onclick="openPortalContentModal('video')">
+                        <i class="fa-solid fa-sliders"></i> Atur Media &amp; Teks Konten
+                    </button>
+                    <button type="button" class="btn btn-secondary" style="font-size:12px; min-height:36px; font-weight:800; color:${(!lCfg.blocks.video_profile || lCfg.blocks.video_profile.showOngoingRepairs !== false) ? '#10b981' : '#ef4444'}; border-color:${(!lCfg.blocks.video_profile || lCfg.blocks.video_profile.showOngoingRepairs !== false) ? 'rgba(16,185,129,0.45)' : 'rgba(239,68,68,0.45)'}; background:${(!lCfg.blocks.video_profile || lCfg.blocks.video_profile.showOngoingRepairs !== false) ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)'};" onclick="toggleOngoingRepairsWidget()">
+                        <i class="fa-solid ${(!lCfg.blocks.video_profile || lCfg.blocks.video_profile.showOngoingRepairs !== false) ? 'fa-toggle-on' : 'fa-toggle-off'}"></i> ${(!lCfg.blocks.video_profile || lCfg.blocks.video_profile.showOngoingRepairs !== false) ? 'Status: ON (Aktif)' : 'Status: OFF (Dinonaktifkan)'}
+                    </button>
+                </div>
+            </div>
+
+            <div class="builder-block-row ${(!lCfg.blocks.video_profile || lCfg.blocks.video_profile.showOngoingRepairs !== false) ? '' : 'is-disabled'}">
+                <div style="display:flex; align-items:center; gap:12px; min-width:0; flex:1;">
+                    <div style="width:38px; height:38px; border-radius:10px; background:${(!lCfg.blocks.video_profile || lCfg.blocks.video_profile.showOngoingRepairs !== false) ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)'}; color:${(!lCfg.blocks.video_profile || lCfg.blocks.video_profile.showOngoingRepairs !== false) ? '#10b981' : '#ef4444'}; font-size:16px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                        <i class="fa-solid fa-screwdriver-wrench"></i>
+                    </div>
+                    <div>
+                        <div style="font-size:13.5px; font-weight:800; color:var(--text-main); display:flex; align-items:center; gap:8px;">
+                            <span>${escapeHtml((lCfg.blocks.video_profile && lCfg.blocks.video_profile.repairsTitle) || 'Informasi Perbaikan yang Sedang Dilakukan')}</span>
+                            <span style="font-size:10px; font-weight:800; padding:2px 8px; border-radius:9999px; background:${(!lCfg.blocks.video_profile || lCfg.blocks.video_profile.showOngoingRepairs !== false) ? 'rgba(16,185,129,0.2)' : 'rgba(239,68,68,0.2)'}; color:${(!lCfg.blocks.video_profile || lCfg.blocks.video_profile.showOngoingRepairs !== false) ? '#10b981' : '#ef4444'}; border:1px solid ${(!lCfg.blocks.video_profile || lCfg.blocks.video_profile.showOngoingRepairs !== false) ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'};">
+                                ${(!lCfg.blocks.video_profile || lCfg.blocks.video_profile.showOngoingRepairs !== false) ? 'TAMPIL DI LOGIN (ON)' : 'DISEMBUNYIKAN (OFF)'}
+                            </span>
+                        </div>
+                        <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">
+                            ${(!lCfg.blocks.video_profile || lCfg.blocks.video_profile.showOngoingRepairs !== false) ? 'Widget aktif dan menampilkan daftar pekerjaan teknisi di halaman login kepada sivitas akademika.' : 'Widget dinonaktifkan sehingga halaman login tampil bersih tanpa daftar pekerjaan.'}
+                        </div>
+                    </div>
+                </div>
+                <div class="builder-row-actions">
+                    <button type="button" class="btn btn-secondary" style="min-height:30px; padding:4px 12px; font-size:12px; font-weight:800; color:${(!lCfg.blocks.video_profile || lCfg.blocks.video_profile.showOngoingRepairs !== false) ? '#ef4444' : '#10b981'}; border-color:${(!lCfg.blocks.video_profile || lCfg.blocks.video_profile.showOngoingRepairs !== false) ? 'rgba(239,68,68,0.4)' : 'rgba(16,185,129,0.4)'};" onclick="toggleOngoingRepairsWidget()">
+                        <i class="fa-solid ${(!lCfg.blocks.video_profile || lCfg.blocks.video_profile.showOngoingRepairs !== false) ? 'fa-eye-slash' : 'fa-eye'}"></i> ${(!lCfg.blocks.video_profile || lCfg.blocks.video_profile.showOngoingRepairs !== false) ? 'Klik Matikan (OFF)' : 'Klik Hidupkan (ON)'}
+                    </button>
+                </div>
+            </div>
         </div>
     `;
 }
@@ -6806,13 +8376,15 @@ function buildUserStudioHtml(uCfg) {
                     <button type="button" class="chart-icon-btn" onclick="builderMoveOrder('user_page', '${escapeHtml(id)}', 1)" title="Geser ke Bawah" ${idx === arr.length - 1 ? 'disabled style="opacity:0.3;"' : ''}><i class="fa-solid fa-arrow-down"></i></button>
                     ${id === 'user_banner' ? `
                         <button type="button" class="btn btn-secondary" style="min-height:30px; padding:4px 10px; font-size:11.5px;" onclick="openBuilderEditModal('user_banner', 'user_banner')"><i class="fa-solid fa-pen"></i> Edit Banner</button>
-                        <button type="button" class="btn btn-secondary" style="min-height:30px; padding:4px 10px; font-size:11.5px; color:${enabled ? '#ef4444' : '#10b981'};" onclick="builderToggleEnabled('user', 'user_banner', false)">
-                            ${enabled ? 'Hapus Banner' : 'Pulihkan Banner'}
-                        </button>
                     ` : ''}
                     ${isCustom ? `
                         <button type="button" class="btn btn-secondary" style="min-height:30px; padding:4px 10px; font-size:11.5px;" onclick="openBuilderEditModal('custom_block', '${escapeHtml(id)}')"><i class="fa-solid fa-pen"></i> Edit</button>
-                        <button type="button" class="btn btn-secondary" style="min-height:30px; padding:4px 10px; font-size:11.5px;" onclick="builderToggleEnabled('user', '${escapeHtml(id)}', true)">${enabled ? 'Aktif' : 'Nonaktif'}</button>
+                    ` : ''}
+                    <button type="button" class="btn-toggle-switch ${enabled ? 'is-on' : 'is-off'}" onclick="builderToggleEnabled('user', '${escapeHtml(id)}', ${isCustom})" title="Klik untuk ${enabled ? 'Menonaktifkan (OFF)' : 'Mengaktifkan (ON)'} bagian ini">
+                        <span class="switch-indicator"></span>
+                        <span>${enabled ? 'ON (Aktif)' : 'OFF (Nonaktif)'}</span>
+                    </button>
+                    ${isCustom ? `
                         <button type="button" class="chart-icon-btn danger" onclick="builderDeleteCustomBlock('user', '${escapeHtml(id)}')" title="Hapus Permanen"><i class="fa-solid fa-trash-can"></i></button>
                     ` : ''}
                 </div>
@@ -6848,13 +8420,53 @@ function buildUserStudioHtml(uCfg) {
                     <button type="button" class="btn btn-secondary" style="min-height:30px; padding:4px 10px; font-size:11.5px;" onclick="openBuilderEditModal('${isCustom ? 'custom_block' : 'user_builtin_tab'}', '${escapeHtml(tid)}')">
                         <i class="fa-solid fa-pen"></i> Edit
                     </button>
+                    <button type="button" class="btn-toggle-switch ${enabled ? 'is-on' : 'is-off'}" onclick="builderToggleEnabled('user', '${escapeHtml(tid)}', ${isCustom})" title="Klik untuk ${enabled ? 'Menonaktifkan (OFF)' : 'Mengaktifkan (ON)'} tab ini">
+                        <span class="switch-indicator"></span>
+                        <span>${enabled ? 'ON (Aktif)' : 'OFF (Nonaktif)'}</span>
+                    </button>
                     ${isCustom ? `
                         <button type="button" class="chart-icon-btn danger" onclick="builderDeleteCustomBlock('user', '${escapeHtml(tid)}')" title="Hapus Tab Ini"><i class="fa-solid fa-trash-can"></i></button>
-                    ` : `
-                        <button type="button" class="btn btn-secondary" style="min-height:30px; padding:4px 10px; font-size:11.5px; color:${enabled ? '#ef4444' : '#10b981'};" onclick="builderToggleEnabled('user', '${escapeHtml(tid)}', false)">
-                            ${enabled ? 'Hapus / Nonaktifkan' : 'Pulihkan Tab'}
-                        </button>
-                    `}
+                    ` : ''}
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    // D. Lacak Status Sub-Sections
+    const lacakOrder = uCfg.lacakOrder || ['lacak_search', 'lacak_repairs', 'lacak_map', 'lacak_latest'];
+    const lacakDefaultMeta = {
+        lacak_search: { label: 'Pencarian Kode Tiket & Riwayat Status', icon: 'fa-magnifying-glass', desc: 'Input nomor tiket atau NIM pelapor serta visualisasi alur progres penanganan tiket' },
+        lacak_repairs: { label: 'Informasi Perbaikan yang Sedang Dilakukan', icon: 'fa-screwdriver-wrench', desc: 'Transparansi penanganan fasilitas sarpras yang sedang dikerjakan oleh teknisi lapangan' },
+        lacak_map: { label: 'Peta Sebaran Kerusakan Sarpras Kampus', icon: 'fa-map-location-dot', desc: 'Pemantauan titik lokasi kerusakan kampus dengan fitur geofencing dan masking kawasan' },
+        lacak_latest: { label: 'Laporan Kerusakan Sarpras Terbaru', icon: 'fa-clock-rotate-left', desc: 'Daftar pengaduan sarana dan prasarana terkini yang dilaporkan oleh sivitas akademika' }
+    };
+    const lacakRows = lacakOrder.map((lid, idx, arr) => {
+        const b = (uCfg.blocks && uCfg.blocks[lid]) ? uCfg.blocks[lid] : {};
+        const meta = lacakDefaultMeta[lid] || { label: lid, icon: 'fa-cube', desc: '' };
+        const label = b.label || b.title || meta.label;
+        const desc = b.desc || meta.desc;
+        const icon = b.icon || meta.icon;
+        const enabled = b.enabled !== false;
+
+        return `
+            <div class="builder-block-row ${enabled ? '' : 'is-disabled'}">
+                <div style="display:flex; align-items:center; gap:12px; min-width:0; flex:1;">
+                    <span style="width:28px; height:28px; border-radius:8px; background:var(--gold-light); color:var(--gold); font-weight:800; font-size:12px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">${idx + 1}</span>
+                    <div class="kpi-box-icon icon-emerald" style="width:34px; height:34px; font-size:13px; flex-shrink:0;">
+                        <i class="fa-solid ${escapeHtml(icon)}"></i>
+                    </div>
+                    <div style="min-width:0;">
+                        <div style="font-size:13.5px; font-weight:800; color:var(--text-main);">${escapeHtml(label)}</div>
+                        <div style="font-size:12px; color:var(--text-muted);">${escapeHtml(desc)}</div>
+                    </div>
+                </div>
+                <div class="builder-row-actions">
+                    <button type="button" class="chart-icon-btn" onclick="builderMoveOrder('user_lacak', '${escapeHtml(lid)}', -1)" title="Geser ke Atas" ${idx === 0 ? 'disabled style="opacity:0.3;"' : ''}><i class="fa-solid fa-arrow-up"></i></button>
+                    <button type="button" class="chart-icon-btn" onclick="builderMoveOrder('user_lacak', '${escapeHtml(lid)}', 1)" title="Geser ke Bawah" ${idx === arr.length - 1 ? 'disabled style="opacity:0.3;"' : ''}><i class="fa-solid fa-arrow-down"></i></button>
+                    <button type="button" class="btn-toggle-switch ${enabled ? 'is-on' : 'is-off'}" onclick="builderToggleEnabled('user', '${escapeHtml(lid)}', false)" title="Klik untuk ${enabled ? 'Menonaktifkan (OFF)' : 'Mengaktifkan (ON)'} sub-bagian ini">
+                        <span class="switch-indicator"></span>
+                        <span>${enabled ? 'ON (Aktif)' : 'OFF (Nonaktif)'}</span>
+                    </button>
                 </div>
             </div>
         `;
@@ -6897,8 +8509,9 @@ function buildUserStudioHtml(uCfg) {
                 </div>
                 <div class="builder-row-actions">
                     <button type="button" class="btn btn-secondary" style="min-height:30px; padding:4px 10px; font-size:11.5px;" onclick="openBuilderEditModal('topbar', 'user')"><i class="fa-solid fa-pen"></i> Edit</button>
-                    <button type="button" class="btn btn-secondary" style="min-height:30px; padding:4px 10px; font-size:11.5px; color:${uCfg.showTopBar ? '#ef4444' : '#10b981'};" onclick="builderToggleTopBar('user')">
-                        ${uCfg.showTopBar ? 'Sembunyikan' : 'Tampilkan'}
+                    <button type="button" class="btn-toggle-switch ${uCfg.showTopBar ? 'is-on' : 'is-off'}" onclick="builderToggleTopBar('user')" title="Aktif / Nonaktifkan Bar Kontak Atas">
+                        <span class="switch-indicator"></span>
+                        <span>${uCfg.showTopBar ? 'ON (Tampil)' : 'OFF (Sembunyi)'}</span>
                     </button>
                 </div>
             </div>
@@ -6935,6 +8548,16 @@ function buildUserStudioHtml(uCfg) {
             </div>
             <div class="builder-block-list">${tabRows}</div>
         </div>
+
+        <div class="glass-card" style="padding:20px 22px; margin-bottom:20px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+                <div>
+                    <h3 style="font-size:15.5px; font-weight:800; margin:0;"><i class="fa-solid fa-magnifying-glass-location" style="color:var(--gold);"></i> D. Kelola Sub-Bagian Tab Lacak Status Tiket</h3>
+                    <span style="font-size:12px; color:var(--text-muted);">Atur tata letak, urutan vertikal, serta aktif / nonaktifkan komponen di dalam halaman Lacak Status Tiket (Pencarian, Informasi Perbaikan Teknisi, Peta Sebaran, dan Laporan Terbaru).</span>
+                </div>
+            </div>
+            <div class="builder-block-list">${lacakRows}</div>
+        </div>
     `;
 }
 
@@ -6970,14 +8593,13 @@ function buildAdminStudioHtml(aCfg) {
                             <i class="fa-solid fa-pen"></i> Edit
                         </button>
                     ` : ''}
+                    <button type="button" class="btn-toggle-switch ${enabled ? 'is-on' : 'is-off'}" onclick="builderToggleEnabled('admin', '${escapeHtml(sid)}', ${isCustom})" title="Klik untuk ${enabled ? 'Menonaktifkan (OFF)' : 'Mengaktifkan (ON)'} seksi ini">
+                        <span class="switch-indicator"></span>
+                        <span>${enabled ? 'ON (Aktif)' : 'OFF (Nonaktif)'}</span>
+                    </button>
                     ${isCustom ? `
-                        <button type="button" class="btn btn-secondary" style="min-height:30px; padding:4px 10px; font-size:11.5px;" onclick="builderToggleEnabled('admin', '${escapeHtml(sid)}', true)">${enabled ? 'Aktif' : 'Nonaktif'}</button>
                         <button type="button" class="chart-icon-btn danger" onclick="builderDeleteCustomBlock('admin', '${escapeHtml(sid)}')" title="Hapus Permanen Widget Ini"><i class="fa-solid fa-trash-can"></i></button>
-                    ` : `
-                        <button type="button" class="btn btn-secondary" style="min-height:30px; padding:4px 10px; font-size:11.5px; color:${enabled ? '#ef4444' : '#10b981'};" onclick="builderToggleEnabled('admin', '${escapeHtml(sid)}', false)">
-                            ${enabled ? 'Hapus dari Dashboard' : 'Pulihkan Seksi'}
-                        </button>
-                    `}
+                    ` : ''}
                 </div>
             </div>
         `;
@@ -7010,8 +8632,9 @@ function buildAdminStudioHtml(aCfg) {
                 </div>
                 <div class="builder-row-actions">
                     <button type="button" class="btn btn-secondary" style="min-height:30px; padding:4px 10px; font-size:11.5px;" onclick="openBuilderEditModal('admin_header', 'admin')"><i class="fa-solid fa-pen"></i> Edit Judul Header</button>
-                    <button type="button" class="btn btn-secondary" style="min-height:30px; padding:4px 10px; font-size:11.5px; color:${aCfg.header.enabled !== false ? '#ef4444' : '#10b981'};" onclick="builderToggleAdminHeader()">
-                        ${aCfg.header.enabled !== false ? 'Sembunyikan' : 'Tampilkan'}
+                    <button type="button" class="btn-toggle-switch ${aCfg.header.enabled !== false ? 'is-on' : 'is-off'}" onclick="builderToggleAdminHeader()" title="Aktif / Nonaktifkan Header Dashboard">
+                        <span class="switch-indicator"></span>
+                        <span>${aCfg.header.enabled !== false ? 'ON (Tampil)' : 'OFF (Sembunyi)'}</span>
                     </button>
                 </div>
             </div>
@@ -7084,6 +8707,7 @@ function builderMoveOrder(listType, itemId, dir) {
     if (listType === 'login_hero') arr = cfg.login.heroOrder;
     else if (listType === 'user_page') arr = cfg.user.pageOrder;
     else if (listType === 'user_tabs') arr = cfg.user.tabOrder;
+    else if (listType === 'user_lacak') arr = cfg.user.lacakOrder = cfg.user.lacakOrder || ['lacak_search', 'lacak_repairs', 'lacak_map', 'lacak_latest'];
     else if (listType === 'admin_sec') arr = cfg.admin.sectionOrder;
     if (!Array.isArray(arr)) return;
 
@@ -7096,6 +8720,55 @@ function builderMoveOrder(listType, itemId, dir) {
     arr[targetIdx] = tmp;
 
     commitBuilderCfg(cfg, 'Urutan tata letak seksi berhasil digeser!', `Menggeser urutan komponen ${itemId} pada ${listType}`);
+}
+
+window.moveDashboardSection = function (secId, dir) {
+    if (!ensureSuperAdminForBuilder()) return;
+    builderMoveOrder('admin_sec', secId, dir);
+    if (typeof adminOverviewMapInstance !== 'undefined' && adminOverviewMapInstance) {
+        setTimeout(() => {
+            try {
+                adminOverviewMapInstance.invalidateSize();
+            } catch (e) { }
+        }, 200);
+    }
+};
+
+window.toggleDashboardSectionQuick = function (secId) {
+    if (!ensureSuperAdminForBuilder()) return;
+    const cfg = getBuilderCfg();
+    if (!cfg.admin.blocks) cfg.admin.blocks = {};
+    if (!cfg.admin.blocks[secId]) cfg.admin.blocks[secId] = { id: secId, enabled: true };
+    const b = cfg.admin.blocks[secId];
+    b.enabled = !(b.enabled !== false);
+    const secNames = {
+        admin_map: 'Peta GIS Radar',
+        admin_kpi: 'Kartu KPI',
+        admin_table: 'Tabel Laporan Kerusakan',
+        admin_charts: 'Pusat Analitik & Grafik'
+    };
+    const name = secNames[secId] || secId;
+    const stateStr = b.enabled ? 'diaktifkan (ON)' : 'dinonaktifkan (OFF)';
+    commitBuilderCfg(cfg, `Bagian ${name} ${stateStr}!`, `Mengubah status visibilitas seksi ${secId} ke ${stateStr}`);
+};
+
+window.restoreAllDashboardSections = function () {
+    if (!ensureSuperAdminForBuilder()) return;
+    const cfg = getBuilderCfg();
+    if (!cfg.admin.blocks) cfg.admin.blocks = {};
+    ['admin_map', 'admin_kpi', 'admin_table', 'admin_charts'].forEach(sid => {
+        if (!cfg.admin.blocks[sid]) cfg.admin.blocks[sid] = { id: sid, enabled: true };
+        cfg.admin.blocks[sid].enabled = true;
+    });
+    commitBuilderCfg(cfg, 'Seluruh bagian dashboard berhasil diaktifkan kembali (ON)!', 'Mengaktifkan kembali seluruh seksi dashboard admin');
+};
+
+function builderTogglePresetDemo() {
+    if (!ensureSuperAdminForBuilder()) return;
+    const cfg = getBuilderCfg();
+    if (!cfg.login.loginBox) cfg.login.loginBox = {};
+    cfg.login.loginBox.showPresetDemo = !(cfg.login.loginBox.showPresetDemo !== false);
+    commitBuilderCfg(cfg, 'Status kotak akun demo login diperbarui!', 'Mengubah visibilitas tombol akun demo login');
 }
 
 function builderMoveLoginFeature(idx, dir) {
@@ -7136,7 +8809,11 @@ function builderToggleEnabled(pageKey, blockId, isCustom) {
     if (isCustom) {
         const cb = (cfg[pageKey].customBlocks || []).find(c => c.id === blockId);
         if (cb) cb.enabled = !(cb.enabled !== false);
-    } else if (cfg[pageKey].blocks && cfg[pageKey].blocks[blockId]) {
+    } else {
+        if (!cfg[pageKey].blocks) cfg[pageKey].blocks = {};
+        if (!cfg[pageKey].blocks[blockId]) {
+            cfg[pageKey].blocks[blockId] = { id: blockId, enabled: true };
+        }
         const b = cfg[pageKey].blocks[blockId];
         b.enabled = !(b.enabled !== false);
     }
@@ -7541,6 +9218,28 @@ function submitBuilderEditorForm(e) {
     closeBuilderEditorModal();
     commitBuilderCfg(cfg, 'Perubahan berhasil disimpan & aktif di halaman!', `Menyimpan pembaruan komponen (${mode}) pada halaman ${currentBuilderPageKey}`);
 }
+
+// Keyboard Shortcuts: Ctrl+Z (Undo) dan Ctrl+Y / Ctrl+Shift+Z (Redo) saat di view Geofence
+document.addEventListener('keydown', (e) => {
+    const geofenceView = document.getElementById('viewGeofenceManagement');
+    if (geofenceView && !geofenceView.classList.contains('hidden') && geofenceView.style.display !== 'none') {
+        const activeTag = (document.activeElement?.tagName || '').toLowerCase();
+        if (activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select') return;
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+            if (e.shiftKey) {
+                e.preventDefault();
+                redoGeofenceChange();
+            } else {
+                e.preventDefault();
+                undoGeofenceChange();
+            }
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+            e.preventDefault();
+            redoGeofenceChange();
+        }
+    }
+});
 
 
 

@@ -203,19 +203,42 @@ const DEFAULT_CAMPUS_ZONES = [
     }
 ];
 
+function normalizeCampusZones(zones) {
+    if (!Array.isArray(zones) || zones.length === 0) return JSON.parse(JSON.stringify(DEFAULT_CAMPUS_ZONES));
+    return zones.map((z, idx) => {
+        let poly = z.polygon || z.coordinates;
+        if (!poly && typeof z.polygon_coordinates === 'string') {
+            try { poly = JSON.parse(z.polygon_coordinates); } catch (e) { }
+        }
+        if (!Array.isArray(poly) || poly.length <= 4) {
+            const fallback = DEFAULT_CAMPUS_ZONES.find(d => d.id === z.id || d.id === z.key_code || d.id === z.key);
+            poly = fallback ? fallback.polygon : (DEFAULT_CAMPUS_ZONES[idx % DEFAULT_CAMPUS_ZONES.length]?.polygon || DEFAULT_CAMPUS_ZONES[0].polygon);
+        }
+        const zoneId = z.key_code || z.key || z.id || ('zone_' + (idx + 1));
+        return {
+            ...z,
+            id: zoneId,
+            key: zoneId,
+            key_code: zoneId,
+            polygon: poly,
+            coordinates: poly
+        };
+    });
+}
+
 function loadCampusZones() {
     const raw = localStorage.getItem(STORAGE_ZONES_KEY);
     if (raw) {
         try {
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed) && parsed.length > 0) {
-                return parsed;
+                return normalizeCampusZones(parsed);
             }
-        } catch(e) {
+        } catch (e) {
             console.error('Gagal membaca geofencing tersimpan', e);
         }
     }
-    return JSON.parse(JSON.stringify(DEFAULT_CAMPUS_ZONES));
+    return normalizeCampusZones(DEFAULT_CAMPUS_ZONES);
 }
 
 let CAMPUS_ZONES = loadCampusZones();
@@ -551,100 +574,96 @@ function initUserCategories() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    checkUserAuth();
-    initTheme();
-    applyUserPortalContent();
-    initUserCategories();
-    syncUserMasterDataFromApi();
-    checkServerHealthStatus(false);
-    loadReports().then(() => {
-        updateMyReportsBadge();
-        updateUserKPIs();
-        checkUserReportQuota();
-        handleUrlTrackingParam();
-    });
-    initMapPicker();
-    initDropzoneHandlers();
-    initInactivityMonitor('../index.html');
+    try { checkUserAuth(); } catch (e) { console.error('checkUserAuth error:', e); }
+    try { initTheme(); } catch (e) { console.error('initTheme error:', e); }
+    try { applyUserPortalContent(); } catch (e) { console.error('applyUserPortalContent error:', e); }
+    try { initUserCategories(); } catch (e) { console.error('initUserCategories error:', e); }
+    try { syncUserMasterDataFromApi(); } catch (e) { console.error('syncUserMasterDataFromApi error:', e); }
+    try { checkServerHealthStatus(false); } catch (e) { console.error('checkServerHealthStatus error:', e); }
+    try {
+        loadReports().then(() => {
+            try { updateMyReportsBadge(); } catch (e) { }
+            try { updateUserKPIs(); } catch (e) { }
+            try { checkUserReportQuota(); } catch (e) { }
+            try { handleUrlTrackingParam(); } catch (e) { }
+            try { checkUserReportProgressUpdates(); } catch (e) { console.error('checkUserReportProgressUpdates error:', e); }
+            try { initLacakSectionWidgets(); } catch (e) { }
+        });
+    } catch (e) { console.error('loadReports error:', e); }
+    try { initMapPicker(); } catch (e) { console.error('initMapPicker error:', e); }
+    try { initDropzoneHandlers(); } catch (e) { console.error('initDropzoneHandlers error:', e); }
+    try { initInactivityMonitor('../index.html'); } catch (e) { console.error('initInactivityMonitor error:', e); }
 });
 
-async function checkServerHealthStatus(isManualClick = false) {
-    const badge = document.getElementById('userServerBadge');
-    if (!badge) return;
-    const dot = badge.querySelector('.badge-dot');
-    const txt = badge.querySelector('.badge-text');
-
-    if (!isManualClick) {
-        if (dot) dot.style.background = '#94a3b8';
-        if (txt) txt.innerText = 'Cek Server...';
+function showDatabaseDisconnectWarning(containerSelector) {
+    if (document.getElementById('dbDisconnectAlertBanner')) return;
+    const banner = document.createElement('div');
+    banner.id = 'dbDisconnectAlertBanner';
+    banner.style.cssText = 'background:linear-gradient(135deg, rgba(185, 28, 28, 0.95), rgba(153, 27, 27, 0.95)); border:1.5px solid #ef4444; border-radius:12px; padding:12px 18px; margin:12px 0 18px 0; display:flex; align-items:center; justify-content:space-between; gap:16px; box-shadow:0 8px 24px rgba(0,0,0,0.38); color:#ffffff; z-index:999; animation:fadeIn 0.3s ease;';
+    banner.innerHTML = `
+        <div style="display:flex; align-items:center; gap:12px; font-size:13px; line-height:1.4;">
+            <i class="fa-solid fa-triangle-exclamation" style="font-size:22px; color:#fca5a5; flex-shrink:0;"></i>
+            <div>
+                <strong style="font-size:13.5px; display:block; margin-bottom:2px;">Koneksi Server Terputus!</strong>
+                <span>Sistem tidak dapat terhubung ke server backend atau basis data. Mohon muat ulang (refresh) halaman.</span>
+            </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px; flex-shrink:0;">
+            <button type="button" onclick="window.location.reload()" style="background:#ffffff; color:#991b1b; border:none; padding:7px 16px; border-radius:8px; font-weight:800; font-size:12px; cursor:pointer; display:flex; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(0,0,0,0.2);">
+                <i class="fa-solid fa-rotate-right"></i> Segarkan Halaman
+            </button>
+            <button type="button" onclick="document.getElementById('dbDisconnectAlertBanner')?.remove()" title="Tutup pemberitahuan" style="background:rgba(255,255,255,0.2); color:#ffffff; border:none; padding:7px 10px; border-radius:8px; cursor:pointer; font-size:12px;">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+    `;
+    const target = document.querySelector(containerSelector) || document.body;
+    if (target === document.body) {
+        document.body.insertBefore(banner, document.body.firstChild);
+    } else {
+        target.insertBefore(banner, target.firstChild);
     }
+}
 
+function hideDatabaseDisconnectWarning() {
+    const banner = document.getElementById('dbDisconnectAlertBanner');
+    if (banner) banner.remove();
+}
+
+async function checkServerHealthStatus(isManualClick = false) {
     try {
         const res = await fetch('../api/health.php').catch(() => fetch('../api/index.php?resource=health'));
         if (res && res.ok) {
             const data = await res.json();
             if (data && data.database && data.database.status === 'connected') {
-                badge.style.background = 'rgba(34, 197, 94, 0.12)';
-                badge.style.borderColor = 'rgba(34, 197, 94, 0.35)';
-                badge.style.color = '#22c55e';
-                if (dot) dot.style.background = '#22c55e';
-                if (txt) txt.innerText = 'MySQL Terhubung';
-                badge.title = `MySQL Online (${data.database.counts.reports || 0} Laporan). Klik untuk detail diagnosa.`;
-
-                if (isManualClick && typeof Swal !== 'undefined') {
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Koneksi Backend MySQL Aktif',
-                        html: `
-                            <div style="font-size:13px; line-height:1.6; text-align:left; color:#1e293b;">
-                                <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:10px; margin-bottom:12px;">
-                                    <strong>Status:</strong> Terhubung ke database <code>${data.database.database}</code> di <code>${data.database.host}</code>.<br>
-                                    <strong>Versi PHP:</strong> ${data.environment.php_version} (${data.environment.os})<br>
-                                    <strong>Penyimpanan Berkas:</strong> ${data.storage.uploads_writable ? 'Aktif (Dapat Ditulis)' : 'Terbatas'}
-                                </div>
-                                <table style="width:100%; font-size:12px; border-collapse:collapse;">
-                                    <tr style="border-bottom:1px solid #e2e8f0;"><td style="padding:4px 0;">Total Laporan Tersimpan:</td><td style="font-weight:700; text-align:right;">${data.database.counts.reports || 0}</td></tr>
-                                    <tr style="border-bottom:1px solid #e2e8f0;"><td style="padding:4px 0;">Akun Personil Staff:</td><td style="font-weight:700; text-align:right;">${data.database.counts.staff_accounts || 0}</td></tr>
-                                    <tr style="border-bottom:1px solid #e2e8f0;"><td style="padding:4px 0;">Zona Kawasan Geofence:</td><td style="font-weight:700; text-align:right;">${data.database.counts.campus_zones || 0}</td></tr>
-                                    <tr><td style="padding:4px 0;">Kategori Fasilitas:</td><td style="font-weight:700; text-align:right;">${data.database.counts.categories || 0}</td></tr>
-                                </table>
-                            </div>
-                        `,
-                        confirmButtonText: 'Tutup Diagnosa',
-                        confirmButtonColor: '#005a36'
-                    });
-                }
+                hideDatabaseDisconnectWarning();
                 return;
             }
         }
         throw new Error('Database server not connected');
     } catch (e) {
-        badge.style.background = 'rgba(245, 158, 11, 0.12)';
-        badge.style.borderColor = 'rgba(245, 158, 11, 0.35)';
-        badge.style.color = '#f59e0b';
-        if (dot) dot.style.background = '#f59e0b';
-        if (txt) txt.innerText = 'Mode Offline (PWA)';
-        badge.title = 'Server MySQL lokal belum aktif. Aplikasi menggunakan penyimpanan lokal browser (localStorage). Klik untuk panduan.';
+        showDatabaseDisconnectWarning('#userWorkspaceWrapper');
 
-        if (isManualClick && typeof Swal !== 'undefined') {
+        if (typeof Swal !== 'undefined' && !window._userServerDisconnectAlertShown) {
+            window._userServerDisconnectAlertShown = true;
             Swal.fire({
-                icon: 'info',
-                title: 'Mode Offline (PWA Aktif)',
+                icon: 'error',
+                title: 'Gagal Menghubungkan ke Server',
                 html: `
-                    <div style="font-size:13px; line-height:1.6; text-align:left; color:#1e293b;">
-                        <p style="margin-bottom:8px;">Aplikasi saat ini berjalan dalam <strong>Mode Offline Mandiri (Progressive Web App)</strong> menggunakan penyimpanan lokal peramban (<code>localStorage</code>).</p>
-                        <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:10px; margin-bottom:10px; font-size:12px;">
-                            <strong>Untuk Mengaktifkan Database MySQL:</strong>
-                            <ol style="margin:6px 0 0 16px; padding:0;">
-                                <li>Buka Laragon / XAMPP lalu klik <strong>Start All</strong>.</li>
-                                <li>Pastikan database <code>db_simpel_uinssc</code> telah dibuat.</li>
-                                <li>Jalankan skrip instalasi otomatis: <a href="../api/install.php" target="_blank" style="color:#005a36; font-weight:700;">api/install.php</a></li>
-                            </ol>
-                        </div>
+                    <div style="font-size:13.5px; line-height:1.6; text-align:center; color:#1e293b;">
+                        <p style="margin-bottom:8px;">Aplikasi tidak dapat terhubung ke server backend atau basis data.</p>
+                        <span style="font-size:12px; color:#64748b;">Silakan periksa koneksi internet Anda lalu klik tombol di bawah untuk menyegarkan halaman.</span>
                     </div>
                 `,
-                confirmButtonText: 'Mengerti',
-                confirmButtonColor: '#005a36'
+                confirmButtonText: '<i class="fa-solid fa-rotate-right"></i> Segarkan Halaman',
+                confirmButtonColor: '#005a36',
+                showCancelButton: true,
+                cancelButtonText: 'Tutup',
+                allowOutsideClick: false
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    window.location.reload();
+                }
             });
         }
     }
@@ -661,7 +680,7 @@ async function syncUserMasterDataFromApi() {
                 initUserCategories();
             }
         }
-    } catch(e) {}
+    } catch (e) { }
 
     // 2. Ambil Geofence Polygon Terkini dari MySQL
     try {
@@ -669,11 +688,15 @@ async function syncUserMasterDataFromApi() {
         if (zonesRes && zonesRes.ok) {
             const zonesJson = await zonesRes.json();
             if (zonesJson && zonesJson.status === 'success' && Array.isArray(zonesJson.data) && zonesJson.data.length > 0) {
-                CAMPUS_ZONES = zonesJson.data;
+                CAMPUS_ZONES = normalizeCampusZones(zonesJson.data);
                 localStorage.setItem(STORAGE_ZONES_KEY, JSON.stringify(CAMPUS_ZONES));
+                if (mapPickerInstance && isMaskEnabled) {
+                    buildCampusZoneGroup();
+                    applyCampusMask(mapPickerInstance);
+                }
             }
         }
-    } catch(e) {}
+    } catch (e) { }
 }
 
 window.addEventListener('storage', (e) => {
@@ -756,6 +779,49 @@ function checkUserAuth() {
     updateLastActivityTimestamp();
     try {
         const sess = JSON.parse(sessionRaw);
+
+        // Proteksi SOC & Mode Perbaikan untuk Pengguna / Mahasiswa (Live Server Verification & Polling)
+        if (sess.role !== 'superadmin') {
+            const verifyUserSecurityStatus = async () => {
+                try {
+                    const settingsUrl = window.location.pathname.includes('/pages/') ? '../api/settings.php' : 'api/settings.php';
+
+                    // 1. Cek Mode Perbaikan Server Langsung ke API
+                    const mRes = await fetch(`${settingsUrl}?key=SIMPEL_MAINTENANCE_MODE&_t=${Date.now()}`).catch(() => null);
+                    if (mRes && mRes.ok) {
+                        const mJson = await mRes.json();
+                        if (mJson && mJson.status === 'success' && mJson.data && mJson.data.active) {
+                            localStorage.setItem('SIMPEL_MAINTENANCE_MODE', JSON.stringify(mJson.data));
+                            localStorage.removeItem('SIMPEL_AUTH_SESSION');
+                            window.location.href = '../index.html?reason=maintenance';
+                            return;
+                        }
+                    }
+
+                    // 2. Cek Pemutusan Sesi Paksa (Force Logout All)
+                    const rRes = await fetch(`${settingsUrl}?key=SIMPEL_REVOKE_SESSIONS_BEFORE&_t=${Date.now()}`).catch(() => null);
+                    if (rRes && rRes.ok) {
+                        const rJson = await rRes.json();
+                        if (rJson && rJson.status === 'success' && rJson.data) {
+                            const revokeTimestamp = parseInt(rJson.data.timestamp || '0', 10);
+                            const loginTime = parseInt(sess.loginTimestamp || '0', 10);
+                            if (revokeTimestamp > 0 && loginTime < revokeTimestamp) {
+                                localStorage.setItem('SIMPEL_REVOKE_SESSIONS_BEFORE', revokeTimestamp.toString());
+                                localStorage.removeItem('SIMPEL_AUTH_SESSION');
+                                window.location.href = '../index.html?reason=soc_purge';
+                                return;
+                            }
+                        }
+                    }
+                } catch (e) { }
+            };
+
+            // Jalankan segera dan pasang polling berkala setiap 5 detik
+            verifyUserSecurityStatus();
+            if (!window.__userSecInterval) {
+                window.__userSecInterval = setInterval(verifyUserSecurityStatus, 5000);
+            }
+        }
         const el = document.getElementById('userBadgeName');
         const displayName = sess.name || sess.username || 'Civitas UINSSC';
         const isMitra = (sess.role === 'mitra');
@@ -764,7 +830,7 @@ function checkUserAuth() {
         // Otomatis bersihkan foto wajah eksternal lama ke avatar dummy tanpa wajah resmi
         if (sess.foto && (String(sess.foto).includes('photo-1539571696357-5a69c17a67c6') || String(sess.foto).includes('avatar_dummy'))) {
             sess.foto = '../assets/img/avatar_dummy.svg';
-            try { localStorage.setItem('SIMPEL_AUTH_SESSION', JSON.stringify(sess)); } catch (e) {}
+            try { localStorage.setItem('SIMPEL_AUTH_SESSION', JSON.stringify(sess)); } catch (e) { }
         }
 
         // Tampilkan foto profil di navbar jika tersedia (atau Avatar Dummy Tanpa Wajah UINSSC)
@@ -773,7 +839,7 @@ function checkUserAuth() {
         if (navPhoto) {
             const avatarUrl = resolveUserAvatar(sess.foto, displayName);
             navPhoto.src = avatarUrl;
-            navPhoto.onerror = function() {
+            navPhoto.onerror = function () {
                 this.onerror = null;
                 this.src = '../assets/img/avatar_dummy.svg';
             };
@@ -835,6 +901,49 @@ function prefillPelaporDataFromSession() {
     }
     try {
         const sess = JSON.parse(sessionRaw);
+
+        // Proteksi SOC & Mode Perbaikan untuk Pengguna / Mahasiswa (Live Server Verification & Polling)
+        if (sess.role !== 'superadmin') {
+            const verifyUserSecurityStatus = async () => {
+                try {
+                    const settingsUrl = window.location.pathname.includes('/pages/') ? '../api/settings.php' : 'api/settings.php';
+
+                    // 1. Cek Mode Perbaikan Server Langsung ke API
+                    const mRes = await fetch(`${settingsUrl}?key=SIMPEL_MAINTENANCE_MODE&_t=${Date.now()}`).catch(() => null);
+                    if (mRes && mRes.ok) {
+                        const mJson = await mRes.json();
+                        if (mJson && mJson.status === 'success' && mJson.data && mJson.data.active) {
+                            localStorage.setItem('SIMPEL_MAINTENANCE_MODE', JSON.stringify(mJson.data));
+                            localStorage.removeItem('SIMPEL_AUTH_SESSION');
+                            window.location.href = '../index.html?reason=maintenance';
+                            return;
+                        }
+                    }
+
+                    // 2. Cek Pemutusan Sesi Paksa (Force Logout All)
+                    const rRes = await fetch(`${settingsUrl}?key=SIMPEL_REVOKE_SESSIONS_BEFORE&_t=${Date.now()}`).catch(() => null);
+                    if (rRes && rRes.ok) {
+                        const rJson = await rRes.json();
+                        if (rJson && rJson.status === 'success' && rJson.data) {
+                            const revokeTimestamp = parseInt(rJson.data.timestamp || '0', 10);
+                            const loginTime = parseInt(sess.loginTimestamp || '0', 10);
+                            if (revokeTimestamp > 0 && loginTime < revokeTimestamp) {
+                                localStorage.setItem('SIMPEL_REVOKE_SESSIONS_BEFORE', revokeTimestamp.toString());
+                                localStorage.removeItem('SIMPEL_AUTH_SESSION');
+                                window.location.href = '../index.html?reason=soc_purge';
+                                return;
+                            }
+                        }
+                    }
+                } catch (e) { }
+            };
+
+            // Jalankan segera dan pasang polling berkala setiap 5 detik
+            verifyUserSecurityStatus();
+            if (!window.__userSecInterval) {
+                window.__userSecInterval = setInterval(verifyUserSecurityStatus, 5000);
+            }
+        }
         const isMitra = (sess.role === 'mitra');
         const namaInput = document.getElementById('namaPelapor');
         const nimInput = document.getElementById('nimNip');
@@ -917,7 +1026,7 @@ function prefillPelaporDataFromSession() {
             if (ssoPhotoImg) {
                 const ssoAvatarUrl = resolveUserAvatar(sess.foto, sess.name || 'Civitas');
                 ssoPhotoImg.src = ssoAvatarUrl;
-                ssoPhotoImg.onerror = function() {
+                ssoPhotoImg.onerror = function () {
                     this.onerror = null;
                     this.src = '../assets/img/avatar_dummy.svg';
                 };
@@ -943,7 +1052,7 @@ function prefillPelaporDataFromSession() {
             if (ssoEmailFakDetail) {
                 const fakText = sess.fakultas ? escapeHtml(sess.fakultas) : 'Fakultas Ilmu Tarbiyah & Keguruan';
                 const emailText = sess.email ? escapeHtml(sess.email) : (sess.username ? (sess.username + '@uinssc.ac.id') : 'ahmad.rizki@uinssc.ac.id');
-                ssoEmailFakDetail.innerHTML = 
+                ssoEmailFakDetail.innerHTML =
                     '<div class="sso-info-sub"><i class="fa-solid fa-building-columns" style="color:var(--gold); margin-right:6px;"></i> <span>' + fakText + '</span></div>' +
                     '<div class="sso-info-sub"><i class="fa-solid fa-envelope" style="color:#38bdf8; margin-right:6px;"></i> <span>' + emailText + '</span></div>';
             }
@@ -968,41 +1077,56 @@ function toggleTheme() {
 }
 
 function handleLogout() {
-    if (typeof Swal !== 'undefined') {
-        Swal.fire({
-            title: 'Konfirmasi Keluar',
-            text: 'Apakah Anda yakin ingin keluar dari akun SIMPEL UINSSC?',
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonColor: '#005a36',
-            cancelButtonColor: '#64748b',
-            confirmButtonText: '<i class="fa-solid fa-right-from-bracket"></i> Ya, Keluar',
-            cancelButtonText: 'Batal',
-            reverseButtons: true
-        }).then((result) => {
-            if (result.isConfirmed) {
-                localStorage.removeItem('SIMPEL_AUTH_SESSION');
-                localStorage.removeItem(ACTIVITY_STORAGE_KEY);
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Sampai Jumpa!',
-                    text: 'Sesi Anda telah diakhiri dengan aman.',
-                    timer: 1100,
-                    showConfirmButton: false
-                });
-                setTimeout(() => {
-                    window.location.href = '../index.html';
-                }, 1100);
-            }
-        });
-        return;
+    try {
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                title: 'Konfirmasi Keluar',
+                text: 'Apakah Anda yakin ingin keluar dari akun SIMPEL UINSSC?',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#005a36',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: '<i class="fa-solid fa-right-from-bracket"></i> Ya, Keluar',
+                cancelButtonText: 'Batal',
+                reverseButtons: true
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    executeUserLogout();
+                }
+            });
+            return;
+        }
+    } catch (e) {
+        console.warn('Swal error during logout:', e);
     }
-    showToast('Anda telah berhasil keluar dari sistem. Mengalihkan ke halaman login...', 'info');
-    localStorage.removeItem('SIMPEL_AUTH_SESSION');
-    localStorage.removeItem(ACTIVITY_STORAGE_KEY);
+
+    if (confirm('Apakah Anda yakin ingin keluar dari akun SIMPEL UINSSC?')) {
+        executeUserLogout();
+    }
+}
+
+function executeUserLogout() {
+    try {
+        localStorage.removeItem('SIMPEL_AUTH_SESSION');
+        localStorage.removeItem(ACTIVITY_STORAGE_KEY);
+        sessionStorage.clear();
+        fetch('../api/auth.php?action=logout', { method: 'POST' }).catch(() => { });
+    } catch (e) { }
+
+    if (typeof Swal !== 'undefined') {
+        try {
+            Swal.fire({
+                icon: 'success',
+                title: 'Sampai Jumpa!',
+                text: 'Sesi Anda telah diakhiri dengan aman.',
+                timer: 900,
+                showConfirmButton: false
+            });
+        } catch (e) { }
+    }
     setTimeout(() => {
         window.location.href = '../index.html';
-    }, 1200);
+    }, 900);
 }
 
 function updateThemeIcon(theme) {
@@ -1063,7 +1187,7 @@ async function saveReports() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(reportsData)
         }));
-    } catch(e) {
+    } catch (e) {
         console.info('Pemberitahuan: Gagal sync ke API Laragon MySQL (offline mode active).');
     }
 }
@@ -1085,9 +1209,81 @@ function isPointInSinglePolygon(point, vs) {
 // Memeriksa apakah titik berada di SALAH SATU zona kampus UINSSC
 function isInsideCampus(lat, lng) {
     if (isDrawModeActive) return true;
-    if (CAMPUS_ZONES.length === 0) return true;
+    if (!CAMPUS_ZONES || CAMPUS_ZONES.length === 0) return true;
     const pt = [parseFloat(lat), parseFloat(lng)];
-    return CAMPUS_ZONES.some(zone => isPointInSinglePolygon(pt, zone.polygon));
+    return CAMPUS_ZONES.some(zone => {
+        const polyCoords = zone.polygon || zone.coordinates;
+        return Array.isArray(polyCoords) && polyCoords.length >= 3 && isPointInSinglePolygon(pt, polyCoords);
+    });
+}
+
+// Menemukan objek zona kawasan kampus tempat titik koordinat berada
+function getCampusZoneForPoint(lat, lng) {
+    if (!CAMPUS_ZONES || CAMPUS_ZONES.length === 0) return null;
+    const pt = [parseFloat(lat), parseFloat(lng)];
+    for (let i = 0; i < CAMPUS_ZONES.length; i++) {
+        const zone = CAMPUS_ZONES[i];
+        const polyCoords = zone.polygon || zone.coordinates;
+        if (Array.isArray(polyCoords) && polyCoords.length >= 3 && isPointInSinglePolygon(pt, polyCoords)) {
+            return zone;
+        }
+    }
+    return null;
+}
+
+// Sinkronisasi otomatis dropdown Kawasan Kampus (select#gedung) saat titik koordinat dipilih di peta/GPS
+function autoSyncZoneToDropdown(zone) {
+    if (!zone) return;
+    const select = document.getElementById('gedung');
+    if (!select) return;
+
+    const targetId = (zone.id || zone.key_code || zone.key || '').toString().toLowerCase().trim();
+    const targetName = (zone.name || '').toString().toLowerCase().trim();
+
+    let matchedOption = null;
+    for (let i = 0; i < select.options.length; i++) {
+        const opt = select.options[i];
+        if (!opt.value) continue;
+        const optZone = (opt.getAttribute('data-zone') || '').toLowerCase().trim();
+        const optVal = (opt.value || '').toLowerCase().trim();
+        const optText = (opt.text || '').toLowerCase().trim();
+
+        if (targetId && optZone === targetId) {
+            matchedOption = opt;
+            break;
+        }
+        if (targetName && (optVal === targetName || optText === targetName || optVal.includes(targetName) || targetName.includes(optVal))) {
+            matchedOption = opt;
+            break;
+        }
+        if (targetName.includes('cyber') && (optVal.includes('cyber') || optZone.includes('cyber'))) {
+            matchedOption = opt;
+            break;
+        }
+        if (targetName.includes('saladara') && (optVal.includes('saladara') || optZone.includes('saladara'))) {
+            matchedOption = opt;
+            break;
+        }
+        if ((targetName.includes('sebrang') || targetName.includes('seberang')) && (optVal.includes('sebrang') || optVal.includes('seberang') || optZone.includes('seberang'))) {
+            matchedOption = opt;
+            break;
+        }
+        if ((targetName.includes('mahad') || targetName.includes('pasca')) && (optVal.includes('mahad') || optVal.includes('pasca') || optZone.includes('mahad'))) {
+            matchedOption = opt;
+            break;
+        }
+        if (targetName.includes('utama') && (optVal.includes('utama') || optZone.includes('utama'))) {
+            matchedOption = opt;
+            break;
+        }
+    }
+
+    if (matchedOption && select.value !== matchedOption.value) {
+        select.value = matchedOption.value;
+        if (typeof checkDuplicateWarning === 'function') {
+            checkDuplicateWarning();
+        }
+    }
 }
 
 // Leaflet Map Picker Initialization (Masked, Center of All Zones & Comfortable Zoom 16-19)
@@ -1095,82 +1291,74 @@ function initMapPicker() {
     const container = document.getElementById('mapPicker');
     if (!container || typeof L === 'undefined') return;
 
+    // Jika peta sudah aktif dan terpasang, cukup sesuaikan ukurannya (jangan di-reset/dihancurkan)
+    if (mapPickerInstance) {
+        try {
+            mapPickerInstance.invalidateSize();
+        } catch (e) { }
+        return;
+    }
+
     try {
-        if (mapPickerInstance) {
-            mapPickerInstance.remove();
+        // Bersihkan ID unik Leaflet lama pada kontainer DOM jika ada bekas inisialisasi parsial
+        if (container._leaflet_id) {
+            delete container._leaflet_id;
         }
 
-        // Feature Group untuk Menghitung Center & Bounds Seluruh 4 Zona Kampus
-        const polygonGroup = L.featureGroup();
-        CAMPUS_ZONES.forEach(z => {
-            const poly = L.polygon(z.polygon);
-            polygonGroup.addLayer(poly);
-        });
+        // Atur jalur ikon Leaflet lokal secara otomatis
+        if (L.Icon && L.Icon.Default) {
+            L.Icon.Default.imagePath = '../assets/vendor/leaflet/';
+        }
 
-        const combinedBounds = polygonGroup.getBounds();
-        const centerAll = combinedBounds.getCenter();
+        const zones = (Array.isArray(CAMPUS_ZONES) && CAMPUS_ZONES.length > 0) ? CAMPUS_ZONES : DEFAULT_CAMPUS_ZONES;
 
-        // Pin marker center tengah seluruh zona kampus (input koordinat tetap kosong sampai dipilih)
-        currentLat = centerAll.lat.toFixed(6);
-        currentLng = centerAll.lng.toFixed(6);
-
-        // Map Initialization (Bebas Pan & Zoom dengan tombol penuntun ke area kampus)
+        // 1. Inisialisasi Instance Peta Langsung ke ID 'mapPicker' dengan Smooth Panning & Inertia
         mapPickerInstance = L.map('mapPicker', {
-            center: [centerAll.lat, centerAll.lng],
+            center: [-6.735000, 108.533600],
             zoom: 16,
             minZoom: 2,
-            maxZoom: 22
+            maxZoom: 22,
+            dragging: true,
+            tap: false,
+            touchZoom: true,
+            scrollWheelZoom: true,
+            doubleClickZoom: true,
+            boxZoom: true,
+            keyboard: true,
+            inertia: true,
+            inertiaDeceleration: 3000,
+            inertiaMaxSpeed: 2500,
+            easeLinearity: 0.2
         });
 
-        // OpenStreetMap Layer
+        // 2. Tambahkan Tile Layer Peta Jalan OpenStreetMap
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             minZoom: 2,
             maxZoom: 22,
             maxNativeZoom: 19,
-            attribution: '&copy; OpenStreetMap & UINSSC'
+            attribution: '&copy; OpenStreetMap &amp; UINSSC'
         }).addTo(mapPickerInstance);
 
-        // 1. Render White Mask Overlay (Default Masking Putih)
-        const outerWorld = [
-            [85.0511, -179.99],
-            [85.0511, 179.99],
-            [-85.0511, 179.99],
-            [-85.0511, -179.99]
-        ];
-        const campusHoles = CAMPUS_ZONES.map(z => z.polygon);
-        const safeSvgRenderer = L.svg({ padding: 2.0 });
+        // 3. Siapkan Layer Polygon Kawasan Kampus (interactive: false agar drag peta lancar)
+        buildCampusZoneGroup();
+        if (campusZonesGroup) {
+            campusZonesGroup.addTo(mapPickerInstance);
+        }
+        const combinedBounds = (campusZonesGroup && campusZonesGroup.getLayers().length > 0) ? campusZonesGroup.getBounds() : null;
+        if (combinedBounds && combinedBounds.isValid()) {
+            mapPickerInstance.fitBounds(combinedBounds, { padding: [25, 25] });
+            const center = combinedBounds.getCenter();
+            currentLat = center.lat.toFixed(6);
+            currentLng = center.lng.toFixed(6);
+        } else {
+            currentLat = (-6.735000).toFixed(6);
+            currentLng = (108.533600).toFixed(6);
+        }
 
-        campusMaskPolygon = L.polygon([outerWorld, ...campusHoles], {
-            renderer: safeSvgRenderer,
-            color: '#c59235',
-            weight: 2.5,
-            dashArray: '5, 5',
-            fillColor: '#ffffff',
-            fillOpacity: 0.76,
-            interactive: false
-        }).addTo(mapPickerInstance);
-
-        // 2. Render Highlight Polygons untuk Setiap Zona Kampus
-        CAMPUS_ZONES.forEach(zone => {
-            const poly = L.polygon(zone.polygon, {
-                color: '#c59235',
-                weight: 2,
-                fillColor: '#005a36',
-                fillOpacity: 0.2
-            }).addTo(mapPickerInstance);
-
-            poly.bindTooltip(`<b>${zone.name}</b>`, { permanent: false, direction: 'center' });
-        });
-
-        // Auto Fit Bounds ke Seluruh Zona Kampus UINSSC saat pertama muat
-        mapPickerInstance.fitBounds(combinedBounds, { padding: [20, 20] });
-
-        // Marker Pin Titik Kerusakan TIDAK dimunculkan secara default (menunggu klik / GPS / pilih kawasan)
+        // 4. Marker Pin Titik Kerusakan & Event Interaktif Klik
         mapMarkerInstance = null;
 
-        // Map Click Event: Menempatkan / memindahkan marker ke titik klik secara presisi
         mapPickerInstance.on('click', function (e) {
-            // Abaikan jika klik berasal dari dalam popup atau kontrol/tombol
             if (e.originalEvent && e.originalEvent.target && e.originalEvent.target.closest('.leaflet-popup, .leaflet-control, button, a')) {
                 return;
             }
@@ -1185,6 +1373,11 @@ function initMapPicker() {
                 mapMarkerInstance.on('dragend', function () {
                     const pos = mapMarkerInstance.getLatLng();
                     updateCoordinatesDisplay(pos.lat, pos.lng, false);
+                    const matchedZone = getCampusZoneForPoint(pos.lat, pos.lng);
+                    if (matchedZone) {
+                        autoSyncZoneToDropdown(matchedZone);
+                        mapMarkerInstance.bindPopup(`<b>${escapeHtml(matchedZone.name)}</b><br>Kawasan terdeteksi otomatis. Geser pin jika perlu penyesuaian.`).openPopup();
+                    }
                 });
             } else {
                 mapMarkerInstance.setLatLng(e.latlng);
@@ -1206,15 +1399,49 @@ function initMapPicker() {
                     </div>
                 `).openPopup();
             } else {
-                mapMarkerInstance.bindPopup('<b>Titik Lokasi Kerusakan</b><br>Geser pin jika perlu menyesuaikan posisi presisi.').openPopup();
+                const matchedZone = getCampusZoneForPoint(e.latlng.lat, e.latlng.lng);
+                if (matchedZone) {
+                    autoSyncZoneToDropdown(matchedZone);
+                    mapMarkerInstance.bindPopup(`<b>${escapeHtml(matchedZone.name)}</b><br>Kawasan terdeteksi otomatis dari klik peta. Geser pin jika perlu penyesuaian.`).openPopup();
+                } else {
+                    mapMarkerInstance.bindPopup('<b>Titik Lokasi Kerusakan</b><br>Geser pin jika perlu menyesuaikan posisi presisi.').openPopup();
+                }
             }
 
             updateCoordinatesDisplay(e.latlng.lat, e.latlng.lng, false);
         });
+
+        // 5. Default Masking Layer Aktif Fokus Kampus
+        if (isMaskEnabled) {
+            applyCampusMask(mapPickerInstance);
+        }
+
+        // 6. Invalidate Size Berkala untuk Layar Ponsel & Desktop
+        [150, 400, 800, 1500].forEach(delay => {
+            setTimeout(() => {
+                if (mapPickerInstance) {
+                    mapPickerInstance.invalidateSize();
+                }
+            }, delay);
+        });
+
     } catch (err) {
         console.error('Error init map:', err);
     }
 }
+
+// Ekspos secara global untuk kompatibilitas site-builder dan window events
+window.initMapPicker = initMapPicker;
+
+window.addEventListener('load', () => {
+    setTimeout(() => {
+        if (!mapPickerInstance) {
+            initMapPicker();
+        } else {
+            mapPickerInstance.invalidateSize();
+        }
+    }, 200);
+});
 
 // Smart Map Camera Navigation saat pengguna memilih Kawasan / Gedung
 function handleGedungSelectChange() {
@@ -1225,9 +1452,10 @@ function handleGedungSelectChange() {
     const zoneId = selectedOpt ? selectedOpt.getAttribute('data-zone') : null;
 
     if (zoneId) {
-        const targetZone = CAMPUS_ZONES.find(z => z.id === zoneId);
-        if (targetZone) {
-            const poly = L.polygon(targetZone.polygon);
+        const targetZone = CAMPUS_ZONES.find(z => z.id === zoneId || z.key_code === zoneId || z.key === zoneId);
+        const polyCoords = targetZone ? (targetZone.polygon || targetZone.coordinates) : null;
+        if (polyCoords && polyCoords.length >= 3) {
+            const poly = L.polygon(polyCoords);
             const bounds = poly.getBounds();
             const center = bounds.getCenter();
 
@@ -1267,8 +1495,9 @@ function focusMapToCampus(event) {
     if (!mapPickerInstance || CAMPUS_ZONES.length === 0) return;
 
     // Ambil Kawasan Kampus Utama secara presisi
-    const mainCampusZone = CAMPUS_ZONES.find(z => z.id === 'kampus_utama') || CAMPUS_ZONES[0];
-    const mainPoly = L.polygon(mainCampusZone.polygon);
+    const mainCampusZone = CAMPUS_ZONES.find(z => z.id === 'kampus_utama' || z.key_code === 'kampus_utama') || CAMPUS_ZONES[0];
+    const polyCoords = (mainCampusZone && (mainCampusZone.polygon || mainCampusZone.coordinates)) || DEFAULT_CAMPUS_ZONES[0].polygon;
+    const mainPoly = L.polygon(polyCoords);
     const mainBounds = mainPoly.getBounds();
     const mainCenter = mainBounds.getCenter();
 
@@ -1284,6 +1513,11 @@ function focusMapToCampus(event) {
         mapMarkerInstance.on('dragend', function () {
             const pos = mapMarkerInstance.getLatLng();
             updateCoordinatesDisplay(pos.lat, pos.lng, false);
+            const matchedZone = getCampusZoneForPoint(pos.lat, pos.lng);
+            if (matchedZone) {
+                autoSyncZoneToDropdown(matchedZone);
+                mapMarkerInstance.bindPopup(`<b>${escapeHtml(matchedZone.name)}</b><br>Kawasan terdeteksi otomatis. Geser pin jika perlu penyesuaian.`).openPopup();
+            }
         });
     } else {
         mapMarkerInstance.setLatLng([mainCenter.lat, mainCenter.lng]);
@@ -1302,30 +1536,129 @@ function focusMapToCampus(event) {
 }
 
 let campusMaskPolygon = null;
-let isMaskEnabled = true;
+let campusZonesGroup = null;
+let isMaskEnabled = true; // Default: Masking aktif
+
+function buildCampusZoneGroup() {
+    if (campusZonesGroup && mapPickerInstance) {
+        try { mapPickerInstance.removeLayer(campusZonesGroup); } catch (e) { }
+    }
+    campusZonesGroup = L.featureGroup();
+    const zones = (Array.isArray(CAMPUS_ZONES) && CAMPUS_ZONES.length > 0) ? CAMPUS_ZONES : DEFAULT_CAMPUS_ZONES;
+    zones.forEach(zone => {
+        const polyCoords = zone.polygon || zone.coordinates;
+        if (Array.isArray(polyCoords) && polyCoords.length >= 3) {
+            const poly = L.polygon(polyCoords, {
+                color: zone.color || '#c59235',
+                weight: 2,
+                fillColor: '#005a36',
+                fillOpacity: 0.22,
+                interactive: false
+            });
+            campusZonesGroup.addLayer(poly);
+        }
+    });
+    return campusZonesGroup;
+}
+
+function buildCampusMaskLayer() {
+    const zones = (Array.isArray(CAMPUS_ZONES) && CAMPUS_ZONES.length > 0) ? CAMPUS_ZONES : DEFAULT_CAMPUS_ZONES;
+    const outerWorld = [
+        [85.0511, -179.99],
+        [85.0511, 179.99],
+        [-85.0511, 179.99],
+        [-85.0511, -179.99]
+    ];
+    const campusHoles = zones
+        .map(z => z.polygon || z.coordinates)
+        .filter(p => Array.isArray(p) && p.length >= 3);
+    const safeSvgRenderer = L.svg({ padding: 2.0 });
+
+    if (campusHoles.length > 0) {
+        return L.polygon([outerWorld, ...campusHoles], {
+            renderer: safeSvgRenderer,
+            color: '#c59235',
+            weight: 2.5,
+            dashArray: '5, 5',
+            fillColor: '#ffffff',
+            fillOpacity: 0.76,
+            interactive: false
+        });
+    }
+    return null;
+}
+
+function removeCampusMaskOnly(mapInstance) {
+    if (!mapInstance) return;
+    if (campusMaskPolygon) {
+        try { mapInstance.removeLayer(campusMaskPolygon); } catch (e) { }
+        campusMaskPolygon = null;
+    }
+    // Pastikan hanya masking putih luar kampus yang dibersihkan, geofence kawasan kampus tetap utuh
+    try {
+        mapInstance.eachLayer(layer => {
+            if (layer === mapMarkerInstance || layer === campusZonesGroup) return;
+            if (layer instanceof L.TileLayer || layer instanceof L.Marker) return;
+            if (layer && layer.options && layer.options.fillColor === '#ffffff' && (layer.options.fillOpacity > 0.5 || layer.options.dashArray === '5, 5')) {
+                try { mapInstance.removeLayer(layer); } catch (e) { }
+            }
+        });
+    } catch (e) { }
+}
+
+function applyCampusMask(mapInstance) {
+    if (!mapInstance) return;
+    removeCampusMaskOnly(mapInstance);
+
+    // 1. Pastikan batas geofence zona kawasan kampus selalu aktif dan tampil di peta
+    if (!campusZonesGroup) {
+        buildCampusZoneGroup();
+    }
+    if (campusZonesGroup && !mapInstance.hasLayer(campusZonesGroup)) {
+        try { campusZonesGroup.addTo(mapInstance); } catch (e) { }
+    }
+
+    // 2. Tambahkan masking putih di luar kawasan kampus
+    campusMaskPolygon = buildCampusMaskLayer();
+    if (campusMaskPolygon) {
+        try { campusMaskPolygon.addTo(mapInstance); } catch (e) { }
+    }
+
+    const btn = document.getElementById('toggleMaskBtn');
+    if (btn) {
+        btn.innerHTML = `<i class="fa-solid fa-eye-slash" style="color:var(--gold);"></i> Masking`;
+        btn.style.opacity = '1';
+    }
+}
 
 function toggleCampusMask() {
-    if (!mapPickerInstance || !campusMaskPolygon) return;
+    if (!mapPickerInstance) return;
     const btn = document.getElementById('toggleMaskBtn');
-    const container = document.getElementById('mapPicker');
+
     if (isMaskEnabled) {
-        mapPickerInstance.removeLayer(campusMaskPolygon);
+        // HANYA MATIKAN MASKING PUTIH DI LUAR KAMPUS, GEOFENCE KAWASAN KAMPUS TETAP DITAMPILKAN
+        removeCampusMaskOnly(mapPickerInstance);
+
+        // Pastikan layer geofence tetap melekat di peta
+        if (campusZonesGroup && !mapPickerInstance.hasLayer(campusZonesGroup)) {
+            try { campusZonesGroup.addTo(mapPickerInstance); } catch (e) { }
+        }
+
         isMaskEnabled = false;
-        if (container) container.style.background = '#ffffff';
         if (btn) {
             btn.innerHTML = `<i class="fa-solid fa-eye" style="color:var(--gold);"></i> Masking`;
-            btn.style.opacity = '0.75';
+            btn.style.opacity = '0.85';
         }
-        showToast('Masking dinonaktifkan (Peta penuh)', 'info');
+        showToast('Masking luar kampus dinonaktifkan (Geofence kawasan tetap aktif)', 'info');
     } else {
-        campusMaskPolygon.addTo(mapPickerInstance);
+        // HIDUPKAN KEMBALI MASKING FOKUS KAWASAN KAMPUS
         isMaskEnabled = true;
-        if (container) container.style.background = '#ffffff';
+        applyCampusMask(mapPickerInstance);
         if (btn) {
             btn.innerHTML = `<i class="fa-solid fa-eye-slash" style="color:var(--gold);"></i> Masking`;
             btn.style.opacity = '1';
         }
-        showToast('Masking fokus kampus diaktifkan', 'info');
+        showToast('Masking fokus kawasan kampus aktif', 'info');
     }
 }
 
@@ -1461,6 +1794,12 @@ function applyGeofenceState(inside, lat, lng, isGps = false) {
             currentLng = parseFloat(lng).toFixed(6);
             if (latInp) latInp.value = currentLat;
             if (lngInp) lngInp.value = currentLng;
+
+            // Sinkronisasi otomatis dropdown kawasan kampus saat koordinat valid berada di dalam kawasan
+            const matchedZone = getCampusZoneForPoint(currentLat, currentLng);
+            if (matchedZone) {
+                autoSyncZoneToDropdown(matchedZone);
+            }
         }
 
         // Pulihkan warna tombol GPS ke normal
@@ -1544,68 +1883,118 @@ function updateCoordinatesDisplay(lat, lng, isGps = false) {
 }
 
 function getCurrentGPSLocation() {
-    if (!navigator.geolocation) {
-        showToast('Browser Anda tidak mendukung Geolocation GPS', 'error');
-        return;
+    const btnGps = document.getElementById('btnGpsLocation');
+    if (btnGps) {
+        btnGps.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mendeteksi Lokasi...';
     }
+    showToast('Mendeteksi koordinat lokasi Anda...', 'info');
 
-    showToast('Mengambil lokasi presisi GPS...', 'info');
+    let hasResponded = false;
 
-    navigator.geolocation.getCurrentPosition(
-        (position) => {
-            const lat = position.coords.latitude;
-            const lng = position.coords.longitude;
-            const inside = isInsideCampus(lat, lng);
-            const btnGps = document.getElementById('btnGpsLocation');
+    // 1. Coba Hardware/Browser Geolocation API terlebih dahulu
+    if (navigator && navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                if (hasResponded) return;
+                hasResponded = true;
+                applyGpsCoordinates(pos.coords.latitude, pos.coords.longitude, 'Sensor GPS');
+            },
+            (err) => {
+                if (hasResponded) return;
+                console.warn('Sensor GPS browser ditolak atau belum aktif (Kode ' + err.code + '), menggunakan estimasi jaringan...', err);
+                fallbackIpLocation();
+            },
+            { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }
+        );
 
-            if (mapPickerInstance) {
-                mapPickerInstance.setView([lat, lng], 17);
-                if (!mapMarkerInstance) {
-                    mapMarkerInstance = L.marker([lat, lng], { draggable: true }).addTo(mapPickerInstance);
-                    mapMarkerInstance.on('dragend', function () {
-                        const pos = mapMarkerInstance.getLatLng();
-                        updateCoordinatesDisplay(pos.lat, pos.lng, false);
-                    });
-                } else {
-                    mapMarkerInstance.setLatLng([lat, lng]);
-                }
-
-                if (!inside) {
-                    if (btnGps) {
-                        btnGps.classList.add('btn-gps-error');
-                        btnGps.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> GPS Saya (Di Luar Kampus)';
-                    }
-                    mapMarkerInstance.bindPopup(`
-                        <div style="font-family:sans-serif; text-align:center; padding:6px 4px; min-width:180px;">
-                            <div style="color:#ef4444; font-weight:700; font-size:12px; margin-bottom:4px;">
-                                <i class="fa-solid fa-triangle-exclamation"></i> Di Luar Kawasan Kampus
-                            </div>
-                            <div style="font-size:11px; color:#475569; margin-bottom:6px;">
-                                Titik GPS Anda berada di luar area kampus UINSSC.
-                            </div>
-                            <button type="button" onclick="event.stopPropagation(); event.preventDefault(); focusMapToCampus(event);" onmousedown="event.stopPropagation();" style="background:#ef4444; color:#fff; border:none; padding:5px 12px; border-radius:6px; font-size:11px; font-weight:600; cursor:pointer;">
-                                <i class="fa-solid fa-building-flag"></i> Area Kampus
-                            </button>
-                        </div>
-                    `).openPopup();
-                } else {
-                    if (btnGps) {
-                        btnGps.classList.remove('btn-gps-error');
-                        btnGps.innerHTML = '<i class="fa-solid fa-location-crosshairs"></i> GPS Saya';
-                    }
-                    mapMarkerInstance.bindPopup('<b>Lokasi GPS Anda Terkunci (Dalam Kampus)!</b><br>Geser pin jika perlu disesuaikan.').openPopup();
-                    showToast('Lokasi presisi GPS terverifikasi di area kampus!', 'success');
-                }
+        // Timeout pengaman jika browser menggantung tanpa callback error
+        setTimeout(() => {
+            if (!hasResponded) {
+                console.warn('Sensor GPS waktu habis, beralih ke estimasi jaringan...');
+                fallbackIpLocation();
             }
+        }, 7500);
+    } else {
+        fallbackIpLocation();
+    }
+}
 
-            updateCoordinatesDisplay(lat, lng, true);
-        },
-        (error) => {
-            console.warn('GPS Error', error);
-            showToast('Gagal mengambil lokasi GPS. Silakan tentukan lokasi pada peta kampus.', 'error');
-        },
-        { enableHighAccuracy: true, timeout: 10000 }
-    );
+async function fallbackIpLocation() {
+    const btnGps = document.getElementById('btnGpsLocation');
+    try {
+        const res = await fetch('http://ip-api.com/json/?fields=status,message,country,regionName,city,lat,lon').catch(() => null);
+        if (res && res.ok) {
+            const data = await res.json();
+            if (data && data.status === 'success' && data.lat && data.lon) {
+                applyGpsCoordinates(data.lat, data.lon, `Jaringan Internet (${data.city || 'Lokal'})`);
+                return;
+            }
+        }
+    } catch (e) { }
+
+    // Jika sensor GPS ditolak dan estimasi IP juga tidak tersedia
+    if (btnGps) {
+        btnGps.innerHTML = '<i class="fa-solid fa-location-crosshairs"></i> GPS Saya';
+    }
+    showToast('Lokasi GPS tidak dapat diakses otomatis. Silakan klik atau geser pin langsung pada peta kawasan gedung.', 'warning');
+}
+
+function applyGpsCoordinates(lat, lng, sourceName = 'GPS') {
+    const btnGps = document.getElementById('btnGpsLocation');
+    const inside = isInsideCampus(lat, lng);
+
+    if (mapPickerInstance) {
+        mapPickerInstance.setView([lat, lng], 17);
+        if (!mapMarkerInstance) {
+            mapMarkerInstance = L.marker([lat, lng], { draggable: true }).addTo(mapPickerInstance);
+            mapMarkerInstance.on('dragend', function () {
+                const pos = mapMarkerInstance.getLatLng();
+                updateCoordinatesDisplay(pos.lat, pos.lng, false);
+                const matchedZone = getCampusZoneForPoint(pos.lat, pos.lng);
+                if (matchedZone) {
+                    autoSyncZoneToDropdown(matchedZone);
+                    mapMarkerInstance.bindPopup(`<b>${escapeHtml(matchedZone.name)}</b><br>Kawasan terdeteksi otomatis. Geser pin jika perlu penyesuaian.`).openPopup();
+                }
+            });
+        } else {
+            mapMarkerInstance.setLatLng([lat, lng]);
+        }
+
+        if (!inside) {
+            if (btnGps) {
+                btnGps.classList.add('btn-gps-error');
+                btnGps.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> GPS (Di Luar Kampus)';
+            }
+            mapMarkerInstance.bindPopup(`
+                <div style="font-family:sans-serif; text-align:center; padding:6px 4px; min-width:210px;">
+                    <div style="color:#ef4444; font-weight:700; font-size:12px; margin-bottom:4px;">
+                        <i class="fa-solid fa-triangle-exclamation"></i> Di Luar Kawasan Kampus
+                    </div>
+                    <div style="font-size:11px; color:#475569; margin-bottom:8px;">
+                        Posisi ${escapeHtml(sourceName)} Anda berada di luar batas geofence kampus UINSSC.
+                    </div>
+                    <button type="button" onclick="event.stopPropagation(); event.preventDefault(); focusMapToCampus(event);" onmousedown="event.stopPropagation();" style="background:#005a36; color:#fff; border:none; padding:6px 14px; border-radius:6px; font-size:11px; font-weight:600; cursor:pointer;">
+                        <i class="fa-solid fa-building-flag"></i> Tempatkan Pin ke Area Kampus
+                    </button>
+                </div>
+            `).openPopup();
+            showToast(`Posisi ${sourceName} terdeteksi, namun berada di luar area kampus.`, 'warning');
+        } else {
+            if (btnGps) {
+                btnGps.classList.remove('btn-gps-error');
+                btnGps.innerHTML = '<i class="fa-solid fa-location-crosshairs"></i> GPS Terkunci';
+            }
+            const matchedZone = getCampusZoneForPoint(lat, lng);
+            if (matchedZone) {
+                autoSyncZoneToDropdown(matchedZone);
+                mapMarkerInstance.bindPopup(`<b>${escapeHtml(matchedZone.name)}</b> (${escapeHtml(sourceName)})<br>Kawasan kampus terdeteksi otomatis.`).openPopup();
+            } else {
+                mapMarkerInstance.bindPopup(`<b>Lokasi Terkunci (${escapeHtml(sourceName)})!</b><br>Titik berada di dalam kawasan kampus.`).openPopup();
+            }
+            showToast(`Lokasi presisi ${sourceName} berhasil dikunci di kawasan kampus!`, 'success');
+        }
+    }
+    updateCoordinatesDisplay(lat, lng, true);
 }
 
 function resetReportLocationMarker() {
@@ -1663,6 +2052,56 @@ function escapeHtml(str) {
     return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+/**
+ * Memformat teks panjang dengan pemotongan rapi dan opsi interaktif 'Lihat Selengkapnya' / 'Sembunyikan'
+ * @param {string} text - Teks lengkap yang akan ditampilkan
+ * @param {number} limit - Batas maksimal karakter sebelum dipotong (default 60)
+ * @param {string} idPrefix - Prefix id unik elemen DOM
+ * @returns {string} String HTML
+ */
+function renderTruncatedText(text, limit = 60, idPrefix = '') {
+    if (!text || text === '-') return '-';
+    const trimmed = String(text).trim();
+    if (trimmed.length <= limit) {
+        return `<span>${escapeHtml(trimmed)}</span>`;
+    }
+
+    const shortText = trimmed.substring(0, limit).trim();
+    const safeId = (idPrefix || ('trc_' + Math.random().toString(36).substring(2, 9))).replace(/[^a-zA-Z0-9_-]/g, '_');
+
+    return `
+        <span class="truncate-text-container" id="${safeId}">
+            <span class="text-preview">${escapeHtml(shortText)}...</span>
+            <span class="text-full hidden">${escapeHtml(trimmed)}</span>
+            <a href="javascript:void(0)" class="btn-toggle-truncate" onclick="toggleTruncatedText('${safeId}')" title="Klik untuk melihat teks lengkap / memperpendek">Lihat Selengkapnya</a>
+        </span>
+    `;
+}
+
+function toggleTruncatedText(containerId) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    const preview = el.querySelector('.text-preview');
+    const full = el.querySelector('.text-full');
+    const btn = el.querySelector('.btn-toggle-truncate');
+    if (!preview || !full || !btn) return;
+
+    const isFullVisible = !full.classList.contains('hidden');
+    if (isFullVisible) {
+        full.classList.add('hidden');
+        preview.classList.remove('hidden');
+        btn.innerHTML = 'Lihat Selengkapnya';
+        btn.classList.remove('is-expanded');
+    } else {
+        full.classList.remove('hidden');
+        preview.classList.add('hidden');
+        btn.innerHTML = 'Sembunyikan';
+        btn.classList.add('is-expanded');
+    }
+}
+window.renderTruncatedText = renderTruncatedText;
+window.toggleTruncatedText = toggleTruncatedText;
+
 function switchUserTab(tab) {
     const tabLapor = document.getElementById('tabLapor');
     const tabRiwayat = document.getElementById('tabRiwayat');
@@ -1684,7 +2123,10 @@ function switchUserTab(tab) {
         if (secForm) secForm.classList.remove('hidden');
         checkUserReportQuota();
         if (mapPickerInstance) {
-            setTimeout(() => mapPickerInstance.invalidateSize(), 300);
+            setTimeout(() => mapPickerInstance.invalidateSize(), 150);
+            setTimeout(() => mapPickerInstance.invalidateSize(), 400);
+        } else {
+            setTimeout(initMapPicker, 150);
         }
     } else if (tab === 'riwayat') {
         if (tabRiwayat) tabRiwayat.classList.add('active');
@@ -1693,6 +2135,9 @@ function switchUserTab(tab) {
     } else {
         if (tabLacak) tabLacak.classList.add('active');
         if (secLacak) secLacak.classList.remove('hidden');
+        if (typeof initLacakSectionWidgets === 'function') {
+            initLacakSectionWidgets();
+        }
     }
 }
 
@@ -1737,7 +2182,7 @@ function checkDuplicateWarning() {
     }
 
     // Cari laporan aktif yang belum selesai di gedung & ruangan ini dengan kategori serupa
-    const matched = reportsData.filter(r => 
+    const matched = reportsData.filter(r =>
         (r.status === 'Diajukan' || r.status === 'Diproses') &&
         r.gedung === gedung &&
         (r.ruangan.toLowerCase().includes(ruangan) || ruangan.includes(r.ruangan.toLowerCase())) &&
@@ -1755,6 +2200,13 @@ function checkDuplicateWarning() {
 
 const MAX_UPLOAD_FILE_SIZE = 5 * 1024 * 1024; // Maksimal 5 MB
 
+function resetPhotoInputs() {
+    const fInp = document.getElementById('fileInput');
+    if (fInp) fInp.value = '';
+    const cInp = document.getElementById('cameraInput');
+    if (cInp) cInp.value = '';
+}
+
 function processUploadedImageFile(file) {
     if (!file) return;
 
@@ -1769,8 +2221,7 @@ function processUploadedImageFile(file) {
         } else {
             showToast('Format berkas tidak valid! Harap unggah file gambar.', 'error');
         }
-        const fileInput = document.getElementById('fileInput');
-        if (fileInput) fileInput.value = '';
+        resetPhotoInputs();
         return;
     }
 
@@ -1793,8 +2244,7 @@ function processUploadedImageFile(file) {
         } else {
             showToast(`Ukuran foto (${sizeMb} MB) melebihi batas 5MB!`, 'error');
         }
-        const fileInput = document.getElementById('fileInput');
-        if (fileInput) fileInput.value = '';
+        resetPhotoInputs();
         return;
     }
 
@@ -1900,10 +2350,13 @@ function removeFoto(event) {
     if (event) event.stopPropagation();
     selectedImage = '';
     currentUploadedFile = null;
-    document.getElementById('fileInput').value = '';
-    document.getElementById('imgPreview').src = '';
-    document.getElementById('previewBox').classList.add('hidden');
-    document.getElementById('dropzoneText').classList.remove('hidden');
+    resetPhotoInputs();
+    const imgPrev = document.getElementById('imgPreview');
+    if (imgPrev) imgPrev.src = '';
+    const prevBox = document.getElementById('previewBox');
+    if (prevBox) prevBox.classList.add('hidden');
+    const dropText = document.getElementById('dropzoneText');
+    if (dropText) dropText.classList.remove('hidden');
 }
 
 // Modal Tinjau Laporan Sebelum Dikirim (Pre-Submission Review)
@@ -2124,7 +2577,7 @@ async function handlePublicFormSubmit(event) {
     }
 
     // 3. Anti-Spam: Cegah pelapor yang sama mengirim laporan ganda di ruangan & kategori yang sama saat masih aktif
-    const sameActiveReport = reportsData.find(r => 
+    const sameActiveReport = reportsData.find(r =>
         r.nimNip.toLowerCase() === nimNip.toLowerCase() &&
         r.gedung === gedung &&
         r.ruangan.toLowerCase() === ruangan.toLowerCase() &&
@@ -2168,7 +2621,7 @@ async function handlePublicFormSubmit(event) {
                     finalFoto = upJson.filePath;
                 }
             }
-        } catch(upErr) {
+        } catch (upErr) {
             console.warn('API upload offline, menyimpan foto lokal terkompresi', upErr);
         }
     }
@@ -2205,7 +2658,7 @@ async function handlePublicFormSubmit(event) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(newReport)
         }));
-    } catch(e) {
+    } catch (e) {
         console.info('Pemberitahuan: API offline, laporan disimpan di lokal storage.');
     }
 
@@ -2288,7 +2741,7 @@ function generateQrCodeDataUrl(text, size = 140) {
                 const img = tempDiv.querySelector('img');
                 let dataUrl = '';
                 if (canvas) {
-                    try { dataUrl = canvas.toDataURL('image/png'); } catch (e) {}
+                    try { dataUrl = canvas.toDataURL('image/png'); } catch (e) { }
                 } else if (img && img.src) {
                     dataUrl = img.src;
                 }
@@ -2467,124 +2920,241 @@ window.closeImageLightbox = closeImageLightbox;
 // GENERATOR DOKUMEN BUKTI RESMI TIKET PDF & PRINT (html2pdf.js & Native Print)
 // ==========================================================================
 
-function buildOfficialTicketPdfHtml(report, qrDataUrl, trackingUrl) {
+let cachedLogoDataUrl = '';
+async function getLogoDataUrl() {
+    if (cachedLogoDataUrl) return cachedLogoDataUrl;
+    try {
+        const res = await fetch('../assets/img/logo.png');
+        if (res.ok) {
+            const blob = await res.blob();
+            cachedLogoDataUrl = await new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(reader.result);
+                reader.onerror = () => resolve('../assets/img/logo.png');
+                reader.readAsDataURL(blob);
+            });
+            return cachedLogoDataUrl;
+        }
+    } catch (e) { }
+    return '../assets/img/logo.png';
+}
+
+async function getReportPhotoDataUrl(photoSrc) {
+    if (!photoSrc) return '';
+    if (photoSrc.startsWith('data:')) return photoSrc;
+    const resolved = resolveAssetUrl(photoSrc);
+    try {
+        const res = await fetch(resolved);
+        if (res.ok) {
+            const blob = await res.blob();
+            return await new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(reader.result);
+                reader.onerror = () => resolve(resolved);
+                reader.readAsDataURL(blob);
+            });
+        }
+    } catch (e) { }
+    return resolved;
+}
+
+function printTicketViaIframe(sheetHtml) {
+    let iframe = document.getElementById('ticketPrintIframe');
+    if (iframe) {
+        try { iframe.remove(); } catch (e) { }
+    }
+
+    iframe = document.createElement('iframe');
+    iframe.id = 'ticketPrintIframe';
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.style.zIndex = '-9999';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(`
+        <!DOCTYPE html>
+        <html lang="id">
+        <head>
+            <meta charset="UTF-8">
+            <title>Bukti Pelaporan Fasilitas UINSSC</title>
+            <style>
+                @page { size: A4 portrait; margin: 8mm 10mm; }
+                * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+                body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 12px; color: #0f172a; background: #ffffff; }
+            </style>
+        </head>
+        <body>
+            <div style="max-width:750px; margin:0 auto;">
+                ${sheetHtml}
+            </div>
+        </body>
+        </html>
+    `);
+    doc.close();
+
+    const imgs = doc.querySelectorAll('img');
+    const imgPromises = Array.from(imgs).map(img => {
+        if (img.complete) return Promise.resolve();
+        return new Promise(resolve => {
+            img.onload = resolve;
+            img.onerror = () => {
+                img.style.display = 'none';
+                resolve();
+            };
+        });
+    });
+
+    Promise.all(imgPromises).then(() => {
+        setTimeout(() => {
+            try {
+                iframe.contentWindow.focus();
+                iframe.contentWindow.print();
+            } catch (e) {
+                window.print();
+            }
+        }, 300);
+    });
+}
+
+function buildOfficialTicketPdfHtml(report, qrDataUrl, trackingUrl, logoDataUrl = '', photoDataUrl = '') {
+    const logoSrc = logoDataUrl || '../assets/img/logo.png';
+    const photoSrc = photoDataUrl || (report.foto ? resolveAssetUrl(report.foto) : '');
+
     return `
-        <!-- KOP RESMI INSTITUSI -->
-        <div style="border-bottom: 2.5px solid #005a36; padding-bottom: 8px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between;">
-            <div style="display: flex; align-items: center; gap: 12px;">
-                <img src="../assets/img/logo.png" style="height: 52px; max-width: 70px; object-fit: contain;" onerror="this.style.display='none'">
-                <div>
-                    <div style="font-size: 11px; font-weight: 700; color: #64748b; letter-spacing: 0.5px; text-transform: uppercase;">Kementerian Agama Republik Indonesia</div>
-                    <h1 style="font-size: 15px; font-weight: 900; color: #005a36; margin: 1px 0 2px 0; text-transform: uppercase; letter-spacing: 0.5px;">UIN SIBER SYEKH NURJATI CIREBON</h1>
-                    <div style="font-size: 10.5px; font-weight: 700; color: #c59235;">SISTEM INFORMASI PELAPORAN &amp; PEMELIHARAAN SARANA PRASARANA (SIMPEL)</div>
-                    <div style="font-size: 9px; color: #64748b; margin-top: 1px;">Jl. Perjuangan, Sunyaragi, Kec. Kesambi, Kota Cirebon, Jawa Barat 45132 &bull; www.uinssc.ac.id</div>
-                </div>
-            </div>
-            <div style="text-align: right; min-width: 140px;">
-                <div style="display: inline-block; padding: 3px 8px; background: #ecfdf5; border: 1px solid #059669; border-radius: 4px; font-size: 9px; font-weight: 800; color: #005a36; letter-spacing: 0.5px;">LEMBAR BUKTI RESMI</div>
-                <div style="font-family: monospace; font-size: 15px; font-weight: 900; color: #005a36; margin-top: 4px;">${escapeHtml(report.id)}</div>
-                <div style="font-size: 9px; color: #64748b;">E-Dokumen Terverifikasi</div>
-            </div>
-        </div>
-
-        <!-- PITA STATUS & KODE TIKET -->
-        <div style="background: #f8fafc; border: 1.5px dashed #005a36; border-radius: 8px; padding: 10px 16px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
-            <div>
-                <div style="font-size: 9.5px; text-transform: uppercase; font-weight: 800; color: #64748b; letter-spacing: 0.6px;">Kode Tiket Pelaporan Sarpras</div>
-                <div style="font-size: 22px; font-weight: 900; font-family: monospace; color: #005a36; margin: 2px 0; letter-spacing: 1px;">${escapeHtml(report.id)}</div>
-                <div style="font-size: 10.5px; color: #475569;">Waktu Pengajuan: <strong>${escapeHtml(report.tanggalLapor)} WIB</strong></div>
-            </div>
-            <div style="text-align: right;">
-                <div style="display: inline-block; background: #005a36; color: #ffffff; padding: 5px 16px; border-radius: 14px; font-size: 11px; font-weight: 800; letter-spacing: 0.5px;">
-                    STATUS: ${escapeHtml(report.status).toUpperCase()}
-                </div>
-                <div style="font-size: 10px; color: #64748b; margin-top: 4px;">Tingkat Urgensi: <strong style="color: #0f172a;">${escapeHtml(report.urgensi)}</strong></div>
-            </div>
-        </div>
-
-        <!-- TABEL RINCIAN LAPORAN -->
-        <table style="width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 11px; border: 1px solid #cbd5e1;">
-            <tbody>
-                <tr style="border-bottom: 1px solid #e2e8f0;">
-                    <td style="padding: 6px 10px; font-weight: 700; width: 28%; color: #475569; background: #f8fafc;">Nama Pelapor / NIM/NIP</td>
-                    <td style="padding: 6px 10px; color: #0f172a; font-weight: 700;">${escapeHtml(report.namaPelapor)} <span style="font-family: monospace; color: #005a36;">(${escapeHtml(report.nimNip)})</span></td>
-                </tr>
-                <tr style="border-bottom: 1px solid #e2e8f0;">
-                    <td style="padding: 6px 10px; font-weight: 700; color: #475569; background: #f8fafc;">Status Civitas &amp; Kontak</td>
-                    <td style="padding: 6px 10px; color: #0f172a;">${escapeHtml(report.peranPelapor)} &bull; No. HP/WA: <strong>${escapeHtml(report.kontakPelapor)}</strong></td>
-                </tr>
-                <tr style="border-bottom: 1px solid #e2e8f0;">
-                    <td style="padding: 6px 10px; font-weight: 700; color: #475569; background: #f8fafc;">Kawasan &amp; Gedung Kampus</td>
-                    <td style="padding: 6px 10px; color: #0f172a; font-weight: 700;">${escapeHtml(report.gedung)}</td>
-                </tr>
-                <tr style="border-bottom: 1px solid #e2e8f0;">
-                    <td style="padding: 6px 10px; font-weight: 700; color: #475569; background: #f8fafc;">Ruangan / Lokasi Spesifik</td>
-                    <td style="padding: 6px 10px; color: #0f172a;">${escapeHtml(report.ruangan)}</td>
-                </tr>
-                <tr style="border-bottom: 1px solid #e2e8f0;">
-                    <td style="padding: 6px 10px; font-weight: 700; color: #475569; background: #f8fafc;">Koordinat GPS Geofencing</td>
-                    <td style="padding: 6px 10px; color: #c59235; font-family: monospace; font-weight: 700;">Latitude: ${escapeHtml(report.lat || '-6.737400')}, Longitude: ${escapeHtml(report.lng || '108.553100')} <span style="color:#059669; font-size:10px;">(Radius Valid Kampus)</span></td>
-                </tr>
-                <tr style="border-bottom: 1px solid #e2e8f0;">
-                    <td style="padding: 6px 10px; font-weight: 700; color: #475569; background: #f8fafc;">Kategori Fasilitas</td>
-                    <td style="padding: 6px 10px; color: #005a36; font-weight: 800;">${escapeHtml(report.kategori)}</td>
-                </tr>
-                <tr style="border-bottom: 1px solid #e2e8f0;">
-                    <td style="padding: 6px 10px; font-weight: 700; color: #475569; background: #f8fafc;">Rincian Masalah Kerusakan</td>
-                    <td style="padding: 6px 10px; color: #1e293b; line-height: 1.45;">${escapeHtml(report.deskripsi)}</td>
-                </tr>
-                <tr style="border-bottom: 1px solid #e2e8f0;">
-                    <td style="padding: 6px 10px; font-weight: 700; color: #475569; background: #f8fafc;">Teknisi Penanggung Jawab</td>
-                    <td style="padding: 6px 10px; color: #0f172a; font-weight: 700;">${escapeHtml(report.teknisi || 'Belum Ditunjuk')}</td>
-                </tr>
+        <div style="width:700px; max-width:700px; margin:0 auto; padding:16px 20px; background:#ffffff; color:#0f172a; font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; box-sizing:border-box;">
+            <!-- KOP RESMI INSTITUSI (TABEL) -->
+            <table style="width:100%; border-bottom:2.5px solid #005a36; padding-bottom:10px; margin-bottom:12px; border-collapse:collapse;">
                 <tr>
-                    <td style="padding: 6px 10px; font-weight: 700; color: #475569; background: #f8fafc;">Catatan Tindak Lanjut Sarpras</td>
-                    <td style="padding: 6px 10px; color: #1e293b;">${escapeHtml(report.catatanAdmin || 'Menunggu verifikasi lapangan.')}</td>
+                    <td style="width:65px; vertical-align:middle; text-align:left; padding-right:12px;">
+                        <img src="${logoSrc}" style="height:52px; max-width:62px; object-fit:contain;" alt="Logo UINSSC" onerror="this.style.display='none'">
+                    </td>
+                    <td style="vertical-align:middle; text-align:left;">
+                        <div style="font-size:10.5px; font-weight:700; color:#64748b; letter-spacing:0.5px; text-transform:uppercase;">Kementerian Agama Republik Indonesia</div>
+                        <div style="font-size:15px; font-weight:900; color:#005a36; margin:1px 0 2px 0; text-transform:uppercase; letter-spacing:0.5px;">UIN SIBER SYEKH NURJATI CIREBON</div>
+                        <div style="font-size:10px; font-weight:700; color:#c59235;">SISTEM INFORMASI PELAPORAN &amp; PEMELIHARAAN SARANA PRASARANA (SIMPEL)</div>
+                        <div style="font-size:8.5px; color:#64748b; margin-top:1px;">Jl. Perjuangan, Sunyaragi, Kec. Kesambi, Kota Cirebon, Jawa Barat 45132 &bull; www.uinssc.ac.id</div>
+                    </td>
+                    <td style="width:145px; vertical-align:middle; text-align:right;">
+                        <div style="display:inline-block; padding:3px 8px; background:#ecfdf5; border:1px solid #059669; border-radius:4px; font-size:9px; font-weight:800; color:#005a36; letter-spacing:0.5px;">LEMBAR BUKTI RESMI</div>
+                        <div style="font-family:monospace; font-size:15px; font-weight:900; color:#005a36; margin-top:4px;">${escapeHtml(report.id)}</div>
+                        <div style="font-size:8.5px; color:#64748b;">E-Dokumen Terverifikasi</div>
+                    </td>
                 </tr>
-            </tbody>
-        </table>
+            </table>
 
-        <!-- FOTO BUKTI FISIK (JIKA ADA) -->
-        ${report.foto ? `
-        <div style="border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; background: #f8fafc;">
-            <div style="font-size: 10px; font-weight: 800; color: #005a36; margin-bottom: 6px; text-transform: uppercase;">
-                Lampiran Foto Bukti Fisik Kerusakan:
-            </div>
-            <div style="text-align: center;">
-                <img src="${resolveAssetUrl(report.foto)}" alt="Foto Bukti Kerusakan" style="max-height: 140px; max-width: 100%; object-fit: contain; border-radius: 6px; border: 1px solid #e2e8f0;">
-            </div>
-        </div>
-        ` : ''}
+            <!-- PITA STATUS & KODE TIKET (TABEL) -->
+            <table style="width:100%; background:#f8fafc; border:1.5px dashed #005a36; border-radius:8px; padding:10px 14px; margin-bottom:12px; border-collapse:collapse;">
+                <tr>
+                    <td style="vertical-align:middle; text-align:left; padding:6px 12px;">
+                        <div style="font-size:9px; text-transform:uppercase; font-weight:800; color:#64748b; letter-spacing:0.6px;">Kode Tiket Pelaporan Sarpras</div>
+                        <div style="font-size:20px; font-weight:900; font-family:monospace; color:#005a36; margin:2px 0; letter-spacing:1px;">${escapeHtml(report.id)}</div>
+                        <div style="font-size:10px; color:#475569;">Waktu Pengajuan: <strong>${escapeHtml(report.tanggalLapor)} WIB</strong></div>
+                    </td>
+                    <td style="vertical-align:middle; text-align:right; padding:6px 12px;">
+                        <div style="display:inline-block; background:#005a36; color:#ffffff; padding:5px 16px; border-radius:14px; font-size:11px; font-weight:800; letter-spacing:0.5px;">
+                            STATUS: ${escapeHtml(report.status).toUpperCase()}
+                        </div>
+                        <div style="font-size:10px; color:#64748b; margin-top:4px;">Tingkat Urgensi: <strong style="color:#0f172a;">${escapeHtml(report.urgensi)}</strong></div>
+                    </td>
+                </tr>
+            </table>
 
-        <!-- QR CODE & DIGITAL VERIFICATION FOOTER -->
-        <div style="border-top: 2px solid #005a36; padding-top: 10px; margin-top: 8px; display: flex; justify-content: space-between; align-items: center;">
-            <div style="display: flex; align-items: center; gap: 12px;">
-                ${qrDataUrl ? `
-                    <div style="text-align: center;">
-                        <img src="${qrDataUrl}" style="width: 82px; height: 82px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 2px; background: #fff;" alt="QR Code Tiket">
-                        <div style="font-size: 8px; color: #64748b; font-weight: 700; margin-top: 2px;">SCAN UNTUK LACAK</div>
-                    </div>
-                ` : ''}
-                <div style="font-size: 9.5px; color: #64748b; line-height: 1.45; max-width: 440px;">
-                    <strong style="color: #005a36;">Verifikasi Keabsahan Dokumen Digital:</strong><br>
-                    1. Lembar ini adalah bukti pengajuan sah pada sistem SIMPEL UIN Siber Syekh Nurjati Cirebon.<br>
-                    2. Tunjukkan kode tiket atau scan QR Code di samping kepada petugas teknisi sarpras di lokasi.<br>
-                    3. Progres perbaikan dapat dipantau langsung via: <span style="color:#059669; font-weight:700;">${escapeHtml(trackingUrl)}</span><br>
-                    <span style="color: #94a3b8; font-size: 8.5px;">Diterbitkan otomatis pada: ${new Date().toLocaleString('id-ID')} WIB</span>
+            <!-- TABEL RINCIAN LAPORAN -->
+            <table style="width:100%; border-collapse:collapse; margin-bottom:12px; font-size:10.5px; border:1px solid #cbd5e1;">
+                <tbody>
+                    <tr style="border-bottom:1px solid #e2e8f0;">
+                        <td style="padding:6px 10px; font-weight:700; width:28%; color:#475569; background:#f8fafc;">Nama Pelapor / NIM/NIP</td>
+                        <td style="padding:6px 10px; color:#0f172a; font-weight:700;">${escapeHtml(report.namaPelapor)} <span style="font-family:monospace; color:#005a36;">(${escapeHtml(report.nimNip)})</span></td>
+                    </tr>
+                    <tr style="border-bottom:1px solid #e2e8f0;">
+                        <td style="padding:6px 10px; font-weight:700; color:#475569; background:#f8fafc;">Status Civitas &amp; Kontak</td>
+                        <td style="padding:6px 10px; color:#0f172a;">${escapeHtml(report.peranPelapor)} &bull; No. HP/WA: <strong>${escapeHtml(report.kontakPelapor)}</strong></td>
+                    </tr>
+                    <tr style="border-bottom:1px solid #e2e8f0;">
+                        <td style="padding:6px 10px; font-weight:700; color:#475569; background:#f8fafc;">Kawasan &amp; Gedung Kampus</td>
+                        <td style="padding:6px 10px; color:#0f172a; font-weight:700;">${escapeHtml(report.gedung)}</td>
+                    </tr>
+                    <tr style="border-bottom:1px solid #e2e8f0;">
+                        <td style="padding:6px 10px; font-weight:700; color:#475569; background:#f8fafc;">Ruangan / Lokasi Spesifik</td>
+                        <td style="padding:6px 10px; color:#0f172a;">${escapeHtml(report.ruangan)}</td>
+                    </tr>
+                    <tr style="border-bottom:1px solid #e2e8f0;">
+                        <td style="padding:6px 10px; font-weight:700; color:#475569; background:#f8fafc;">Koordinat GPS Geofencing</td>
+                        <td style="padding:6px 10px; color:#c59235; font-family:monospace; font-weight:700;">Latitude: ${escapeHtml(report.lat || '-6.736800')}, Longitude: ${escapeHtml(report.lng || '108.531800')} <span style="color:#059669; font-size:9.5px;">(Radius Valid Kampus)</span></td>
+                    </tr>
+                    <tr style="border-bottom:1px solid #e2e8f0;">
+                        <td style="padding:6px 10px; font-weight:700; color:#475569; background:#f8fafc;">Kategori Fasilitas</td>
+                        <td style="padding:6px 10px; color:#005a36; font-weight:800;">${escapeHtml(report.kategori)}</td>
+                    </tr>
+                    <tr style="border-bottom:1px solid #e2e8f0;">
+                        <td style="padding:6px 10px; font-weight:700; color:#475569; background:#f8fafc;">Rincian Masalah Kerusakan</td>
+                        <td style="padding:6px 10px; color:#1e293b; line-height:1.45;">${escapeHtml(report.deskripsi)}</td>
+                    </tr>
+                    <tr style="border-bottom:1px solid #e2e8f0;">
+                        <td style="padding:6px 10px; font-weight:700; color:#475569; background:#f8fafc;">Teknisi Penanggung Jawab</td>
+                        <td style="padding:6px 10px; color:#0f172a; font-weight:700;">${escapeHtml(report.teknisi || 'Belum Ditunjuk')}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding:6px 10px; font-weight:700; color:#475569; background:#f8fafc;">Catatan Tindak Lanjut Sarpras</td>
+                        <td style="padding:6px 10px; color:#1e293b;">${escapeHtml(report.catatanAdmin || 'Menunggu verifikasi lapangan.')}</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <!-- FOTO BUKTI FISIK (JIKA ADA) -->
+            ${photoSrc ? `
+            <div style="border:1px solid #cbd5e1; border-radius:8px; padding:8px 12px; margin-bottom:12px; background:#f8fafc;">
+                <div style="font-size:10px; font-weight:800; color:#005a36; margin-bottom:6px; text-transform:uppercase;">
+                    Lampiran Foto Bukti Fisik Kerusakan:
+                </div>
+                <div style="text-align:center;">
+                    <img src="${photoSrc}" alt="Foto Bukti Kerusakan" style="max-height:160px; max-width:100%; object-fit:contain; border-radius:6px; border:1px solid #e2e8f0;" onerror="this.parentElement.parentElement.style.display='none';">
                 </div>
             </div>
-            <div style="text-align: center; min-width: 155px;">
-                <div style="font-size: 9.5px; font-weight: 600; color: #475569;">Unit Sarana &amp; Prasarana Kampus</div>
-                <div style="margin: 4px 0; border: 1px dashed #005a36; padding: 4px 8px; border-radius: 4px; background: #ecfdf5;">
-                    <span style="font-size: 9px; font-weight: 800; color: #005a36; letter-spacing: 0.5px;">[ TERVERIFIKASI SISTEM ]</span>
-                </div>
-                <div style="font-size: 9.5px; font-weight: 700; color: #0f172a;">SIMPEL UINSSC Digital Sign</div>
-            </div>
+            ` : ''}
+
+            <!-- QR CODE & DIGITAL VERIFICATION FOOTER (TABEL) -->
+            <table style="width:100%; border-top:2px solid #005a36; padding-top:10px; margin-top:8px; border-collapse:collapse;">
+                <tr>
+                    <td style="vertical-align:middle; text-align:left;">
+                        <table style="border-collapse:collapse; border:none;">
+                            <tr>
+                                ${qrDataUrl ? `
+                                <td style="vertical-align:middle; text-align:center; padding-right:12px;">
+                                    <img src="${qrDataUrl}" style="width:78px; height:78px; border:1px solid #cbd5e1; border-radius:6px; padding:2px; background:#fff;" alt="QR Code Tiket">
+                                    <div style="font-size:7.5px; color:#64748b; font-weight:700; margin-top:2px;">SCAN UNTUK LACAK</div>
+                                </td>
+                                ` : ''}
+                                <td style="vertical-align:middle; text-align:left; font-size:9px; color:#64748b; line-height:1.45;">
+                                    <strong style="color:#005a36;">Verifikasi Keabsahan Dokumen Digital:</strong><br>
+                                    1. Lembar ini adalah bukti pengajuan sah pada sistem SIMPEL UIN Siber Syekh Nurjati Cirebon.<br>
+                                    2. Tunjukkan kode tiket atau scan QR Code di samping kepada petugas teknisi sarpras di lokasi.<br>
+                                    3. Progres perbaikan dapat dipantau langsung via: <span style="color:#059669; font-weight:700;">${escapeHtml(trackingUrl)}</span><br>
+                                    <span style="color:#94a3b8; font-size:8px;">Diterbitkan otomatis pada: ${new Date().toLocaleString('id-ID')} WIB</span>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                    <td style="width:150px; vertical-align:middle; text-align:center;">
+                        <div style="font-size:9px; font-weight:600; color:#475569;">Unit Sarana &amp; Prasarana Kampus</div>
+                        <div style="margin:4px 0; border:1px dashed #005a36; padding:4px 8px; border-radius:4px; background:#ecfdf5;">
+                            <span style="font-size:8.5px; font-weight:800; color:#005a36; letter-spacing:0.5px;">[ TERVERIFIKASI SISTEM ]</span>
+                        </div>
+                        <div style="font-size:9px; font-weight:700; color:#0f172a;">SIMPEL UINSSC Digital Sign</div>
+                    </td>
+                </tr>
+            </table>
         </div>
     `;
 }
 
-// Unduh Dokumen PDF Resmi Tiket Pelaporan (html2pdf.js) - Dijamin Tidak Kosong / Putih
+// Unduh Dokumen PDF Resmi Tiket Pelaporan (html2pdf.js) - Anti-Blank & Anti-Taint Canvas
 async function downloadOfficialTicketPDF(ticketId) {
     const report = reportsData.find(r => r.id === ticketId);
     if (!report) {
@@ -2598,7 +3168,7 @@ async function downloadOfficialTicketPDF(ticketId) {
     if (typeof Swal !== 'undefined') {
         Swal.fire({
             title: 'Menyiapkan Dokumen PDF...',
-            html: '<div style="font-size:13px; color:#64748b;">Membuat lembar bukti resmi tiket ber-QR Code &amp; foto fisik</div>',
+            html: '<div style="font-size:13px; color:#64748b;">Membuat lembar bukti resmi tiket ber-QR Code &amp; foto fisik...</div>',
             allowOutsideClick: false,
             didOpen: () => Swal.showLoading()
         });
@@ -2606,64 +3176,112 @@ async function downloadOfficialTicketPDF(ticketId) {
         showToast('Sedang membuat berkas PDF resmi...', 'info');
     }
 
-    // Generate QR Code data URL asynchronously
-    const qrDataUrl = await generateQrCodeDataUrl(trackingUrl, 140);
-
-    const pdfContainer = document.createElement('div');
-    pdfContainer.id = 'tempPdfDownloadBox';
-    // Letakkan pada posisi fixed (0,0) berdimensi A4 positif agar html2canvas menangkap isi utuh (tanpa blank)
-    pdfContainer.style.position = 'fixed';
-    pdfContainer.style.left = '0';
-    pdfContainer.style.top = '0';
-    pdfContainer.style.width = '794px';
-    pdfContainer.style.maxWidth = '794px';
-    pdfContainer.style.boxSizing = 'border-box';
-    pdfContainer.style.padding = '22px 28px';
-    pdfContainer.style.background = '#ffffff';
-    pdfContainer.style.color = '#0f172a';
-    pdfContainer.style.zIndex = '999999';
-    pdfContainer.style.boxShadow = '0 0 40px rgba(0,0,0,0.6)';
-    pdfContainer.style.fontFamily = "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-
-    pdfContainer.innerHTML = buildOfficialTicketPdfHtml(report, qrDataUrl, trackingUrl);
-    document.body.appendChild(pdfContainer);
-
-    if (typeof html2pdf === 'undefined') {
-        if (typeof Swal !== 'undefined') Swal.close();
-        pdfContainer.remove();
-        printTicketPDF(ticketId);
-        return;
-    }
-
-    const opt = {
-        margin: [4, 4, 4, 4],
-        filename: `TIKET_SARPRAS_UINSSC_${report.id}.pdf`,
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: {
-            scale: 2,
-            useCORS: true,
-            allowTaint: true,
-            scrollX: 0,
-            scrollY: 0,
-            x: 0,
-            y: 0,
-            width: 794,
-            windowWidth: 794,
-            logging: false
-        },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-    };
-
+    let pdfWrapper = null;
+    let pdfContainer = null;
     try {
-        await html2pdf().set(opt).from(pdfContainer).save();
-        pdfContainer.remove();
-        if (typeof Swal !== 'undefined') Swal.close();
-        showToast('Berkas PDF resmi tiket berhasil diunduh!', 'success');
+        // Siapkan semua gambar ke format base64 in-memory (anti-taint dan anti-blank render)
+        const [qrDataUrl, logoDataUrl, photoDataUrl] = await Promise.all([
+            generateQrCodeDataUrl(trackingUrl, 140),
+            getLogoDataUrl(),
+            getReportPhotoDataUrl(report.foto)
+        ]);
+
+        const sheetHtml = buildOfficialTicketPdfHtml(report, qrDataUrl, trackingUrl, logoDataUrl, photoDataUrl);
+
+        // Pasang container di layer bawah (z-index -99999) agar dimensi dan kanvas ter-render sempurna tanpa terpotong
+        pdfWrapper = document.createElement('div');
+        pdfWrapper.id = 'tempPdfDownloadWrapper';
+        pdfWrapper.style.cssText = 'position:fixed; top:0; left:0; width:720px; z-index:-99999; background:#ffffff; pointer-events:none; opacity:1; overflow:visible;';
+
+        pdfContainer = document.createElement('div');
+        pdfContainer.id = 'tempPdfDownloadBox';
+        pdfContainer.style.cssText = 'width:700px; max-width:700px; background:#ffffff; color:#0f172a; margin:0; padding:0; display:block;';
+        pdfContainer.innerHTML = sheetHtml;
+
+        pdfWrapper.appendChild(pdfContainer);
+        document.body.appendChild(pdfWrapper);
+
+        // Tunggu seluruh elemen img di dalam container selesai ter-render secara sempurna
+        const imgs = pdfContainer.querySelectorAll('img');
+        await Promise.all(Array.from(imgs).map(img => {
+            if (img.complete && img.naturalHeight !== 0) return Promise.resolve();
+            return new Promise(resolve => {
+                img.onload = resolve;
+                img.onerror = () => {
+                    img.style.display = 'none';
+                    resolve();
+                };
+            });
+        }));
+
+        // Jeda waktu untuk reflow DOM & rendering
+        await new Promise(r => setTimeout(r, 250));
+
+        if (typeof html2pdf === 'undefined') {
+            if (pdfWrapper && pdfWrapper.parentNode) pdfWrapper.parentNode.removeChild(pdfWrapper);
+            if (typeof Swal !== 'undefined') Swal.close();
+            printTicketViaIframe(sheetHtml);
+            return;
+        }
+
+        const opt = {
+            margin: [6, 6, 6, 6],
+            filename: `TIKET_SARPRAS_UINSSC_${report.id}.pdf`,
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: {
+                scale: 2,
+                useCORS: true,
+                backgroundColor: '#ffffff',
+                scrollX: 0,
+                scrollY: 0,
+                x: 0,
+                y: 0,
+                windowWidth: 750,
+                logging: false
+            },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+
+        const targetEl = pdfContainer.firstElementChild || pdfContainer;
+        await html2pdf().set(opt).from(targetEl).save();
+
+        if (pdfWrapper && pdfWrapper.parentNode) pdfWrapper.parentNode.removeChild(pdfWrapper);
+
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                icon: 'success',
+                title: 'Dokumen PDF Berhasil Dibuat!',
+                html: `
+                    <div style="font-size:13px; color:#475569; text-align:left; line-height:1.6;">
+                        <p style="margin-bottom:8px;">Berkas <strong>TIKET_SARPRAS_UINSSC_${escapeHtml(report.id)}.pdf</strong> telah diunduh ke folder Download Anda.</p>
+                        <p style="margin-bottom:12px; font-size:12px; color:#64748b;">Jika peramban Anda (khususnya mode InPrivate / Incognito) memblokir unduhan kanvas, Anda juga dapat langsung mencetak atau menyimpan dokumen PDF vektor resmi tanpa kanvas:</p>
+                        <button type="button" id="btnAlternativePrintPdf" style="width:100%; background:#005a36; color:#ffffff; border:none; border-radius:8px; padding:10px 16px; font-weight:700; font-size:13px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px;">
+                            <i class="fa-solid fa-print"></i> Buka Dialog Cetak / Simpan PDF (Vektor)
+                        </button>
+                    </div>
+                `,
+                confirmButtonText: 'Selesai',
+                confirmButtonColor: '#005a36',
+                didOpen: () => {
+                    const btn = document.getElementById('btnAlternativePrintPdf');
+                    if (btn) {
+                        btn.onclick = () => {
+                            Swal.close();
+                            printTicketViaIframe(sheetHtml);
+                        };
+                    }
+                }
+            });
+        } else {
+            showToast('Berkas PDF resmi tiket berhasil diunduh!', 'success');
+        }
     } catch (err) {
-        console.error('PDF error', err);
-        pdfContainer.remove();
+        console.warn('html2pdf gagal atau diblokir peramban, beralih ke print dialog...', err);
+        if (pdfWrapper && pdfWrapper.parentNode) pdfWrapper.parentNode.removeChild(pdfWrapper);
         if (typeof Swal !== 'undefined') Swal.close();
-        printTicketPDF(ticketId);
+
+        const sheetHtml = buildOfficialTicketPdfHtml(report, '', trackingUrl);
+        printTicketViaIframe(sheetHtml);
     }
 }
 window.downloadOfficialTicketPDF = downloadOfficialTicketPDF;
@@ -2683,7 +3301,7 @@ function updateLastActivityTimestamp() {
     if (now - prev > 5000) {
         try {
             localStorage.setItem(ACTIVITY_STORAGE_KEY, String(now));
-        } catch (e) {}
+        } catch (e) { }
     }
 }
 
@@ -2721,7 +3339,7 @@ function triggerAutoLogout(redirectUrl = '../index.html') {
     try {
         localStorage.removeItem('SIMPEL_AUTH_SESSION');
         localStorage.removeItem(ACTIVITY_STORAGE_KEY);
-    } catch (e) {}
+    } catch (e) { }
 
     if (typeof Swal !== 'undefined') {
         Swal.fire({
@@ -2768,7 +3386,7 @@ function getUserReportCount() {
         try {
             const sess = JSON.parse(sessionRaw);
             userNim = (sess.nimNip || sess.username || '').toLowerCase();
-        } catch (e) {}
+        } catch (e) { }
     }
 
     const myReports = reportsData.filter(r => {
@@ -2882,14 +3500,14 @@ async function deleteMyReport(ticketId) {
         }).catch(() => fetch('../api.php?resource=reports&id=' + encodeURIComponent(ticketId), {
             method: 'DELETE'
         }));
-    } catch(errDel) {}
+    } catch (errDel) { }
 
     // 2. Hapus dari tiket lokal perangkat
     try {
         let myTickets = JSON.parse(localStorage.getItem('SIMPEL_MY_TICKETS') || '[]');
         myTickets = myTickets.filter(id => id !== ticketId);
         localStorage.setItem('SIMPEL_MY_TICKETS', JSON.stringify(myTickets));
-    } catch (e) {}
+    } catch (e) { }
 
     // 3. Tutup modal detail jika sedang dibuka
     closeDetailReviewModal();
@@ -2910,10 +3528,203 @@ function saveMyTicketId(ticketId) {
             myTickets.unshift(ticketId);
             localStorage.setItem('SIMPEL_MY_TICKETS', JSON.stringify(myTickets));
         }
-    } catch (e) {}
+
+        // Daftarkan tiket baru ke cache status yang sudah dilihat agar tidak memicu pop-up semu
+        let seenStates = {};
+        try {
+            seenStates = JSON.parse(localStorage.getItem('SIMPEL_REPORT_SEEN_STATES') || '{}');
+        } catch (e) {
+            seenStates = {};
+        }
+        seenStates[ticketId] = {
+            status: 'Diajukan',
+            catatanAdmin: '',
+            teknisi: '',
+            lastSeenAt: new Date().toISOString()
+        };
+        localStorage.setItem('SIMPEL_REPORT_SEEN_STATES', JSON.stringify(seenStates));
+    } catch (e) { }
     updateMyReportsBadge();
     checkUserReportQuota();
 }
+
+/**
+ * Notifikasi Pop-up Progres Laporan saat Pengguna Masuk / Login
+ * Mengecek apakah terdapat pembaruan status, teknisi, atau catatan tindak lanjut
+ * pada laporan milik pengguna sejak terakhir dilihat.
+ */
+function checkUserReportProgressUpdates() {
+    const sessionRaw = localStorage.getItem('SIMPEL_AUTH_SESSION');
+    if (!sessionRaw) return;
+
+    let sess = null;
+    try {
+        sess = JSON.parse(sessionRaw);
+    } catch (e) {
+        return;
+    }
+
+    const userNim = (sess.nimNip || sess.username || '').toLowerCase();
+    let myTicketIds = [];
+    try {
+        myTicketIds = JSON.parse(localStorage.getItem('SIMPEL_MY_TICKETS') || '[]');
+    } catch (e) {
+        myTicketIds = [];
+    }
+
+    // Ambil laporan yang berkaitan dengan pengguna aktif
+    const userReports = (reportsData || []).filter(r => {
+        if (myTicketIds.includes(r.id)) return true;
+        if (userNim && r.nimNip && r.nimNip.toLowerCase() === userNim) return true;
+        return false;
+    });
+
+    if (!userReports.length) return;
+
+    // Baca status yang pernah dilihat sebelumnya dari localStorage
+    let seenStates = {};
+    try {
+        seenStates = JSON.parse(localStorage.getItem('SIMPEL_REPORT_SEEN_STATES') || '{}');
+    } catch (e) {
+        seenStates = {};
+    }
+
+    const updatedReports = [];
+
+    userReports.forEach(r => {
+        const lastSeen = seenStates[r.id];
+        const currentStatus = r.status || 'Diajukan';
+        const currentCatatan = (r.catatanAdmin || '').trim();
+        const currentTeknisi = (r.teknisi || '').trim();
+
+        if (lastSeen) {
+            // Evaluasi apakah terdapat perubahan status, teknisi, atau catatan admin
+            const isStatusChanged = lastSeen.status && lastSeen.status !== currentStatus;
+            const isCatatanChanged = currentCatatan && (!lastSeen.catatanAdmin || lastSeen.catatanAdmin !== currentCatatan);
+            const isTeknisiChanged = currentTeknisi && (!lastSeen.teknisi || lastSeen.teknisi !== currentTeknisi);
+
+            if (isStatusChanged || isCatatanChanged || isTeknisiChanged) {
+                updatedReports.push({
+                    report: r,
+                    oldStatus: lastSeen.status || 'Diajukan',
+                    newStatus: currentStatus,
+                    reason: isStatusChanged ? `Status berubah: ${lastSeen.status} &rarr; ${currentStatus}` : (isTeknisiChanged ? `Teknisi ditugaskan: ${currentTeknisi}` : 'Pembaruan catatan tindak lanjut')
+                });
+            }
+        } else {
+            // Pertama kali dicatat: Jika laporan sudah dalam proses atau selesai (bukan sekadar baru diajukan kosong)
+            if (currentStatus !== 'Diajukan' || currentCatatan || currentTeknisi) {
+                updatedReports.push({
+                    report: r,
+                    oldStatus: 'Diajukan',
+                    newStatus: currentStatus,
+                    reason: `Status terkini: ${currentStatus}`
+                });
+            }
+        }
+    });
+
+    if (updatedReports.length === 0) {
+        // Tetap sinkronkan seenStates untuk laporan baru agar tidak memicu pop-up berulang
+        userReports.forEach(r => {
+            seenStates[r.id] = {
+                status: r.status || 'Diajukan',
+                catatanAdmin: (r.catatanAdmin || '').trim(),
+                teknisi: (r.teknisi || '').trim(),
+                lastSeenAt: new Date().toISOString()
+            };
+        });
+        try { localStorage.setItem('SIMPEL_REPORT_SEEN_STATES', JSON.stringify(seenStates)); } catch (e) { }
+        return;
+    }
+
+    // Bangun tampilan kartu untuk setiap laporan yang mengalami pembaruan progres
+    const reportCardsHtml = updatedReports.map(item => {
+        const r = item.report;
+        let badgeBg = '#005a36';
+        let badgeColor = '#ffffff';
+        if (r.status === 'Selesai') {
+            badgeBg = '#059669';
+        } else if (r.status === 'Diproses') {
+            badgeBg = '#d97706';
+        } else if (r.status === 'Ditolak') {
+            badgeBg = '#dc2626';
+        }
+
+        return `
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-left:4px solid ${badgeBg}; border-radius:8px; padding:12px; margin-bottom:10px; text-align:left;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <span style="font-family:monospace; font-weight:800; font-size:13px; color:#005a36;">${escapeHtml(r.id)}</span>
+                    <span style="background:${badgeBg}; color:${badgeColor}; font-size:10px; font-weight:700; padding:2px 8px; border-radius:12px; text-transform:uppercase;">${escapeHtml(r.status)}</span>
+                </div>
+                <div style="font-size:12px; font-weight:700; color:#1e293b; margin-bottom:4px;">
+                    <i class="fa-solid fa-location-dot" style="color:#005a36; margin-right:4px;"></i>${escapeHtml(r.gedung || '-')} &bull; ${escapeHtml(r.ruangan || '-')}
+                </div>
+                <div style="font-size:11.5px; color:#475569; margin-bottom:4px;">
+                    <strong>Kategori:</strong> ${escapeHtml(r.kategori || '-')}
+                </div>
+                ${r.teknisi ? `
+                <div style="font-size:11.5px; color:#0f172a; margin-bottom:4px;">
+                    <strong>Teknisi:</strong> <span style="color:#005a36; font-weight:700;">${escapeHtml(r.teknisi)}</span>
+                </div>` : ''}
+                ${r.catatanAdmin ? `
+                <div style="font-size:11.5px; background:#ffffff; border:1px dashed #cbd5e1; border-radius:6px; padding:6px 8px; color:#334155; margin-top:6px; line-height:1.45;">
+                    <strong>Tindak Lanjut Sarpras:</strong><br>${escapeHtml(r.catatanAdmin)}
+                </div>` : ''}
+                <div style="margin-top:8px; text-align:right;">
+                    <button type="button" class="btnReviewProgressPopup" data-ticket="${escapeHtml(r.id)}" style="background:#005a36; color:#ffffff; border:none; padding:5px 12px; border-radius:6px; font-size:11.5px; font-weight:700; cursor:pointer;">
+                        <i class="fa-solid fa-eye"></i> Tinjau Laporan
+                    </button>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    const saveUpdatedSeenStates = () => {
+        userReports.forEach(r => {
+            seenStates[r.id] = {
+                status: r.status || 'Diajukan',
+                catatanAdmin: (r.catatanAdmin || '').trim(),
+                teknisi: (r.teknisi || '').trim(),
+                lastSeenAt: new Date().toISOString()
+            };
+        });
+        try { localStorage.setItem('SIMPEL_REPORT_SEEN_STATES', JSON.stringify(seenStates)); } catch (e) { }
+    };
+
+    if (typeof Swal !== 'undefined') {
+        Swal.fire({
+            title: '<span style="color:#005a36; font-size:18px; font-weight:800;">Pemberitahuan Progres Laporan</span>',
+            html: `
+                <div style="font-size:13px; color:#475569; margin-bottom:12px; text-align:left;">
+                    Terdapat pembaruan status dan tindak lanjut sarpras pada laporan Anda:
+                </div>
+                <div style="max-height:280px; overflow-y:auto; padding-right:4px;">
+                    ${reportCardsHtml}
+                </div>
+            `,
+            icon: 'info',
+            confirmButtonText: 'Tutup &amp; Mengerti',
+            confirmButtonColor: '#005a36',
+            didOpen: () => {
+                const buttons = document.querySelectorAll('.btnReviewProgressPopup');
+                buttons.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const ticketId = btn.getAttribute('data-ticket');
+                        saveUpdatedSeenStates();
+                        Swal.close();
+                        if (typeof openDetailReviewModal === 'function') {
+                            openDetailReviewModal(ticketId);
+                        }
+                    });
+                });
+            }
+        }).then(() => {
+            saveUpdatedSeenStates();
+        });
+    }
+}
+window.checkUserReportProgressUpdates = checkUserReportProgressUpdates;
 
 function updateMyReportsBadge() {
     const badge = document.getElementById('myReportsBadge');
@@ -2937,7 +3748,7 @@ function updateUserKPIs() {
         try {
             const sess = JSON.parse(sessionRaw);
             userNim = (sess.nimNip || sess.username || '').toLowerCase();
-        } catch (e) {}
+        } catch (e) { }
     }
 
     const myReports = reportsData.filter(r => {
@@ -2989,7 +3800,7 @@ function renderMyReportsHistory(nimFilter = null) {
             try {
                 const sess = JSON.parse(sessionRaw);
                 userNim = (sess.nimNip || sess.username || '').toLowerCase();
-            } catch (e) {}
+            } catch (e) { }
         }
         myReports = reportsData.filter(r => {
             if (myTicketIds.includes(r.id)) return true;
@@ -3044,11 +3855,11 @@ function renderMyReportsHistory(nimFilter = null) {
                 </div>
                 <div>
                     <p style="font-size:13px; color:var(--text-main); margin-bottom:8px; line-height:1.5;">
-                        <strong>Masalah:</strong> ${escapeHtml(r.deskripsi)}
+                        <strong>Masalah:</strong> ${renderTruncatedText(r.deskripsi, 85, 'rep_desc_' + r.id)}
                     </p>
                     <div style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">
                         <span><i class="fa-solid fa-user-gear" style="color:var(--gold);"></i> Teknisi: <strong>${escapeHtml(r.teknisi)}</strong></span>
-                        <span style="margin-left:14px;"><i class="fa-solid fa-comment-dots"></i> Update: ${escapeHtml(r.catatanAdmin || 'Menunggu verifikasi')}</span>
+                        <span style="margin-left:14px;"><i class="fa-solid fa-comment-dots"></i> Update: ${renderTruncatedText(r.catatanAdmin || 'Menunggu verifikasi', 60, 'rep_cat_' + r.id)}</span>
                     </div>
                     <div style="display:flex; gap:8px; flex-wrap:wrap;">
                         <button class="btn btn-secondary" onclick="openDetailReviewModal('${r.id}')" style="padding:6px 14px; font-size:12px;">
@@ -3252,62 +4063,13 @@ async function printTicketPDF(ticketId) {
     }
 
     const trackingUrl = getTicketTrackingUrl(report.id);
-    const qrDataUrl = await generateQrCodeDataUrl(trackingUrl, 140);
-    const sheetHtml = buildOfficialTicketPdfHtml(report, qrDataUrl, trackingUrl);
-
-    const printWin = window.open('', '_blank', 'width=850,height=920');
-    if (!printWin) {
-        showToast('Popup terblokir peramban. Harap izinkan pop-up untuk mencetak tiket.', 'warning');
-        return;
-    }
-
-    printWin.document.open();
-    printWin.document.write(`
-        <!DOCTYPE html>
-        <html lang="id">
-        <head>
-            <meta charset="UTF-8">
-            <title>Bukti Pelaporan Fasilitas UINSSC - ${escapeHtml(report.id)}</title>
-            <style>
-                @page { size: A4 portrait; margin: 8mm 10mm; }
-                * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-                body { margin: 0; padding: 16px; background: #f1f5f9; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #0f172a; }
-                .sheet-wrap { max-width: 794px; margin: 0 auto; background: #ffffff; padding: 22px 28px; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
-                .action-bar { max-width: 794px; margin: 0 auto 12px; display: flex; justify-content: space-between; align-items: center; background: #005a36; color: #ffffff; padding: 10px 18px; border-radius: 8px; }
-                @media print {
-                    body { padding: 0 !important; background: #ffffff !important; }
-                    .action-bar { display: none !important; }
-                    .sheet-wrap { box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; }
-                }
-            </style>
-        </head>
-        <body>
-            <div class="action-bar">
-                <span style="font-size:13px; font-weight:700;">Lembar Bukti Resmi Tiket #${escapeHtml(report.id)}</span>
-                <div style="display:flex; gap:10px;">
-                    <button onclick="window.print()" style="background:#fef08a; color:#005a36; border:none; padding:6px 14px; font-weight:800; border-radius:6px; cursor:pointer; font-size:12px;">
-                        Cetak / Simpan PDF
-                    </button>
-                    <button onclick="window.close()" style="background:rgba(255,255,255,0.2); color:#ffffff; border:none; padding:6px 12px; border-radius:6px; cursor:pointer; font-size:12px;">
-                        Tutup
-                    </button>
-                </div>
-            </div>
-            <div class="sheet-wrap">
-                ${sheetHtml}
-            </div>
-            <script>
-                window.onload = function() {
-                    setTimeout(function() {
-                        window.focus();
-                        window.print();
-                    }, 350);
-                };
-            <\/script>
-        </body>
-        </html>
-    `);
-    printWin.document.close();
+    const [qrDataUrl, logoDataUrl, photoDataUrl] = await Promise.all([
+        generateQrCodeDataUrl(trackingUrl, 140),
+        getLogoDataUrl(),
+        getReportPhotoDataUrl(report.foto)
+    ]);
+    const sheetHtml = buildOfficialTicketPdfHtml(report, qrDataUrl, trackingUrl, logoDataUrl, photoDataUrl);
+    printTicketViaIframe(sheetHtml);
 }
 
 // SweetAlert2 Toast Instance for User Portal
@@ -3346,4 +4108,406 @@ function showToast(msg, type = 'info') {
     t.innerHTML = `<i class="${iconClass}"></i> ${msg}`;
     box.appendChild(t);
     setTimeout(() => t.remove(), 3200);
+}
+
+/* ==========================================================================
+   WIDGETS TAB LACAK: INFORMASI PERBAIKAN, PETA KERUSAKAN & LAPORAN TERBARU
+   ========================================================================== */
+
+let lacakDamageMapInstance = null;
+let lacakDamageMarkersGroup = null;
+let currentLacakMapFilter = 'ALL';
+let lacakMaskPolygon = null;
+let isLacakMaskEnabled = true; // Default: Masking aktif fokus kawasan kampus UINSSC
+
+function initLacakSectionWidgets() {
+    renderUserOngoingRepairs();
+    renderUserLatestReports();
+    initLacakDamageMap();
+}
+
+function renderUserOngoingRepairs() {
+    const card = document.getElementById('userOngoingRepairsSection');
+    const body = document.getElementById('userRepairsBody');
+    const badge = document.getElementById('userRepairsCountBadge');
+    if (!card || !body) return;
+
+    const inProgress = (reportsData || []).filter(r => (r.status || '').toLowerCase() === 'diproses');
+
+    if (badge) {
+        badge.innerHTML = `<i class="fa-solid fa-wrench" style="color:var(--gold);"></i> <span>${inProgress.length} Pekerjaan Aktif</span>`;
+    }
+
+    if (inProgress.length === 0) {
+        body.innerHTML = `
+            <div class="ongoing-repair-empty" style="text-align:center; padding:28px 16px; background:rgba(16,185,129,0.04); border:1px dashed rgba(16,185,129,0.3); border-radius:12px; display:flex; align-items:center; gap:14px;">
+                <div class="ongoing-repair-icon-box" style="width:44px; height:44px; border-radius:10px; background:rgba(16,185,129,0.18); border:1px solid #10b981; color:#10b981; display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0;">
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+                <div style="flex:1; text-align:left;">
+                    <strong style="color:var(--text-main); font-size:13px; display:block; margin-bottom:2px;">Semua Fasilitas Beroperasi Optimal</strong>
+                    <span style="font-size:12px; color:var(--text-muted); line-height:1.4; display:block;">
+                        Tidak ada pekerjaan perbaikan darurat yang sedang berjalan saat ini. Seluruh sarana dan prasarana kampus dalam kondisi prima.
+                    </span>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    function getKatIcon(kat) {
+        const k = (kat || '').toLowerCase();
+        if (k.includes('ac') || k.includes('pendingin')) return 'fa-snowflake';
+        if (k.includes('listrik') || k.includes('lampu')) return 'fa-bolt';
+        if (k.includes('sanitasi') || k.includes('toilet') || k.includes('air') || k.includes('kran') || k.includes('plumbing')) return 'fa-faucet-drip';
+        if (k.includes('proyektor') || k.includes('sound') || k.includes('audio') || k.includes('speaker')) return 'fa-video';
+        if (k.includes('pintu') || k.includes('jendela') || k.includes('kunci') || k.includes('mebel') || k.includes('kursi')) return 'fa-door-open';
+        if (k.includes('bangunan') || k.includes('atap') || k.includes('lantai') || k.includes('gedung')) return 'fa-building';
+        if (k.includes('internet') || k.includes('wifi') || k.includes('jaringan') || k.includes('ict')) return 'fa-wifi';
+        return 'fa-screwdriver-wrench';
+    }
+
+    body.innerHTML = `
+        <div class="ongoing-repairs-list" style="max-height:360px; overflow-y:auto; display:flex; flex-direction:column; gap:10px;">
+            ${inProgress.map(r => {
+                const kat = r.kategori || 'Fasilitas Kampus';
+                const namaFasilitas = r.namaFasilitas || r.judul || (r.ruangan ? `${kat} (${r.ruangan})` : kat);
+                const lokasi = r.gedungRuangan || (r.gedung && r.ruangan ? `${r.gedung} - ${r.ruangan}` : (r.gedung || 'Kawasan Kampus UINSSC'));
+                const teknisi = r.teknisi || 'Tim Teknisi Sarpras';
+                const urgensi = r.urgensi || 'Sedang';
+                const icon = getKatIcon(kat);
+
+                let urgColor = '#10b981';
+                if (urgensi.toLowerCase() === 'darurat') urgColor = '#ef4444';
+                else if (urgensi.toLowerCase() === 'tinggi') urgColor = '#ea580c';
+                else if (urgensi.toLowerCase() === 'sedang') urgColor = '#06b6d4';
+
+                return `
+                    <div class="ongoing-repair-item" style="cursor:pointer; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; padding:12px 14px; background:rgba(255,255,255,0.03); border:1px solid var(--border-color); border-radius:12px; transition:border-color 0.2s;" onclick="trackReportFromList('${r.id}')" title="Klik untuk melacak progres detail tiket ${r.id}">
+                        <div style="display:flex; align-items:center; gap:12px; flex:1; min-width:240px;">
+                            <div class="ongoing-repair-icon-box" title="${escapeHtml(kat)}" style="width:38px; height:38px; border-radius:10px; background:rgba(197,146,53,0.15); border:1px solid var(--gold); display:flex; align-items:center; justify-content:center; color:var(--gold); font-size:16px; flex-shrink:0;">
+                                <i class="fa-solid ${icon}"></i>
+                            </div>
+                            <div>
+                                <div class="ongoing-repair-facility" style="font-weight:800; font-size:13.5px; color:var(--text-main);">
+                                    <span style="font-family:monospace; color:var(--gold); font-size:12px; margin-right:4px;">${r.id}</span>
+                                    ${escapeHtml(namaFasilitas)}
+                                </div>
+                                <div class="ongoing-repair-meta" style="font-size:12px; color:var(--text-muted); margin-top:3px; display:flex; gap:12px; flex-wrap:wrap;">
+                                    <span><i class="fa-solid fa-location-dot" style="color:var(--gold);"></i> ${escapeHtml(lokasi)}</span>
+                                    <span style="color:#10b981; font-weight:600;"><i class="fa-solid fa-user-gear"></i> ${escapeHtml(teknisi)}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="ongoing-repair-badges" style="display:flex; align-items:center; gap:6px;">
+                            <span style="font-size:10.5px; font-weight:800; padding:3px 8px; border-radius:6px; background:${urgColor}18; color:${urgColor}; border:1px solid ${urgColor}40;">
+                                ${escapeHtml(urgensi)}
+                            </span>
+                            <span style="font-size:10.5px; font-weight:800; padding:3px 8px; border-radius:6px; background:rgba(245,158,11,0.18); color:#f59e0b; border:1px solid rgba(245,158,11,0.4); display:inline-flex; align-items:center; gap:4px;">
+                                <i class="fa-solid fa-spinner fa-spin"></i> Diproses
+                            </span>
+                        </div>
+                    </div>
+                `;
+            }).join('')}
+        </div>
+    `;
+}
+
+function initLacakDamageMap() {
+    const mapEl = document.getElementById('lacakDamageMap');
+    if (!mapEl) return;
+
+    if (lacakDamageMapInstance) {
+        setTimeout(() => lacakDamageMapInstance.invalidateSize(), 150);
+        setTimeout(() => lacakDamageMapInstance.invalidateSize(), 350);
+        renderLacakMapMarkers(currentLacakMapFilter);
+        return;
+    }
+
+    try {
+        lacakDamageMapInstance = L.map('lacakDamageMap', {
+            center: [-6.735000, 108.533800],
+            zoom: 17,
+            maxZoom: 20,
+            scrollWheelZoom: true
+        });
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors &bull; UINSSC GIS',
+            maxZoom: 20
+        }).addTo(lacakDamageMapInstance);
+
+        const zones = typeof CAMPUS_ZONES !== 'undefined' ? CAMPUS_ZONES : (typeof DEFAULT_CAMPUS_ZONES !== 'undefined' ? DEFAULT_CAMPUS_ZONES : []);
+
+        // Buat Inverted Outer White Mask Polygon untuk fokus kawasan kampus
+        const outerCoords = [
+            [85.0511, -179.99],
+            [85.0511, 179.99],
+            [-85.0511, 179.99],
+            [-85.0511, -179.99]
+        ];
+        const holes = zones.map(z => z.polygon || z.coordinates).filter(p => Array.isArray(p) && p.length >= 3);
+        const safeSvgRenderer = L.svg({ padding: 2.0 });
+
+        lacakMaskPolygon = L.polygon([outerCoords, ...holes], {
+            renderer: safeSvgRenderer,
+            color: '#c59235',
+            weight: 2,
+            dashArray: '5, 5',
+            fillColor: '#ffffff',
+            fillOpacity: 0.76,
+            interactive: false
+        });
+
+        if (isLacakMaskEnabled) {
+            lacakMaskPolygon.addTo(lacakDamageMapInstance);
+        }
+
+        // Tambahkan garis batas kawasan kampus jika ada CAMPUS_ZONES
+        zones.forEach(z => {
+            const polyCoords = z.polygon || z.coordinates;
+            if (Array.isArray(polyCoords) && polyCoords.length >= 3) {
+                L.polygon(polyCoords, {
+                    color: z.color || '#c59235',
+                    weight: 2,
+                    dashArray: '4, 4',
+                    fillColor: '#005a36',
+                    fillOpacity: 0.18
+                }).addTo(lacakDamageMapInstance).bindTooltip(z.name, { sticky: true, className: 'zone-tooltip' });
+            }
+        });
+
+        lacakDamageMarkersGroup = L.layerGroup().addTo(lacakDamageMapInstance);
+
+        renderLacakMapMarkers(currentLacakMapFilter);
+        syncLacakMaskButton();
+
+        setTimeout(() => lacakDamageMapInstance.invalidateSize(), 200);
+        setTimeout(() => lacakDamageMapInstance.invalidateSize(), 500);
+    } catch (e) {
+        console.warn('Gagal memuat peta lacak kerusakan:', e);
+    }
+}
+
+function toggleLacakCampusMask() {
+    if (!lacakDamageMapInstance || !lacakMaskPolygon) return;
+    if (isLacakMaskEnabled) {
+        try { lacakDamageMapInstance.removeLayer(lacakMaskPolygon); } catch (e) {}
+        isLacakMaskEnabled = false;
+        showToast('Masking peta dinonaktifkan (Mode Peta Luas)', 'info');
+    } else {
+        try { lacakMaskPolygon.addTo(lacakDamageMapInstance); } catch (e) {}
+        isLacakMaskEnabled = true;
+        showToast('Masking peta diaktifkan (Fokus Kawasan Kampus)', 'info');
+    }
+    syncLacakMaskButton();
+}
+
+function syncLacakMaskButton() {
+    const btn = document.getElementById('btnLacakMaskToggle');
+    if (!btn) return;
+    if (isLacakMaskEnabled) {
+        btn.innerHTML = '<i class="fa-solid fa-eye-slash"></i> Sembunyikan Masking';
+        btn.style.background = 'rgba(255, 255, 255, 0.14)';
+        btn.style.color = 'var(--text-main)';
+        btn.style.borderColor = 'var(--gold)';
+    } else {
+        btn.innerHTML = '<i class="fa-solid fa-eye" style="color:var(--gold);"></i> Tampilkan Masking';
+        btn.style.background = 'rgba(255, 255, 255, 0.06)';
+        btn.style.color = 'var(--text-muted)';
+        btn.style.borderColor = 'var(--border-color)';
+    }
+}
+
+function renderLacakMapMarkers(statusFilter = 'ALL') {
+    if (!lacakDamageMapInstance || !lacakDamageMarkersGroup) return;
+    lacakDamageMarkersGroup.clearLayers();
+
+    let items = (reportsData || []).filter(r => r.lat && r.lng);
+    if (statusFilter !== 'ALL') {
+        items = items.filter(r => (r.status || '').toLowerCase() === statusFilter.toLowerCase());
+    }
+
+    if (items.length === 0) return;
+
+    const bounds = L.latLngBounds();
+
+    items.forEach(r => {
+        let lat = parseFloat(r.lat);
+        let lng = parseFloat(r.lng);
+        if (isNaN(lat) || isNaN(lng)) return;
+
+        let markerColor = '#ef4444'; // Diajukan
+        let statusText = 'Diajukan';
+        if (r.status === 'Diproses') {
+            markerColor = '#f59e0b';
+            statusText = 'Sedang Diproses';
+        } else if (r.status === 'Selesai') {
+            markerColor = '#10b981';
+            statusText = 'Selesai Ditangani';
+        }
+
+        const iconHtml = `
+            <div style="background:${markerColor}; width:28px; height:28px; border-radius:50%; border:2px solid #ffffff; box-shadow:0 3px 10px rgba(0,0,0,0.35); display:flex; align-items:center; justify-content:center; color:#ffffff; font-size:12px; cursor:pointer;">
+                <i class="fa-solid fa-location-dot"></i>
+            </div>
+        `;
+
+        const customIcon = L.divIcon({
+            html: iconHtml,
+            className: 'damage-marker-icon',
+            iconSize: [28, 28],
+            iconAnchor: [14, 28],
+            popupAnchor: [0, -28]
+        });
+
+        const popupContent = `
+            <div style="font-family:inherit; min-width:210px; padding:4px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; border-bottom:1px solid #e2e8f0; padding-bottom:4px;">
+                    <span style="font-family:monospace; font-weight:800; color:#005a36; font-size:12px;">${r.id}</span>
+                    <span style="font-size:10px; font-weight:800; background:${markerColor}22; color:${markerColor}; padding:2px 6px; border-radius:4px;">${statusText}</span>
+                </div>
+                <strong style="font-size:13px; color:#0f172a; display:block; margin-bottom:3px;">${escapeHtml(r.kategori)}</strong>
+                <div style="font-size:11.5px; color:#475569; margin-bottom:4px;">
+                    <i class="fa-solid fa-building"></i> ${escapeHtml(r.gedung)} (${escapeHtml(r.ruangan)})
+                </div>
+                <div style="font-size:11px; color:#64748b; margin-bottom:8px; line-height:1.4;">
+                    ${escapeHtml(r.deskripsi || '-')}
+                </div>
+                <button type="button" onclick="trackReportFromList('${r.id}')" style="width:100%; padding:6px 10px; background:#005a36; color:#ffffff; border:none; border-radius:6px; font-size:11.5px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">
+                    <i class="fa-solid fa-magnifying-glass"></i> Lacak Tiket Ini
+                </button>
+            </div>
+        `;
+
+        const marker = L.marker([lat, lng], { icon: customIcon }).bindPopup(popupContent);
+        lacakDamageMarkersGroup.addLayer(marker);
+        bounds.extend([lat, lng]);
+    });
+
+    if (items.length > 0 && statusFilter === 'ALL') {
+        try {
+            lacakDamageMapInstance.fitBounds(bounds, { padding: [30, 30], maxZoom: 18 });
+        } catch (e) { }
+    }
+}
+
+function filterLacakDamageMap(status) {
+    currentLacakMapFilter = status;
+    const btnAll = document.getElementById('btnMapFilterAll');
+    const btnDiproses = document.getElementById('btnMapFilterDiproses');
+    const btnDiajukan = document.getElementById('btnMapFilterDiajukan');
+    const btnSelesai = document.getElementById('btnMapFilterSelesai');
+
+    [btnAll, btnDiproses, btnDiajukan, btnSelesai].forEach(b => {
+        if (!b) return;
+        b.style.background = 'rgba(255,255,255,0.06)';
+        b.style.color = 'var(--text-main)';
+        b.style.borderColor = 'var(--border-color)';
+    });
+
+    let activeBtn = btnAll;
+    if (status === 'Diproses') activeBtn = btnDiproses;
+    else if (status === 'Diajukan') activeBtn = btnDiajukan;
+    else if (status === 'Selesai') activeBtn = btnSelesai;
+
+    if (activeBtn) {
+        activeBtn.style.background = 'var(--primary)';
+        activeBtn.style.color = '#ffffff';
+        activeBtn.style.borderColor = 'var(--gold)';
+    }
+
+    renderLacakMapMarkers(status);
+}
+
+function focusLacakMapCampus(zoneKey = 'ALL') {
+    if (!lacakDamageMapInstance) return;
+    if (zoneKey === 'ALL') {
+        lacakDamageMapInstance.setView([-6.735000, 108.533800], 17);
+    } else {
+        lacakDamageMapInstance.setView([-6.735000, 108.533800], 18);
+    }
+}
+
+function renderUserLatestReports() {
+    const container = document.getElementById('userLatestReportsList');
+    const badge = document.getElementById('userLatestReportsCountBadge');
+    if (!container) return;
+
+    const list = [...(reportsData || [])].slice(0, 6);
+
+    if (badge) {
+        badge.innerText = `${(reportsData || []).length} Total Pengaduan Terdata`;
+    }
+
+    if (list.length === 0) {
+        container.innerHTML = `
+            <div style="grid-column:1/-1; text-align:center; padding:30px; color:var(--text-muted);">
+                Belum ada data laporan pengaduan sarpras yang terdaftar.
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = list.map(r => {
+        let stColor = '#ef4444';
+        let stText = 'Diajukan';
+        if (r.status === 'Diproses') {
+            stColor = '#f59e0b';
+            stText = 'Diproses';
+        } else if (r.status === 'Selesai') {
+            stColor = '#10b981';
+            stText = 'Selesai';
+        }
+
+        let urgColor = '#10b981';
+        if ((r.urgensi || '').toLowerCase() === 'darurat') urgColor = '#ef4444';
+        else if ((r.urgensi || '').toLowerCase() === 'tinggi') urgColor = '#ea580c';
+        else if ((r.urgensi || '').toLowerCase() === 'sedang') urgColor = '#06b6d4';
+
+        return `
+            <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border-color); border-radius:14px; padding:16px; display:flex; flex-direction:column; justify-content:space-between; transition:all 0.2s ease;">
+                <div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <span style="font-family:monospace; font-weight:800; font-size:12.5px; color:var(--gold); background:rgba(197,146,53,0.12); padding:2px 8px; border-radius:6px; border:1px solid rgba(197,146,53,0.3);">
+                            ${escapeHtml(r.id)}
+                        </span>
+                        <div style="display:flex; gap:6px; align-items:center;">
+                            <span style="font-size:10px; font-weight:800; padding:2px 7px; border-radius:4px; background:${urgColor}18; color:${urgColor}; border:1px solid ${urgColor}40;">
+                                ${escapeHtml(r.urgensi || 'Sedang')}
+                            </span>
+                            <span style="font-size:10px; font-weight:800; padding:2px 7px; border-radius:4px; background:${stColor}18; color:${stColor}; border:1px solid ${stColor}40;">
+                                ${escapeHtml(stText)}
+                            </span>
+                        </div>
+                    </div>
+                    <strong style="font-size:13.5px; color:var(--text-main); display:block; margin-bottom:4px;">
+                        ${escapeHtml(r.kategori)}
+                    </strong>
+                    <div style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">
+                        <i class="fa-solid fa-location-dot" style="color:var(--gold);"></i> ${escapeHtml(r.gedung)} - ${escapeHtml(r.ruangan)}
+                    </div>
+                    <div style="font-size:11.5px; color:var(--text-muted); line-height:1.4; margin-bottom:12px; max-height:48px; overflow:hidden; text-overflow:ellipsis;">
+                        ${escapeHtml(r.deskripsi || '-')}
+                    </div>
+                </div>
+                <div style="border-top:1px dashed var(--border-color); padding-top:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <span style="font-size:11px; color:var(--text-muted);"><i class="fa-solid fa-calendar-days"></i> ${escapeHtml(r.tanggalLapor || '-')}</span>
+                    <button type="button" class="btn btn-secondary" onclick="trackReportFromList('${r.id}')" style="font-size:11px; padding:4px 10px; border-radius:6px;">
+                        <i class="fa-solid fa-magnifying-glass"></i> Lacak
+                    </button>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function trackReportFromList(ticketId) {
+    const input = document.getElementById('ticketSearchInput');
+    if (input) {
+        input.value = ticketId;
+        doSearchTicket();
+        input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
 }

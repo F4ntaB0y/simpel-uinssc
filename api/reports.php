@@ -330,6 +330,20 @@ if ($method === 'DELETE') {
     }
 
     try {
+        // Ambil data foto untuk dibersihkan dari penyimpanan jika ada
+        $stmtFoto = $pdo->prepare("SELECT foto FROM reports WHERE id = :id LIMIT 1");
+        $stmtFoto->execute([':id' => $id]);
+        $rowFoto = $stmtFoto->fetch();
+        if ($rowFoto && !empty($rowFoto['foto'])) {
+            $fotoPath = $rowFoto['foto'];
+            if (strpos($fotoPath, 'uploads/') !== false) {
+                $absFoto = dirname(__DIR__) . '/' . ltrim(preg_replace('/^(\.\.\/)+/', '', $fotoPath), '/');
+                if (file_exists($absFoto) && is_file($absFoto)) {
+                    @unlink($absFoto);
+                }
+            }
+        }
+
         $stmt = $pdo->prepare("DELETE FROM reports WHERE id = :id");
         $stmt->execute([':id' => $id]);
         echo json_encode([
