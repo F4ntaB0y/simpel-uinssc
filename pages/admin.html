@@ -221,12 +221,12 @@
                     <span class="mobile-admin-title">SIMPEL UINSSC</span>
                 </div>
                 <div class="mobile-admin-actions">
+                    <button type="button" class="btn-mobile-action" onclick="showCurrentAdminTutorial(true)"
+                        title="Panduan Halaman Ini" style="color:var(--gold);">
+                        <i class="fa-solid fa-circle-question"></i>
+                    </button>
                     <button type="button" class="btn-mobile-action" onclick="toggleTheme()" title="Ubah Tema">
                         <i class="fa-solid fa-moon" id="adminMobileThemeIcon"></i>
-                    </button>
-                    <button type="button" class="btn-mobile-action" onclick="handleLogout()" title="Keluar"
-                        style="color:#ef4444;">
-                        <i class="fa-solid fa-right-from-bracket"></i>
                     </button>
                 </div>
             </div>
@@ -252,9 +252,9 @@
                         style="color:var(--gold); border-color:rgba(212,163,67,0.4);"
                         title="Cetak Dokumen Rekapitulasi Resmi Ber-Kop UINSSC"><i class="fa-solid fa-print"></i> Cetak
                         Rekap Resmi</button>
-                    <button class="btn btn-secondary" id="btnResetDemo" onclick="resetDemoData()"
-                        title="Kembalikan Data Simulasi ke Awal"><i class="fa-solid fa-rotate-left"></i> Reset
-                        Demo</button>
+                    <button class="btn btn-secondary" id="btnAdminPageGuide" onclick="showCurrentAdminTutorial(true)"
+                        title="Tampilkan Panduan Halaman Ini"><i class="fa-solid fa-circle-question"
+                            style="color:#38bdf8;"></i> Panduan</button>
                     <button class="btn btn-secondary" onclick="handleLogout()"
                         style="color:#ef4444; border-color:rgba(239,68,68,0.3);"><i
                             class="fa-solid fa-right-from-bracket"></i> Keluar</button>
@@ -319,15 +319,12 @@
 
                         <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
                             <!-- Filter per Kategori di Peta -->
-                            <div
-                                style="display:flex; align-items:center; gap:6px; background:rgba(255,255,255,0.05); padding:4px 10px; border-radius:12px; border:1px solid var(--border-color);">
-                                <label for="mapCategoryFilter"
-                                    style="font-size:12px; font-weight:700; color:var(--gold); white-space:nowrap; margin:0;">
+                            <div class="gis-cat-filter-pill">
+                                <label for="mapCategoryFilter" class="gis-cat-filter-label">
                                     <i class="fa-solid fa-filter"></i> Filter Kategori:
                                 </label>
-                                <select id="mapCategoryFilter" onchange="renderAdminOverviewMarkers()"
-                                    style="background:var(--bg-input); color:var(--text-main); border:1px solid var(--border-color); border-radius:8px; padding:5px 10px; font-size:12px; font-weight:700; cursor:pointer;">
-                                    <option value="ALL">Semua Kategori Fasilitas</option>
+                                <select id="mapCategoryFilter" class="gis-cat-filter-select" onchange="renderAdminOverviewMarkers()">
+                                    <option value="">Semua Kategori Fasilitas</option>
                                     <!-- Populated dynamically by Category CRUD -->
                                 </select>
                             </div>
@@ -385,8 +382,7 @@
                                 <i class="fa-solid fa-fire-flame-curved" style="color: #ef4444;"></i> Mode: Heatmap
                                 Aktif (Klik Mode Pin)
                             </button>
-                            <button type="button" class="chip-btn" onclick="focusAdminMapToCampus()"
-                                style="background: rgba(0,90,54,0.4); color: #fff; border: 1px solid var(--gold); cursor: pointer; padding: 7px 16px; font-weight: 700; font-size: 12px; border-radius: 20px; transition: all 0.2s ease;">
+                            <button type="button" class="chip-btn btn-focus-campus-map" onclick="focusAdminMapToCampus()">
                                 <i class="fa-solid fa-crosshairs"></i> Fokus Kamera Kampus
                             </button>
                         </div>
@@ -711,15 +707,12 @@
                         style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px; flex-wrap: wrap; gap: 12px; padding-top: 6px;">
                         <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
                             <!-- Filter Kategori di Sebelah Kiri Tombol Sembunyikan/Tampilkan Masking -->
-                            <div
-                                style="display:flex; align-items:center; gap:6px; background:rgba(0,0,0,0.25); padding:4px 12px; border-radius:20px; border:1px solid var(--border-color);">
-                                <label for="gisCategoryFilter"
-                                    style="font-size:12px; font-weight:700; color:#2dd4bf; white-space:nowrap; margin:0;">
+                            <div class="gis-cat-filter-pill">
+                                <label for="gisCategoryFilter" class="gis-cat-filter-label">
                                     <i class="fa-solid fa-filter"></i> Kategori:
                                 </label>
-                                <select id="gisCategoryFilter" onchange="drawGisSurveillanceLayers()"
-                                    style="background:var(--bg-input); color:var(--text-main); border:1px solid var(--border-color); border-radius:12px; padding:4px 10px; font-size:12px; font-weight:700; cursor:pointer;">
-                                    <option value="ALL">Semua Kategori</option>
+                                <select id="gisCategoryFilter" class="gis-cat-filter-select" onchange="drawGisSurveillanceLayers()">
+                                    <option value="">Semua Kategori Fasilitas</option>
                                     <!-- Populated dynamically by Category CRUD -->
                                 </select>
                             </div>
@@ -732,8 +725,7 @@
                                 <i class="fa-solid fa-fire-flame-curved" style="color: #ef4444;"></i> Mode: Heatmap
                                 Aktif (Klik Mode Pin)
                             </button>
-                            <button type="button" class="chip-btn" onclick="focusGisMapToCampus()"
-                                style="background: rgba(0,90,54,0.4); color: #fff; border: 1px solid var(--gold); cursor: pointer; padding: 7px 16px; font-weight: 700; font-size: 12px; border-radius: 20px; transition: all 0.2s ease;">
+                            <button type="button" class="chip-btn btn-focus-campus-map" onclick="focusGisMapToCampus()">
                                 <i class="fa-solid fa-crosshairs"></i> Fokus Kamera Kampus
                             </button>
                         </div>

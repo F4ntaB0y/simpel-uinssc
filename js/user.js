@@ -260,228 +260,7 @@ const PRESET_IMAGES = {
     lampu: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="250" viewBox="0 0 400 250" fill="%23e2e8f0"><rect width="400" height="250" fill="%230f172a"/><circle cx="200" cy="100" r="40" fill="%23f59e0b" opacity="0.6"/><text x="200" y="210" font-family="sans-serif" font-weight="bold" font-size="16" fill="%23fbbf24" text-anchor="middle">LAMPU NEON BERKEDIP</text></svg>'
 };
 
-const DEFAULT_SEED_DATA = [
-    {
-        id: 'TRK-2026-001',
-        namaPelapor: 'Budi Santoso',
-        nimNip: '220101844',
-        peranPelapor: 'Mahasiswa',
-        kontakPelapor: '081234567891',
-        gedung: 'Laboratorium Terpadu & Pusat ICT',
-        ruangan: 'Lab Komputer 3 (Lt. 2)',
-        lat: '-6.735000',
-        lng: '108.533800',
-        kategori: 'AC & Pendingin',
-        urgensi: 'Tinggi',
-        deskripsi: 'AC nomor 2 berbunyi kencang dan meneteskan air lumayan deras tepat di atas unit komputer meja 14.',
-        foto: PRESET_IMAGES.ac,
-        status: 'Diproses',
-        teknisi: 'Bambang (Teknisi HVAC)',
-        catatanAdmin: 'Freon bocor & pembersihan filter sedang dilakukan.',
-        tanggalLapor: '2026-07-28 09:15',
-        tanggalUpdate: '2026-07-28 14:20'
-    },
-    {
-        id: 'TRK-2026-002',
-        namaPelapor: 'Dr. Ir. Hendra Wijaya',
-        nimNip: '1985031002',
-        peranPelapor: 'Dosen',
-        kontakPelapor: '08119876543',
-        gedung: 'Gedung Cyber UINSSC',
-        ruangan: 'Ruang Kuliah Cyber.204',
-        lat: '-6.737100',
-        lng: '108.531500',
-        kategori: 'Proyektor & Sound System',
-        urgensi: 'Darurat',
-        deskripsi: 'Proyektor gantung mati total saat jam perkuliahan. Lampu indikator merah berkedip.',
-        foto: PRESET_IMAGES.proyektor,
-        status: 'Diajukan',
-        teknisi: 'Belum Ditunjuk',
-        catatanAdmin: 'Laporan baru diterima, menunggu verifikasi lapangan.',
-        tanggalLapor: '2026-07-30 08:30',
-        tanggalUpdate: '2026-07-30 08:30'
-    },
-    {
-        id: 'TRK-2026-003',
-        namaPelapor: 'Siti Aminah',
-        nimNip: '230401102',
-        peranPelapor: 'Mahasiswa',
-        kontakPelapor: '085712344321',
-        gedung: 'Area Gedung Seberang Kampus Utama',
-        ruangan: 'Toilet Wanita Lantai 1',
-        lat: '-6.736200',
-        lng: '108.532700',
-        kategori: 'Sanitasi & Toilet',
-        urgensi: 'Sedang',
-        deskripsi: 'Kran air wastafel sebelah kiri tidak bisa diputar dan air terus mengalir terbuang.',
-        foto: PRESET_IMAGES.toilet,
-        status: 'Selesai',
-        teknisi: 'Rahmat (Plumbing)',
-        catatanAdmin: 'Penggantian seal kran baru telah selesai dikerjakan.',
-        tanggalLapor: '2026-07-25 11:00',
-        tanggalUpdate: '2026-07-26 10:15'
-    },
-    {
-        id: 'TRK-2026-004',
-        namaPelapor: 'Ahmad Fauzi, M.T.',
-        nimNip: '1990041501',
-        peranPelapor: 'Staf',
-        kontakPelapor: '081399887766',
-        gedung: 'Gedung Rektorat UINSSC',
-        ruangan: 'Ruang Rapat Utama Lt. 3',
-        lat: '-6.735200',
-        lng: '108.533200',
-        kategori: 'Kelistrikan & Lampu',
-        urgensi: 'Tinggi',
-        deskripsi: 'Lampu LED ceiling berkedip terus dan menimbulkan suara dengung saat rapat berlangsung.',
-        foto: PRESET_IMAGES.lampu,
-        status: 'Diproses',
-        teknisi: 'Joko (Kelistrikan)',
-        catatanAdmin: 'Driver ballast LED replacement sedang disiapkan oleh tim kelistrikan.',
-        tanggalLapor: '2026-07-29 13:45',
-        tanggalUpdate: '2026-07-29 16:10'
-    },
-    {
-        id: 'TRK-2026-005',
-        namaPelapor: 'Nabila Putri',
-        nimNip: '210203045',
-        peranPelapor: 'Mahasiswa',
-        kontakPelapor: '082155443322',
-        gedung: 'Fakultas Ilmu Tarbiyah (FITK)',
-        ruangan: 'Ruang Dosen Tarbiyah Lt. 2',
-        lat: '-6.734800',
-        lng: '108.533500',
-        kategori: 'Jaringan & Internet',
-        urgensi: 'Darurat',
-        deskripsi: 'Access Point WiFi lokasi FITK lantai 2 tidak memancarkan sinyal SSID kampus.',
-        foto: '',
-        status: 'Diajukan',
-        teknisi: 'Belum Ditunjuk',
-        catatanAdmin: 'Menunggu pengecekan switch jaringan ICT.',
-        tanggalLapor: '2026-07-31 10:00',
-        tanggalUpdate: '2026-07-31 10:00'
-    },
-    {
-        id: 'TRK-2026-006',
-        namaPelapor: 'Dedi Kurniawan',
-        nimNip: '1988022003',
-        peranPelapor: 'Staf',
-        kontakPelapor: '087811223344',
-        gedung: 'Fakultas Syariah & Ekonomi (FSEI)',
-        ruangan: 'Selasar Utama Lt. 1',
-        lat: '-6.735400',
-        lng: '108.533700',
-        kategori: 'Bangunan & Infrastruktur',
-        urgensi: 'Sedang',
-        deskripsi: 'Ubin keramik selasar pecah terangkat membahayakan mahasiswa yang melintas.',
-        foto: '',
-        status: 'Selesai',
-        teknisi: 'Sukarman (Sipil/Bangunan)',
-        catatanAdmin: 'Pemasangan keramik pengganti dan semen perekat telah selesai rapi.',
-        tanggalLapor: '2026-07-20 14:10',
-        tanggalUpdate: '2026-07-22 09:30'
-    },
-    {
-        id: 'TRK-2026-007',
-        namaPelapor: 'Dewi Lestari',
-        nimNip: '220501099',
-        peranPelapor: 'Mahasiswa',
-        kontakPelapor: '089677889900',
-        gedung: 'Fakultas Ushuluddin & Adab (FUAD)',
-        ruangan: 'Ruang Seminar 102',
-        lat: '-6.734500',
-        lng: '108.534000',
-        kategori: 'Pintu & Jendela',
-        urgensi: 'Rendah',
-        deskripsi: 'Engsel pintu kayu belakang macet kencang dan kunci engsel sulit diputar.',
-        foto: '',
-        status: 'Diajukan',
-        teknisi: 'Belum Ditunjuk',
-        catatanAdmin: 'Laporan tercatat di log perbaikan rutin.',
-        tanggalLapor: '2026-07-31 11:20',
-        tanggalUpdate: '2026-07-31 11:20'
-    },
-    {
-        id: 'TRK-2026-008',
-        namaPelapor: 'Rizky Pratama',
-        nimNip: '230102077',
-        peranPelapor: 'Mahasiswa',
-        kontakPelapor: '081299001122',
-        gedung: 'Gedung Perpustakaan Pusat',
-        ruangan: 'Ruang Baca & Komputer Lt. 2',
-        lat: '-6.735600',
-        lng: '108.534200',
-        kategori: 'Kelistrikan & Lampu',
-        urgensi: 'Tinggi',
-        deskripsi: 'Stop kontak meja belajar nomor 5 percikan api kecil saat colokan dilepas.',
-        foto: '',
-        status: 'Diproses',
-        teknisi: 'Joko (Kelistrikan)',
-        catatanAdmin: 'Stop kontak diisolasi sementara dan stop kontak baru disiapkan.',
-        tanggalLapor: '2026-07-30 15:30',
-        tanggalUpdate: '2026-07-30 17:00'
-    },
-    {
-        id: 'TRK-2026-009',
-        namaPelapor: 'Ust. Farhan Ridwan',
-        nimNip: '1979061201',
-        peranPelapor: 'Dosen',
-        kontakPelapor: '085211447788',
-        gedung: 'Gedung Pascasarjana & Ma\'had',
-        ruangan: 'Aula Utama Pascasarjana',
-        lat: '-6.734800',
-        lng: '108.530800',
-        kategori: 'Proyektor & Sound System',
-        urgensi: 'Sedang',
-        deskripsi: 'Mic wireless podium sering mendengung (feedback noise) tinggi.',
-        foto: '',
-        status: 'Selesai',
-        teknisi: 'Hendra (Audio System)',
-        catatanAdmin: 'Penyetelan mixer audio dan peredam frekuensi equalizer selesai.',
-        tanggalLapor: '2026-07-24 08:00',
-        tanggalUpdate: '2026-07-24 11:30'
-    },
-    {
-        id: 'TRK-2026-010',
-        namaPelapor: 'Tri Handoko',
-        nimNip: '200301144',
-        peranPelapor: 'Mahasiswa',
-        kontakPelapor: '083811992233',
-        gedung: 'Kampus 2 Saladara UINSSC',
-        ruangan: 'Ruang Serbaguna Lt. 1',
-        lat: '-6.744000',
-        lng: '108.525600',
-        kategori: 'Bangunan & Infrastruktur',
-        urgensi: 'Tinggi',
-        deskripsi: 'Terdapat rembesan air hujan dari atap saat hujan deras di dekat panggung utama.',
-        foto: '',
-        status: 'Diajukan',
-        teknisi: 'Belum Ditunjuk',
-        catatanAdmin: 'Diserahkan ke tim logistik Kampus 2 Saladara.',
-        tanggalLapor: '2026-07-31 07:15',
-        tanggalUpdate: '2026-07-31 07:15'
-    },
-    {
-        id: 'TRK-2026-011',
-        namaPelapor: 'Kantin Berkah Sejahtera (Ibu Sumiati)',
-        nimNip: 'MTR-01',
-        peranPelapor: 'Mitra Kampus',
-        kontakPelapor: '081288990001',
-        gedung: 'Laboratorium Terpadu & Pusat ICT',
-        ruangan: 'Foodcourt / Kantin Barat Stand 04',
-        lat: '-6.735800',
-        lng: '108.534100',
-        kategori: 'Sanitasi & Toilet',
-        urgensi: 'Tinggi',
-        deskripsi: 'Pipa pembuangan wastafel cuci piring meluap sehingga air menggenang di selasar foodcourt kantin.',
-        foto: PRESET_IMAGES ? PRESET_IMAGES.toilet : '',
-        status: 'Diproses',
-        teknisi: 'Rahmat (Plumbing)',
-        catatanAdmin: 'Tim sanitasi sedang menangani sumbatan pipa air limbah kantin.',
-        tanggalLapor: '2026-08-01 10:15',
-        tanggalUpdate: '2026-08-01 11:30'
-    }
-];
+const DEFAULT_SEED_DATA = [];
 
 function escapeHtml(text) {
     if (!text) return '';
@@ -588,6 +367,7 @@ document.addEventListener('DOMContentLoaded', () => {
             try { handleUrlTrackingParam(); } catch (e) { }
             try { checkUserReportProgressUpdates(); } catch (e) { console.error('checkUserReportProgressUpdates error:', e); }
             try { initLacakSectionWidgets(); } catch (e) { }
+            try { setTimeout(() => showUserPageTutorial(currentActiveUserTab || 'lapor', false), 850); } catch (e) { }
         });
     } catch (e) { console.error('loadReports error:', e); }
     try { initMapPicker(); } catch (e) { console.error('initMapPicker error:', e); }
@@ -1138,14 +918,20 @@ function updateThemeIcon(theme) {
 
 async function loadReports() {
     let loadedSuccess = false;
+    const dummyIds = new Set([
+        'TRK-2026-001', 'TRK-2026-002', 'TRK-2026-003', 'TRK-2026-004',
+        'TRK-2026-005', 'TRK-2026-006', 'TRK-2026-007', 'TRK-2026-008',
+        'TRK-2026-009', 'TRK-2026-010', 'TRK-2026-011'
+    ]);
     try {
-        const res = await fetch('../api/reports.php').catch(() => fetch('../api.php'));
+        const res = await fetch('../api/reports.php?_t=' + Date.now(), { cache: 'no-store' })
+            .catch(() => fetch('../api.php?_t=' + Date.now(), { cache: 'no-store' }));
         if (res && res.ok) {
             const text = await res.text();
             if (text.trim().startsWith('[')) {
                 const data = JSON.parse(text);
-                if (Array.isArray(data) && data.length > 0) {
-                    reportsData = data;
+                if (Array.isArray(data)) {
+                    reportsData = data.filter(r => r && !dummyIds.has(r.id));
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(reportsData));
                     loadedSuccess = true;
                 }
@@ -1159,18 +945,14 @@ async function loadReports() {
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved) {
             try {
-                reportsData = JSON.parse(saved);
-                if (!Array.isArray(reportsData) || reportsData.length === 0) {
-                    reportsData = JSON.parse(JSON.stringify(DEFAULT_SEED_DATA));
-                    saveReports();
-                }
+                const parsed = JSON.parse(saved);
+                reportsData = Array.isArray(parsed) ? parsed.filter(r => r && !dummyIds.has(r.id)) : [];
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(reportsData));
             } catch (e) {
-                reportsData = JSON.parse(JSON.stringify(DEFAULT_SEED_DATA));
-                saveReports();
+                reportsData = [];
             }
         } else {
-            reportsData = JSON.parse(JSON.stringify(DEFAULT_SEED_DATA));
-            saveReports();
+            reportsData = [];
         }
     }
 }
@@ -2103,6 +1885,7 @@ window.renderTruncatedText = renderTruncatedText;
 window.toggleTruncatedText = toggleTruncatedText;
 
 function switchUserTab(tab) {
+    currentActiveUserTab = tab || 'lapor';
     const tabLapor = document.getElementById('tabLapor');
     const tabRiwayat = document.getElementById('tabRiwayat');
     const tabLacak = document.getElementById('tabLacak');
@@ -2139,6 +1922,7 @@ function switchUserTab(tab) {
             initLacakSectionWidgets();
         }
     }
+    setTimeout(() => showUserPageTutorial(currentActiveUserTab, false), 250);
 }
 
 function handleKategoriChange() {
@@ -3694,9 +3478,9 @@ function checkUserReportProgressUpdates() {
 
     if (typeof Swal !== 'undefined') {
         Swal.fire({
-            title: '<span style="color:#005a36; font-size:18px; font-weight:800;">Pemberitahuan Progres Laporan</span>',
+            title: '<span style="color:var(--text-main); font-size:18px; font-weight:800;">Pemberitahuan Progres Laporan</span>',
             html: `
-                <div style="font-size:13px; color:#475569; margin-bottom:12px; text-align:left;">
+                <div style="font-size:13px; color:var(--text-muted); margin-bottom:12px; text-align:left;">
                     Terdapat pembaruan status dan tindak lanjut sarpras pada laporan Anda:
                 </div>
                 <div style="max-height:280px; overflow-y:auto; padding-right:4px;">
@@ -3706,6 +3490,12 @@ function checkUserReportProgressUpdates() {
             icon: 'info',
             confirmButtonText: 'Tutup &amp; Mengerti',
             confirmButtonColor: '#005a36',
+            showCloseButton: true,
+            scrollbarPadding: false,
+            heightAuto: false,
+            customClass: {
+                popup: 'simpel-clean-swal-popup'
+            },
             didOpen: () => {
                 const buttons = document.querySelectorAll('.btnReviewProgressPopup');
                 buttons.forEach(btn => {
@@ -4510,4 +4300,155 @@ function trackReportFromList(ticketId) {
         doSearchTicket();
         input.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
+}
+
+// =========================================================================
+// PANDUAN / TUTORIAL PENGGUNAAN PER HALAMAN (PORTAL PELAPOR USER)
+// =========================================================================
+let currentActiveUserTab = 'lapor';
+const __shownUserTutorialsSession = new Set();
+
+const USER_PAGE_TUTORIALS = {
+    lapor: {
+        badge: 'HALAMAN 1 / 3 — FORMULIR PENGADUAN',
+        title: 'Panduan Buat Laporan Kerusakan',
+        icon: 'fa-pen-to-square',
+        steps: [
+            {
+                title: '1. Verifikasi Identitas Pelapor',
+                desc: 'Data nama, NIM/NIP, dan kontak Anda otomatis terisi dari akun login. Pastikan nomor WhatsApp aktif untuk menerima pembaruan penanganan.'
+            },
+            {
+                title: '2. Pilih Kategori, Gedung & Titik Peta GIS',
+                desc: 'Tentukan kategori kerusakan dan ruangan, lalu geser pin atau gunakan tombol GPS pada peta. Titik lokasi wajib berada di dalam 5 kawasan resmi kampus UINSSC.'
+            },
+            {
+                title: '3. Unggah Foto Bukti Fisik & Deskripsi',
+                desc: 'Lampirkan foto kondisi kerusakan (JPG/PNG/WebP maksimal 5 MB) beserta uraian singkat agar teknisi dapat menyiapkan peralatan yang tepat.'
+            },
+            {
+                title: '4. Kirim Laporan & Simpan Tiket PDF',
+                desc: 'Setelah terkirim, Anda akan memperoleh Nomor Tiket resmi (TRK) dan dapat mengunduh bukti lembar tiket PDF ber-QR Code.'
+            }
+        ]
+    },
+    riwayat: {
+        badge: 'HALAMAN 2 / 3 — RIWAYAT PENGADUAN',
+        title: 'Panduan Riwayat Laporan Saya',
+        icon: 'fa-clock-rotate-left',
+        steps: [
+            {
+                title: '1. Pantau Seluruh Laporan Pribadi',
+                desc: 'Halaman ini menampilkan seluruh tiket pengaduan yang pernah Anda kirimkan beserta status terkininya (Diajukan, Diproses, atau Selesai).'
+            },
+            {
+                title: '2. Pratinjau Foto & Cetak Bukti PDF',
+                desc: 'Klik foto kerusakan untuk memperbesar gambar (Lightbox), atau gunakan tombol Cetak / Unduh PDF untuk menyimpan lembar tiket resmi ber-QR Code.'
+            },
+            {
+                title: '3. Lacak Progres & Pembatalan Laporan',
+                desc: 'Klik tombol Lacak untuk melihat rincian tahapan perbaikan, atau hapus laporan yang masih berstatus Diajukan apabila terjadi kekeliruan input.'
+            }
+        ]
+    },
+    lacak: {
+        badge: 'HALAMAN 3 / 3 — PELACAKAN & PETA',
+        title: 'Panduan Lacak Status Tiket',
+        icon: 'fa-magnifying-glass-location',
+        steps: [
+            {
+                title: '1. Pencarian Tiket Real-Time',
+                desc: 'Masukkan Nomor Tiket (contoh: TRK-2026-...) atau NIM/NIP pelapor pada kolom pencarian untuk melihat progres 5 tahapan penanganan secara transparan.'
+            },
+            {
+                title: '2. Informasi Perbaikan Sedang Berjalan',
+                desc: 'Pantau daftar perbaikan fasilitas yang sedang aktif ditangani oleh tim teknisi lapangan UINSSC secara langsung.'
+            },
+            {
+                title: '3. Peta Sebaran Kerusakan Kampus',
+                desc: 'Gunakan peta GIS interaktif untuk melihat titik lokasi kerusakan yang sedang diproses di seluruh 5 kawasan kampus.'
+            }
+        ]
+    }
+};
+
+function getUserTutorialHideKey(tab) {
+    return `SIMPEL_TUTORIAL_HIDE_USER_${tab}`;
+}
+
+function showUserPageTutorial(tab, force = false) {
+    const key = tab && USER_PAGE_TUTORIALS[tab] ? tab : 'lapor';
+    const data = USER_PAGE_TUTORIALS[key];
+    if (!data || typeof Swal === 'undefined') return;
+
+    const storageKey = getUserTutorialHideKey(key);
+    if (!force) {
+        if (localStorage.getItem(storageKey) === '1') return;
+        if (__shownUserTutorialsSession.has(key)) return;
+        if (Swal.isVisible()) {
+            // Tunda hingga pop-up lain selesai ditutup
+            setTimeout(() => showUserPageTutorial(key, false), 1500);
+            return;
+        }
+    }
+
+    __shownUserTutorialsSession.add(key);
+    const isCurrentlyHidden = localStorage.getItem(storageKey) === '1';
+
+    const stepsHtml = data.steps.map((st, idx) => `
+        <div style="display:flex; gap:12px; align-items:flex-start; padding:11px 14px; border-radius:12px; background:rgba(16,185,129,0.06); border:1px solid var(--border-color); margin-bottom:8px;">
+            <div style="width:26px; height:26px; border-radius:8px; background:rgba(197,146,53,0.2); border:1px solid rgba(197,146,53,0.45); color:var(--gold); font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:1px;">
+                ${idx + 1}
+            </div>
+            <div style="min-width:0; flex:1;">
+                <div style="font-weight:800; font-size:13.5px; color:var(--text-main); margin-bottom:3px; line-height:1.3;">${escapeHtml(st.title.replace(/^\d+\.\s*/, ''))}</div>
+                <div style="font-size:12.5px; color:var(--text-muted); line-height:1.48;">${escapeHtml(st.desc)}</div>
+            </div>
+        </div>
+    `).join('');
+
+    Swal.fire({
+        title: `
+            <div style="display:flex; flex-direction:column; align-items:center; gap:10px; margin:0; padding:0;">
+                <span style="display:inline-flex; align-items:center; justify-content:center; padding:5px 14px; border-radius:999px; background:rgba(197,146,53,0.14); border:1px solid rgba(197,146,53,0.4); font-size:10.5px; font-weight:800; letter-spacing:0.9px; line-height:1.25; color:var(--gold); text-transform:uppercase;">
+                    ${escapeHtml(data.badge)}
+                </span>
+                <div style="display:flex; align-items:center; justify-content:center; gap:9px; font-size:18px; font-weight:800; color:var(--text-main); line-height:1.3;">
+                    <i class="fa-solid ${data.icon}" style="color:var(--gold); font-size:17px;"></i>
+                    <span>${escapeHtml(data.title)}</span>
+                </div>
+            </div>
+        `,
+        html: `
+            <div style="text-align:left; margin-top:4px;">
+                ${stepsHtml}
+                <label style="display:flex; align-items:center; gap:10px; margin-top:12px; padding:10px 14px; border-radius:10px; background:rgba(128,128,128,0.08); border:1px dashed var(--border-color); font-size:12.5px; font-weight:600; color:var(--text-main); cursor:pointer; user-select:none;">
+                    <input type="checkbox" id="chkDontShowUserTutorial" ${isCurrentlyHidden ? 'checked' : ''} style="width:16px; height:16px; accent-color:var(--gold); cursor:pointer; flex-shrink:0; margin:0;">
+                    <span style="line-height:1.35;">Jangan tampilkan lagi panduan untuk halaman ini</span>
+                </label>
+            </div>
+        `,
+        confirmButtonText: '<i class="fa-solid fa-check" style="margin-right:6px;"></i> Mengerti, Lanjutkan',
+        confirmButtonColor: '#005a36',
+        showCloseButton: true,
+        width: '560px',
+        scrollbarPadding: false,
+        heightAuto: false,
+        allowOutsideClick: true,
+        customClass: {
+            popup: 'simpel-clean-swal-popup'
+        },
+        preConfirm: () => {
+            const chk = document.getElementById('chkDontShowUserTutorial');
+            if (chk && chk.checked) {
+                localStorage.setItem(storageKey, '1');
+            } else {
+                localStorage.removeItem(storageKey);
+            }
+        }
+    });
+}
+
+function showCurrentUserTutorial(force = true) {
+    showUserPageTutorial(currentActiveUserTab || 'lapor', force);
 }

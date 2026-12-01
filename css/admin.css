@@ -406,6 +406,7 @@
     background: rgba(197, 146, 53, 0.12) !important;
     color: #f6d27e !important;
 }
+
 .sidebar-scope-pill.role-superadmin i {
     color: var(--gold);
 }
@@ -415,6 +416,7 @@
     background: rgba(45, 212, 191, 0.08) !important;
     color: #99f6e4 !important;
 }
+
 .sidebar-scope-pill.role-admin i {
     color: #2dd4bf;
 }
@@ -424,9 +426,11 @@
     border-color: #fde68a !important;
     color: #92400e !important;
 }
+
 [data-theme="light"] .sidebar-scope-pill.role-superadmin i {
     color: #92400e !important;
 }
+
 [data-theme="light"] .sidebar-scope-pill.role-admin {
     background: #f0fdfa !important;
     border-color: #ccfbf1 !important;
@@ -481,8 +485,17 @@
 }
 
 @keyframes serverPulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.65; transform: scale(0.9); }
+
+    0%,
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+
+    50% {
+        opacity: 0.65;
+        transform: scale(0.9);
+    }
 }
 
 .sidebar-server-refresh {
@@ -1850,6 +1863,7 @@
     background: #d97706;
     color: #ffffff;
 }
+
 .staff-action-group {
     display: inline-flex;
     align-items: center;
@@ -1884,6 +1898,7 @@
     border-color: rgba(197, 146, 53, 0.4);
     color: var(--gold);
 }
+
 .btn-staff-pill.btn-staff-wilayah:hover {
     background: rgba(197, 146, 53, 0.26);
     border-color: var(--gold);
@@ -1897,6 +1912,7 @@
     border-color: #fde68a !important;
     color: #92400e !important;
 }
+
 [data-theme="light"] .btn-staff-pill.btn-staff-wilayah:hover {
     background: #92400e !important;
     border-color: #92400e !important;
@@ -1908,6 +1924,7 @@
     border-color: rgba(34, 197, 94, 0.35);
     color: #22c55e;
 }
+
 .btn-staff-pill.btn-staff-status.is-active:hover {
     background: rgba(34, 197, 94, 0.22);
     border-color: #22c55e;
@@ -1920,6 +1937,7 @@
     border-color: rgba(148, 163, 184, 0.35);
     color: #94a3b8;
 }
+
 .btn-staff-pill.btn-staff-status.is-inactive:hover {
     background: rgba(148, 163, 184, 0.22);
     border-color: #cbd5e1;
@@ -1932,6 +1950,7 @@
     border-color: rgba(6, 182, 212, 0.35);
     color: #06b6d4;
 }
+
 .btn-staff-pill.btn-staff-edit:hover {
     background: rgba(6, 182, 212, 0.22);
     border-color: #06b6d4;
@@ -1942,21 +1961,25 @@
 [data-theme="light"] .btn-staff-pill {
     background: #ffffff;
 }
+
 [data-theme="light"] .btn-staff-pill.btn-staff-wilayah {
     background: rgba(234, 179, 8, 0.1);
     color: #b45309;
     border-color: rgba(234, 179, 8, 0.4);
 }
+
 [data-theme="light"] .btn-staff-pill.btn-staff-status.is-active {
     background: rgba(22, 163, 74, 0.1);
     color: #15803d;
     border-color: rgba(22, 163, 74, 0.4);
 }
+
 [data-theme="light"] .btn-staff-pill.btn-staff-status.is-inactive {
     background: #f1f5f9;
     color: #64748b;
     border-color: #cbd5e1;
 }
+
 [data-theme="light"] .btn-staff-pill.btn-staff-edit {
     background: rgba(8, 145, 178, 0.1);
     color: #0e7490;
@@ -2169,10 +2192,24 @@
         width: 280px !important;
         max-width: 85vw !important;
         height: 100vh !important;
-        padding: 20px 16px !important;
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        padding: 16px 16px max(24px, env(safe-area-inset-bottom)) !important;
         z-index: 1000 !important;
         transform: translateX(-100%) !important;
         box-shadow: none !important;
+        overflow: hidden !important;
+    }
+
+    .sidebar-menu {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        overflow-y: auto !important;
+    }
+
+    .sidebar-footer {
+        flex-shrink: 0 !important;
+        padding-bottom: 4px !important;
     }
 
     .admin-wrapper.mobile-sidebar-open .admin-sidebar {
@@ -2217,6 +2254,11 @@
     .admin-wrapper.sidebar-collapsed .sidebar-menu li,
     .sidebar-menu li {
         display: block !important;
+    }
+
+    .admin-wrapper.sidebar-collapsed .sidebar-menu li.hidden,
+    .sidebar-menu li.hidden {
+        display: none !important;
     }
 
     .admin-wrapper.sidebar-collapsed .sidebar-menu li a,
@@ -2788,4 +2830,148 @@
     background: var(--gold, #f59e0b);
     color: #ffffff;
     box-shadow: 0 2px 8px rgba(212, 163, 67, 0.35);
+}
+
+/* ==========================================================================
+   ANTI-LAYOUT SHIFT (MENCEGAH LAYAR BERGESER SAAT POP-UP SWEETALERT2 MUNCUL)
+   ========================================================================== */
+html {
+    scrollbar-gutter: stable;
+}
+
+html.swal2-shown:not(.swal2-no-backdrop):not(.swal2-toast-shown) {
+    overflow-y: visible !important;
+    padding-right: 0 !important;
+}
+
+body.swal2-shown:not(.swal2-no-backdrop):not(.swal2-toast-shown) {
+    padding-right: 0 !important;
+    overflow-y: visible !important;
+}
+
+html.swal2-height-auto,
+body.swal2-height-auto {
+    height: auto !important;
+    min-height: 100vh !important;
+}
+
+/* ==========================================================================
+   FILTER KATEGORI PETA GIS & ORNAMEN GEOMETRI DASHBOARD ADMIN
+   ========================================================================== */
+.gis-cat-filter-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.06);
+    padding: 4px 10px 4px 12px;
+    border-radius: 20px;
+    border: 1px solid var(--border-color);
+}
+
+[data-theme="light"] .gis-cat-filter-pill {
+    background: #ffffff;
+    border-color: #cbd5e1;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+.gis-cat-filter-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--gold);
+    white-space: nowrap;
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+[data-theme="light"] .gis-cat-filter-label {
+    color: #005a36;
+}
+
+.gis-cat-filter-select {
+    background-color: var(--bg-input) !important;
+    color: var(--text-main) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 12px !important;
+    padding: 4px 12px !important;
+    min-height: 30px !important;
+    min-width: 170px;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    cursor: pointer;
+}
+
+[data-theme="light"] .gis-cat-filter-select {
+    background-color: #f8fafc !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+}
+
+.admin-wrapper {
+    position: relative;
+    z-index: 1;
+}
+
+.simpel-clean-swal-popup {
+    border-radius: 18px !important;
+    border: 1px solid var(--border-color) !important;
+    padding: 20px 24px 20px !important;
+    width: min(560px, 92vw) !important;
+    max-width: 94vw !important;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45) !important;
+    box-sizing: border-box !important;
+}
+
+.simpel-clean-swal-popup .swal2-title {
+    padding: 0 28px 4px !important;
+    margin: 0 !important;
+    font-size: 16px !important;
+    line-height: 1.25 !important;
+}
+
+.simpel-clean-swal-popup .swal2-html-container {
+    margin: 10px 0 0 !important;
+    padding: 0 4px !important;
+    max-height: 64vh !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    text-align: left !important;
+}
+
+.simpel-clean-swal-popup .swal2-actions {
+    margin-top: 18px !important;
+    width: 100% !important;
+}
+
+.simpel-clean-swal-popup .swal2-confirm {
+    border-radius: 10px !important;
+    padding: 10px 26px !important;
+    font-weight: 700 !important;
+    font-size: 13.5px !important;
+    white-space: nowrap !important;
+}
+
+@media (max-width: 640px) {
+    .simpel-clean-swal-popup {
+        width: 94vw !important;
+        padding: 18px 14px 16px !important;
+        border-radius: 16px !important;
+    }
+
+    .simpel-clean-swal-popup .swal2-title {
+        padding: 2px 24px 4px !important;
+        font-size: 16px !important;
+    }
+
+    .simpel-clean-swal-popup .swal2-html-container {
+        max-height: 60vh !important;
+        padding: 0 2px !important;
+        font-size: 12.5px !important;
+    }
+
+    .simpel-clean-swal-popup .swal2-confirm {
+        width: 100% !important;
+        padding: 11px 16px !important;
+    }
 }

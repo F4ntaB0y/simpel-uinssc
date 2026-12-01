@@ -58,7 +58,9 @@ c:\Users\ASUS\OneDrive\Desktop\Kerja Praktik 2026\
 │   ├── reports.php               # Handler CRUD (POST, GET, PUT, DELETE) Laporan Sarpras
 │   ├── zones.php                 # Handler Koordinat Poligon Geofencing Kawasan
 │   ├── categories.php            # Handler Master Kategori Fasilitas & Waktu SLA
+│   ├── settings.php              # Handler Pengaturan Global, Tata Letak & SOC (Real-Time)
 │   ├── staff.php                 # Handler Personil Staf & Penugasan Wilayah Kerja
+│   ├── deploy_runner.php         # Endpoint Auto-Deployment Produksi
 │   └── Bridge API v2 (...).json  # Koleksi Spesifikasi API Endpoint
 ├── uploads/                      # Direktori Penyimpanan Berkas Fisik Unggahan
 │   ├── .htaccess                 # Proteksi Keamanan Eksekusi Skrip Berbahaya
@@ -73,16 +75,16 @@ c:\Users\ASUS\OneDrive\Desktop\Kerja Praktik 2026\
 │   ├── user.css                  # Desain Khusus Portal Pelapor Civitas Kampus
 │   └── admin.css                 # Desain Khusus Dashboard Tata Kelola Sarpras
 ├── js/                           # Skrip Logika Aplikasi Modular
-│   ├── user.js                   # Logika Portal Pelapor (GPS, Leaflet, Form, Cetak PDF, Auto-Logout)
-│   └── admin.js                  # Logika Dashboard Admin (KPI, Peta GIS, Heatmap, SOC, WhatsApp)
+│   ├── site-builder.js           # Mesin Tata Letak Dinamis & Sinkronisasi Global Server
+│   ├── webgl-tour.js             # Latar Belakang Kampus Interaktif
+│   ├── user.js                   # Logika Portal Pelapor (GPS, Leaflet, Form, PDF, Panduan)
+│   └── admin.js                  # Logika Dashboard Admin (KPI, GIS, Heatmap, SOC, Studio)
 ├── pages/                        # Modul Halaman Antarmuka
 │   ├── user.html                 # Antarmuka Pengaduan Publik Civitas & Lacak Tiket
 │   └── admin.html                # Antarmuka Dashboard Admin Sarpras & Super Admin
-└── docs/                         # Dokumen Panduan & Materi Kerja Praktik
-    ├── DOKUMENTASI_LAYOUT.md     # Panduan Struktur Antarmuka & Tata Letak
-    ├── MATERI_PRESENTASI_PPT.md  # Materi Tayang Sidang / Presentasi Proyek
-    ├── PANDUAN_PENGGUNAAN.md     # Panduan Operasional Pengguna
-    └── diagram_sistem.html       # Visualisasi Diagram Alur Sistem
+├── test.js                       # Suite Pengujian Otomatis (60 Skenario Sistem & API)
+├── deploy.js                     # Skrip Auto-Deployment ke Server Produksi
+└── server.js                     # Server HTTP Pengembangan Lokal (Node.js)
 ```
 
 ---
@@ -94,17 +96,18 @@ c:\Users\ASUS\OneDrive\Desktop\Kerja Praktik 2026\
 - **Deteksi Koordinat GPS & Geofencing:** Peta interaktif Leaflet.js yang mendeteksi posisi pelapor dan mengunci validitas lokasi dalam radius 5 kawasan kampus resmi UINSSC.
 - **Unggah Foto Bukti Fisik:** Mendukung berkas foto berformat JPG, PNG, dan WebP dengan batas maksimal 5 MB serta kompresi otomatis berbasis Canvas.
 - **Lightbox Pratinjau Gambar:** Pratinjau foto resolusi tinggi terintegrasi tanpa risiko layar putih atau tab kosong.
-- **Lacak Progres Real-Time:** Penelusuran status 5 tahapan perkembangan tiket secara transparan.
+- **Lacak Progres Real-Time & Peta Kampus:** Penelusuran status 5 tahapan perkembangan tiket, daftar perbaikan aktif, serta peta sebaran kerusakan dengan masking 5 kawasan kampus.
+- **Panduan Interaktif Per-Halaman:** Tutorial penggunaan kontekstual di setiap tab (Formulir, Riwayat, Lacak) lengkap dengan opsi *"Jangan tampilkan lagi"*.
 - **Lembar Bukti PDF & QR Code:** Ekspor berkas tiket resmi format A4 berstempel digital dan dilengkapi kode QR untuk verifikasi instan di lapangan.
-- **Keamanan Sesi Pengguna:** Otomatis keluar (logout) apabila tidak ada aktivitas selama lebih dari 20 menit guna melindungi privasi akun civitas.
+- **Keamanan Sesi Pengguna:** Otomatis keluar (logout) apabila tidak ada aktivitas selama lebih dari 20 menit serta sinkronisasi pencabutan sesi atau mode pemeliharaan secara real-time.
 
 ### B. Dasbor Tata Kelola Admin Sarpras & Super Admin
 - **Ringkasan Indikator Kinerja (KPI):** Panel metrik pemantauan total laporan, jumlah tiket dalam penanganan, laporan terselesaikan, dan rasio kepatuhan SLA.
-- **Peta Spasial GIS & Damage Heatmap:** Visualisasi sebaran kerusakan fasilitas dengan pendaran warna gradien (Merah/Oranye/Kuning/Biru) berdasarkan tingkat urgensi insiden.
-- **Editor Poligon Wilayah Kampus:** Kemampuan manajemen titik batas wilayah geofencing interaktif langsung dari peta admin.
-- **Penugasan Wilayah Kerja Staf:** Pembagian zonasi pengawasan bagi teknisi lapangan (Kampus Utama, Gedung Cyber, Pascasarjana, dsb.) disertai filter antrean tugas khusus.
-- **Disposisi Surat Perintah Kerja (SPK) WhatsApp:** Generator format pesan WhatsApp otomatis ke teknisi penanggung jawab spesialisasi.
-- **Pusat Rekapitulasi & Audit Trail (SOC):** Rekapitulasi data laporan ke dalam format cetak lembar resmi ber-Kop Surat atau ekspor CSV, didukung log pengawasan operasional sistem.
+- **Peta Spasial GIS & Damage Heatmap:** Visualisasi sebaran kerusakan fasilitas dengan pendaran warna gradien berdasarkan tingkat urgensi serta filter kategori dinamis.
+- **Editor Poligon Wilayah Kampus (Super Admin):** Manajemen titik batas wilayah geofencing bernomor urut langsung di peta, lengkap dengan fitur **Undo / Redo** (`Ctrl+Z` / `Ctrl+Y`).
+- **Studio Tata Letak & Halaman (Super Admin):** Pengaturan urutan komponen, aktivasi ON/OFF bagian pada halaman Login, Portal User, Tab Lacak, hingga Dashboard Admin secara dinamis dan tersinkronisasi global ke seluruh perangkat melalui database MySQL.
+- **Penugasan Wilayah Kerja Staf & Disposisi WhatsApp:** Pembagian zonasi pengawasan teknisi lapangan serta generator Surat Perintah Kerja (SPK) WhatsApp.
+- **Security War Room (SOC) & Audit Trail:** Rekam jejak aktivitas sistem, fitur **Logout Massal Lintas Perangkat**, serta sakelar **Mode Perbaikan Server** (*Maintenance Mode*) yang memblokir akses login non-superadmin di sisi server.
 
 ---
 
@@ -142,15 +145,18 @@ Buka peramban pada alamat: `http://localhost:8080/index.html`
 
 ---
 
-## 7. Akun Pengujian Sistem (Demo Credentials)
+## 7. Akun Akses & Pengujian Otomatis
 
-| Peran (Role) | Username | Kata Sandi | Cakupan Wewenang |
-| :--- | :--- | :--- | :--- |
-| **Super Admin** | `superadmin` | `admin123` | Akses penuh, manajemen akun staf, konfigurasi geofencing, audit log SOC, pengaturan SLA |
-| **Admin Sarpras Wilayah 1** | `admin_fauzi` | `admin123` | Penanganan tiket fasilitas kawasan Kampus Utama, delegasi teknisi, cetak rekap |
-| **Admin Sarpras Wilayah 2** | `admin_dewi` | `admin123` | Penanganan tiket fasilitas kawasan Gedung Cyber & Pascasarjana |
-| **Mitra Kampus** | `mitra` | `mitra123` | Pengawasan sarana dan fasilitas area kantin / pujasera |
-| **Civitas Pelapor** | *(Akses Publik / SSO)* | *(Formulir Mandiri)* | Pembuatan laporan fasilitas, pelacakan tiket, unduh berkas bukti PDF |
+Aplikasi menerapkan otorisasi bertingkat (**Pelapor Civitas**, **Admin Sarpras**, dan **Super Admin**) yang dikelola secara terpusat melalui basis data MySQL. Pada halaman masuk, pengelola dapat menekan logo **SIMPEL UINSSC** pada navbar sebanyak **3 kali** (atau pintasan `Ctrl + Shift + S`) untuk membuka pop-up akses cepat otoritas.
+
+### Pengujian & Deployment Otomatis
+```bash
+# Menjalankan 60 skenario pengujian sintaksis, geofencing, API & database produksi
+node test.js
+
+# Mengemas dan mengunggah pembaruan ke server produksi secara otomatis
+node deploy.js
+```
 
 ---
 
@@ -159,8 +165,7 @@ Buka peramban pada alamat: `http://localhost:8080/index.html`
 | Metode | Endpoint | Deskripsi Fungsi |
 | :--- | :--- | :--- |
 | `GET` | `/api/health.php` | Memeriksa status kesehatan koneksi database MySQL, versi PHP, dan ketersediaan folder upload |
-| `POST` | `/api/auth.php?action=login` | Autentikasi server-side dan pembuatan sesi pengguna (Admin, Petugas, Mitra) |
-| `POST` | `/api/auth.php?action=logout` | Mengakhiri sesi pengguna aktif di sisi server |
+| `POST` | `/api/auth.php` | Autentikasi server-side, pembuatan sesi multi-role, dan pengecekan Mode Perbaikan Server |
 | `POST` | `/api/upload.php` | Mengunggah foto bukti fisik (JPG/PNG/WEBP, maksimal 5 MB) ke penyimpanan fisik server |
 | `GET` | `/api/reports.php` | Mengambil daftar seluruh pengaduan fasilitas dari database |
 | `GET` | `/api/reports.php?id=TRK-...` | Mengambil detail laporan real-time berdasarkan kode tiket tertentu |
@@ -171,8 +176,12 @@ Buka peramban pada alamat: `http://localhost:8080/index.html`
 | `POST` | `/api/zones.php` | Menyimpan pembaruan koordinat poligon geofencing kampus |
 | `GET` | `/api/categories.php` | Mengambil daftar kategori fasilitas dan standar durasi SLA |
 | `POST` | `/api/categories.php` | Memperbarui master data kategori fasilitas |
-| `GET` | `/api/staff.php` | Mengambil data staf teknisi beserta pembagian zonasi wilayah penugasan |
+| `DELETE` | `/api/categories.php?id=...` | Menghapus kategori fasilitas dari database MySQL |
+| `GET` | `/api/staff.php` | Mengambil data personil admin/petugas beserta pembagian zonasi wilayah penugasan |
 | `POST` | `/api/staff.php` | Menyimpan pembaruan personil dan wilayah penugasan |
+| `DELETE` | `/api/staff.php?id=...` | Menghapus data personil dari database MySQL |
+| `GET` | `/api/settings.php` | Mengambil konfigurasi tata letak dinamis (`SIMPEL_SITE_BUILDER_V1`), status SOC, & mode perbaikan |
+| `POST` | `/api/settings.php` | Menyimpan pengaturan tata letak global, pencabutan sesi, atau mode perbaikan ke MySQL |
 
 ---
 

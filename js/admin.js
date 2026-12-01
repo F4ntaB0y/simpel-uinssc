@@ -34,53 +34,32 @@ const CAMPUS_ZONE_METAS = {
 };
 
 const DEFAULT_STAFF_DATA = [
-    { id: 'ADM-01', username: 'admin_fauzi', password: 'admin123', nama: 'Ahmad Fauzi, S.T.', role: 'admin', bidang: 'Admin Sarpras Kampus Utama', wa: '081234560001', status: 'Aktif', wilayah: ['kampus_utama', 'gedung_seberang'] },
-    { id: 'ADM-02', username: 'admin_dewi', password: 'admin123', nama: 'Dewi Sartika, S.Kom.', role: 'admin', bidang: 'Admin Gedung Cyber & IT', wa: '081234560002', status: 'Aktif', wilayah: ['gedung_cyber', 'pascasarjana_mahad'] },
-    { id: 'MTR-01', username: 'mitra', password: 'mitra123', nama: 'Kantin Berkah Sejahtera (Ibu Sumiati)', role: 'mitra', bidang: 'Kantin Kampus & Pujasera', wa: '081288990001', status: 'Aktif', wilayah: ['kampus_utama'] },
-    { id: 'MTR-02', username: 'mitra_bank', password: 'mitra123', nama: 'Bank Syariah Mitra Kampus', role: 'mitra', bidang: 'Perbankan & ATM Center Kampus', wa: '081288990002', status: 'Aktif', wilayah: ['kampus_utama'] },
-    { id: 'MTR-03', username: 'indocare', password: 'mitra123', nama: 'PT. Indocare Facility Services', role: 'mitra', bidang: 'Vendor Kebersihan & Hygiene', wa: '081288990003', status: 'Aktif', wilayah: ['kampus_utama', 'gedung_cyber', 'gedung_seberang', 'pascasarjana_mahad', 'area_saladara'] },
-    { id: 'TKN-01', nama: 'Bambang Sudiro', role: 'petugas', bidang: 'AC & Pendingin (HVAC)', wa: '081298765001', status: 'Aktif', wilayah: ['kampus_utama', 'gedung_cyber'] },
-    { id: 'TKN-02', nama: 'Joko Purnomo', role: 'petugas', bidang: 'Kelistrikan & Lampu', wa: '081298765002', status: 'Aktif', wilayah: ['kampus_utama', 'gedung_seberang', 'area_saladara'] },
-    { id: 'TKN-03', nama: 'Rahmat Hidayat', role: 'petugas', bidang: 'Sanitasi & Plumbing', wa: '081298765003', status: 'Aktif', wilayah: ['kampus_utama', 'pascasarjana_mahad'] },
-    { id: 'TKN-04', nama: 'Hendra Wijaya', role: 'petugas', bidang: 'Proyektor & Sound System', wa: '081298765004', status: 'Aktif', wilayah: ['kampus_utama', 'gedung_cyber'] },
-    { id: 'TKN-05', nama: 'Sukarman', role: 'petugas', bidang: 'Sipil & Bangunan', wa: '081298765005', status: 'Aktif', wilayah: ['kampus_utama', 'gedung_seberang', 'pascasarjana_mahad', 'area_saladara'] },
-    { id: 'TKN-06', nama: 'Ilham Kurnia', role: 'petugas', bidang: 'Jaringan & Internet (ICT)', wa: '081298765006', status: 'Aktif', wilayah: ['kampus_utama', 'gedung_cyber', 'gedung_seberang', 'pascasarjana_mahad', 'area_saladara'] },
-    { id: 'TKN-07', nama: 'Agus Setiawan', role: 'petugas', bidang: 'Pintu, Kunci & Mebel', wa: '081298765007', status: 'Aktif', wilayah: ['kampus_utama', 'gedung_cyber'] }
+    {
+        id: 'ADM-01',
+        username: 'admin',
+        password: 'UinsscAdmin#2026',
+        nama: 'Administrator Sarpras',
+        role: 'admin',
+        bidang: 'Pengelola Sarana & Prasarana Kampus',
+        wa: '081234560000',
+        status: 'Aktif',
+        wilayah: ['kampus_utama', 'gedung_cyber', 'gedung_seberang', 'pascasarjana_mahad', 'area_saladara']
+    }
 ];
 
 function loadStaffAccounts() {
     const raw = localStorage.getItem(STORAGE_STAFF_KEY);
     if (raw) {
         try {
-            staffAccounts = JSON.parse(raw);
-            let needsSave = false;
-            // Sinkronkan akun Mitra bawaan jika belum pernah ada
-            if (!staffAccounts.some(s => s.role === 'mitra')) {
-                const defaultMitras = DEFAULT_STAFF_DATA.filter(s => s.role === 'mitra');
-                staffAccounts.push(...defaultMitras);
-                needsSave = true;
-            }
-            // Normalisasi atribut wilayah untuk akun lama yang belum memilikinya
-            staffAccounts.forEach(s => {
-                if (!Array.isArray(s.wilayah) || s.wilayah.length === 0) {
-                    if (s.role === 'admin') {
-                        s.wilayah = (s.bidang && s.bidang.toLowerCase().includes('cyber')) ? ['gedung_cyber', 'pascasarjana_mahad'] : ['kampus_utama', 'gedung_seberang'];
-                    } else if (s.role === 'mitra') {
-                        s.wilayah = ['kampus_utama'];
-                    } else {
-                        s.wilayah = ['kampus_utama', 'gedung_cyber'];
-                    }
-                    needsSave = true;
-                }
-            });
-            if (needsSave) saveStaffAccounts();
+            const parsed = JSON.parse(raw);
+            staffAccounts = Array.isArray(parsed) && parsed.length > 0 ? parsed : [...DEFAULT_STAFF_DATA];
         } catch (e) {
             staffAccounts = [...DEFAULT_STAFF_DATA];
-            saveStaffAccounts();
+            localStorage.setItem(STORAGE_STAFF_KEY, JSON.stringify(staffAccounts));
         }
     } else {
         staffAccounts = [...DEFAULT_STAFF_DATA];
-        saveStaffAccounts();
+        localStorage.setItem(STORAGE_STAFF_KEY, JSON.stringify(staffAccounts));
     }
 }
 
@@ -294,228 +273,7 @@ function toggleAdminMapMode() {
     renderAdminTable();
 }
 
-const DEFAULT_SEED_DATA = [
-    {
-        id: 'TRK-2026-001',
-        namaPelapor: 'Budi Santoso',
-        nimNip: '220101844',
-        peranPelapor: 'Mahasiswa',
-        kontakPelapor: '081234567891',
-        gedung: 'Kawasan Kampus Utama',
-        ruangan: 'Lab Komputer 3 (Lt. 2)',
-        lat: '-6.735000',
-        lng: '108.533800',
-        kategori: 'AC & Pendingin',
-        urgensi: 'Tinggi',
-        deskripsi: 'AC nomor 2 berbunyi kencang dan meneteskan air lumayan deras tepat di atas unit komputer meja 14.',
-        foto: '',
-        status: 'Diproses',
-        teknisi: 'Bambang (Teknisi HVAC)',
-        catatanAdmin: 'Freon bocor & pembersihan filter sedang dilakukan.',
-        tanggalLapor: '2026-07-28 09:15',
-        tanggalUpdate: '2026-07-28 14:20'
-    },
-    {
-        id: 'TRK-2026-002',
-        namaPelapor: 'Dr. Ir. Hendra Wijaya',
-        nimNip: '1985031002',
-        peranPelapor: 'Dosen',
-        kontakPelapor: '08119876543',
-        gedung: 'Kawasan Gedung Cyber',
-        ruangan: 'Ruang Kuliah Cyber.204',
-        lat: '-6.737100',
-        lng: '108.531500',
-        kategori: 'Proyektor & Sound System',
-        urgensi: 'Darurat',
-        deskripsi: 'Proyektor gantung mati total saat jam perkuliahan. Lampu indikator merah berkedip.',
-        foto: '',
-        status: 'Diajukan',
-        teknisi: 'Belum Ditunjuk',
-        catatanAdmin: 'Laporan baru diterima, menunggu verifikasi lapangan.',
-        tanggalLapor: '2026-07-30 08:30',
-        tanggalUpdate: '2026-07-30 08:30'
-    },
-    {
-        id: 'TRK-2026-003',
-        namaPelapor: 'Siti Aminah',
-        nimNip: '230401102',
-        peranPelapor: 'Mahasiswa',
-        kontakPelapor: '085712344321',
-        gedung: 'Kawasan Kampus Sebrang',
-        ruangan: 'Toilet Wanita Lantai 1',
-        lat: '-6.736200',
-        lng: '108.532700',
-        kategori: 'Sanitasi & Toilet',
-        urgensi: 'Sedang',
-        deskripsi: 'Kran air wastafel sebelah kiri tidak bisa diputar dan air terus mengalir terbuang.',
-        foto: '',
-        status: 'Selesai',
-        teknisi: 'Rahmat (Plumbing)',
-        catatanAdmin: 'Penggantian seal kran baru telah selesai dikerjakan.',
-        tanggalLapor: '2026-07-25 11:00',
-        tanggalUpdate: '2026-07-26 10:15'
-    },
-    {
-        id: 'TRK-2026-004',
-        namaPelapor: 'Ahmad Fauzi, M.T.',
-        nimNip: '1990041501',
-        peranPelapor: 'Staf',
-        kontakPelapor: '081399887766',
-        gedung: 'Kawasan Kampus Utama',
-        ruangan: 'Ruang Rapat Utama Lt. 3',
-        lat: '-6.735200',
-        lng: '108.533200',
-        kategori: 'Kelistrikan & Lampu',
-        urgensi: 'Tinggi',
-        deskripsi: 'Lampu LED ceiling berkedip terus dan menimbulkan suara dengung saat rapat berlangsung.',
-        foto: '',
-        status: 'Diproses',
-        teknisi: 'Joko (Kelistrikan)',
-        catatanAdmin: 'Driver ballast LED replacement sedang disiapkan oleh tim kelistrikan.',
-        tanggalLapor: '2026-07-29 13:45',
-        tanggalUpdate: '2026-07-29 16:10'
-    },
-    {
-        id: 'TRK-2026-005',
-        namaPelapor: 'Nabila Putri',
-        nimNip: '210203045',
-        peranPelapor: 'Mahasiswa',
-        kontakPelapor: '082155443322',
-        gedung: 'Kawasan Kampus Utama',
-        ruangan: 'Ruang Dosen Tarbiyah Lt. 2',
-        lat: '-6.734800',
-        lng: '108.533500',
-        kategori: 'Jaringan & Internet',
-        urgensi: 'Darurat',
-        deskripsi: 'Access Point WiFi lokasi FITK lantai 2 tidak memancarkan sinyal SSID kampus.',
-        foto: '',
-        status: 'Diajukan',
-        teknisi: 'Belum Ditunjuk',
-        catatanAdmin: 'Menunggu pengecekan switch jaringan ICT.',
-        tanggalLapor: '2026-07-31 10:00',
-        tanggalUpdate: '2026-07-31 10:00'
-    },
-    {
-        id: 'TRK-2026-006',
-        namaPelapor: 'Dedi Kurniawan',
-        nimNip: '1988022003',
-        peranPelapor: 'Staf',
-        kontakPelapor: '087811223344',
-        gedung: 'Kawasan Kampus Utama',
-        ruangan: 'Selasar Utama Lt. 1',
-        lat: '-6.735400',
-        lng: '108.533700',
-        kategori: 'Bangunan & Infrastruktur',
-        urgensi: 'Sedang',
-        deskripsi: 'Ubin keramik selasar pecah terangkat membahayakan mahasiswa yang melintas.',
-        foto: '',
-        status: 'Selesai',
-        teknisi: 'Sukarman (Sipil/Bangunan)',
-        catatanAdmin: 'Pemasangan keramik pengganti dan semen perekat telah selesai rapi.',
-        tanggalLapor: '2026-07-20 14:10',
-        tanggalUpdate: '2026-07-22 09:30'
-    },
-    {
-        id: 'TRK-2026-007',
-        namaPelapor: 'Dewi Lestari',
-        nimNip: '220501099',
-        peranPelapor: 'Mahasiswa',
-        kontakPelapor: '089677889900',
-        gedung: 'Kawasan Kampus Utama',
-        ruangan: 'Ruang Seminar 102',
-        lat: '-6.734500',
-        lng: '108.534000',
-        kategori: 'Pintu & Jendela',
-        urgensi: 'Rendah',
-        deskripsi: 'Engsel pintu kayu belakang macet kencang dan kunci engsel sulit diputar.',
-        foto: '',
-        status: 'Diajukan',
-        teknisi: 'Belum Ditunjuk',
-        catatanAdmin: 'Laporan tercatat di log perbaikan rutin.',
-        tanggalLapor: '2026-07-31 11:20',
-        tanggalUpdate: '2026-07-31 11:20'
-    },
-    {
-        id: 'TRK-2026-008',
-        namaPelapor: 'Rizky Pratama',
-        nimNip: '230102077',
-        peranPelapor: 'Mahasiswa',
-        kontakPelapor: '081299001122',
-        gedung: 'Kawasan Kampus Utama',
-        ruangan: 'Ruang Baca & Komputer Lt. 2',
-        lat: '-6.735600',
-        lng: '108.534200',
-        kategori: 'Kelistrikan & Lampu',
-        urgensi: 'Tinggi',
-        deskripsi: 'Stop kontak meja belajar nomor 5 percikan api kecil saat colokan dilepas.',
-        foto: '',
-        status: 'Diproses',
-        teknisi: 'Joko (Kelistrikan)',
-        catatanAdmin: 'Stop kontak diisolasi sementara dan stop kontak baru disiapkan.',
-        tanggalLapor: '2026-07-30 15:30',
-        tanggalUpdate: '2026-07-30 17:00'
-    },
-    {
-        id: 'TRK-2026-009',
-        namaPelapor: 'Ust. Farhan Ridwan',
-        nimNip: '1979061201',
-        peranPelapor: 'Dosen',
-        kontakPelapor: '085211447788',
-        gedung: 'Kawasan Pascasarjana & Mahad',
-        ruangan: 'Aula Utama Pascasarjana',
-        lat: '-6.734800',
-        lng: '108.530800',
-        kategori: 'Proyektor & Sound System',
-        urgensi: 'Sedang',
-        deskripsi: 'Mic wireless podium sering mendengung (feedback noise) tinggi.',
-        foto: '',
-        status: 'Selesai',
-        teknisi: 'Hendra (Audio System)',
-        catatanAdmin: 'Penyetelan mixer audio dan peredam frekuensi equalizer selesai.',
-        tanggalLapor: '2026-07-24 08:00',
-        tanggalUpdate: '2026-07-24 11:30'
-    },
-    {
-        id: 'TRK-2026-010',
-        namaPelapor: 'Tri Handoko',
-        nimNip: '200301144',
-        peranPelapor: 'Mahasiswa',
-        kontakPelapor: '083811992233',
-        gedung: 'Kawasan Lab Saladara',
-        ruangan: 'Ruang Serbaguna Lt. 1',
-        lat: '-6.744000',
-        lng: '108.525600',
-        kategori: 'Bangunan & Infrastruktur',
-        urgensi: 'Tinggi',
-        deskripsi: 'Terdapat rembesan air hujan dari atap saat hujan deras di dekat panggung utama.',
-        foto: '',
-        status: 'Diajukan',
-        teknisi: 'Belum Ditunjuk',
-        catatanAdmin: 'Diserahkan ke tim logistik Kampus 2 Saladara.',
-        tanggalLapor: '2026-07-31 07:15',
-        tanggalUpdate: '2026-07-31 07:15'
-    },
-    {
-        id: 'TRK-2026-011',
-        namaPelapor: 'Kantin Berkah Sejahtera (Ibu Sumiati)',
-        nimNip: 'MTR-01',
-        peranPelapor: 'Mitra Kampus',
-        kontakPelapor: '081288990001',
-        gedung: 'Kawasan Kampus Utama',
-        ruangan: 'Foodcourt / Kantin Barat Stand 04',
-        lat: '-6.735800',
-        lng: '108.534100',
-        kategori: 'Sanitasi & Toilet',
-        urgensi: 'Tinggi',
-        deskripsi: 'Pipa pembuangan wastafel cuci piring meluap sehingga air menggenang di selasar foodcourt kantin.',
-        foto: '',
-        status: 'Diproses',
-        teknisi: 'Rahmat (Plumbing)',
-        catatanAdmin: 'Tim sanitasi sedang menangani sumbatan pipa air limbah kantin.',
-        tanggalLapor: '2026-08-01 10:15',
-        tanggalUpdate: '2026-08-01 11:30'
-    }
-];
+const DEFAULT_SEED_DATA = [];
 
 const STORAGE_ZONES_KEY = 'SIMPEL_CAMPUS_ZONES';
 
@@ -649,11 +407,12 @@ async function syncMasterDataFromApi() {
         const staffRes = await fetch('../api/staff.php').catch(() => fetch('../api/index.php?resource=staff'));
         if (staffRes && staffRes.ok) {
             const staffJson = await staffRes.json();
-            if (staffJson && staffJson.status === 'success' && Array.isArray(staffJson.data) && staffJson.data.length > 0) {
+            if (staffJson && staffJson.status === 'success' && Array.isArray(staffJson.data)) {
                 staffAccounts = staffJson.data;
                 localStorage.setItem(STORAGE_STAFF_KEY, JSON.stringify(staffAccounts));
                 if (typeof renderStaffTable === 'function') renderStaffTable();
                 if (typeof renderStaffStats === 'function') renderStaffStats();
+                if (typeof populateTechnicianDropdowns === 'function') populateTechnicianDropdowns();
             }
         }
     } catch (e) { }
@@ -905,14 +664,21 @@ document.addEventListener('DOMContentLoaded', () => {
     try { initInactivityMonitor('../index.html'); } catch(e) { console.error('initInactivityMonitor error:', e); }
 
     // Buka otomatis Studio Tata Letak jika Super Admin datang dari tombol "Kelola Halaman Ini"
+    let initialTutorialView = 'dashboard';
     try {
         const params = new URLSearchParams(window.location.search);
         const targetPage = params.get('openBuilder');
         if (targetPage && currentAdminRole === 'superadmin') {
             currentBuilderPageKey = ['login', 'user', 'admin'].includes(targetPage) ? targetPage : 'login';
             switchAdminView('pagebuilder');
+            initialTutorialView = 'pagebuilder';
         }
     } catch (e) { }
+
+    // Tampilkan panduan interaktif halaman aktif saat pertama kali login
+    setTimeout(() => {
+        try { showAdminPageTutorial(initialTutorialView, false); } catch (e) { }
+    }, 800);
 });
 
 function checkAdminAuth() {
@@ -1266,14 +1032,20 @@ function updateThemeIcon(theme) {
 
 async function loadReports() {
     let loadedSuccess = false;
+    const dummyIds = new Set([
+        'TRK-2026-001', 'TRK-2026-002', 'TRK-2026-003', 'TRK-2026-004',
+        'TRK-2026-005', 'TRK-2026-006', 'TRK-2026-007', 'TRK-2026-008',
+        'TRK-2026-009', 'TRK-2026-010', 'TRK-2026-011'
+    ]);
     try {
-        const res = await fetch('../api/reports.php').catch(() => fetch('../api.php'));
+        const res = await fetch('../api/reports.php?_t=' + Date.now(), { cache: 'no-store' })
+            .catch(() => fetch('../api.php?_t=' + Date.now(), { cache: 'no-store' }));
         if (res && res.ok) {
             const text = await res.text();
             if (text.trim().startsWith('[')) { // Valid JSON Array from PHP
                 const data = JSON.parse(text);
                 if (Array.isArray(data)) {
-                    reportsData = data;
+                    reportsData = data.filter(r => r && !dummyIds.has(r.id));
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(reportsData));
                     loadedSuccess = true;
                 }
@@ -1288,19 +1060,13 @@ async function loadReports() {
         if (saved !== null) {
             try {
                 const parsed = JSON.parse(saved);
-                if (Array.isArray(parsed)) {
-                    reportsData = parsed;
-                } else {
-                    reportsData = JSON.parse(JSON.stringify(DEFAULT_SEED_DATA));
-                    saveReports();
-                }
+                reportsData = Array.isArray(parsed) ? parsed.filter(r => r && !dummyIds.has(r.id)) : [];
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(reportsData));
             } catch (e) {
-                reportsData = JSON.parse(JSON.stringify(DEFAULT_SEED_DATA));
-                saveReports();
+                reportsData = [];
             }
         } else {
-            reportsData = JSON.parse(JSON.stringify(DEFAULT_SEED_DATA));
-            saveReports();
+            reportsData = [];
         }
     }
 
@@ -6059,6 +5825,11 @@ function switchAdminView(viewId) {
     } else if (viewId === 'pagebuilder') {
         renderPageBuilderView();
     }
+
+    // Tampilkan panduan penggunaan khusus halaman yang dibuka jika belum disembunyikan
+    setTimeout(() => {
+        try { showAdminPageTutorial(viewId, false); } catch (e) { }
+    }, 260);
 }
 
 
@@ -6631,64 +6402,20 @@ function renderGisZoneTable() {
    -------------------------------------------------------------------------- */
 const AUDIT_STORAGE_KEY = 'SIMPEL_AUDIT_LOGS_V1';
 
-const DEFAULT_AUDIT_LOGS = [
-    {
-        id: 'LOG-1001',
-        timestamp: new Date(Date.now() - 3600000 * 3).toISOString(),
-        timeFormatted: '2026-10-21 06:15:20',
-        username: 'superadmin',
-        role: 'superadmin',
-        category: 'auth',
-        action: 'Login Berhasil',
-        details: 'Autentikasi sesi Super Admin berhasil melalui kredensial rahasia kampus.',
-        level: 'success'
-    },
-    {
-        id: 'LOG-1002',
-        timestamp: new Date(Date.now() - 3600000 * 2).toISOString(),
-        timeFormatted: '2026-10-21 07:20:45',
-        username: 'superadmin',
-        role: 'superadmin',
-        category: 'geofence',
-        action: 'Pembaruan Batas Geofencing',
-        details: 'Validasi koordinat batas polygon GIS 5 Kawasan diperbarui oleh Super Admin.',
-        level: 'info'
-    },
-    {
-        id: 'LOG-1003',
-        timestamp: new Date(Date.now() - 3600000 * 1).toISOString(),
-        timeFormatted: '2026-10-21 08:05:12',
-        username: 'superadmin',
-        role: 'superadmin',
-        category: 'cms',
-        action: 'Pengaturan Konten & Video Profil',
-        details: 'Pembaruan banner portal layanan dan tautan video profil YouTube UINSSC.',
-        level: 'success'
-    },
-    {
-        id: 'LOG-1004',
-        timestamp: new Date(Date.now() - 1800000).toISOString(),
-        timeFormatted: '2026-10-21 08:35:00',
-        username: 'admin',
-        role: 'admin',
-        category: 'staff',
-        action: 'Disposisi Petugas Sarpras',
-        details: 'Admin menugaskan teknisi Bambang (HVAC) untuk laporan TRK-2026-001.',
-        level: 'info'
-    }
-];
+const DEFAULT_AUDIT_LOGS = [];
 
 function getAuditLogs() {
     const raw = localStorage.getItem(AUDIT_STORAGE_KEY);
     if (!raw) {
-        localStorage.setItem(AUDIT_STORAGE_KEY, JSON.stringify(DEFAULT_AUDIT_LOGS));
-        return DEFAULT_AUDIT_LOGS;
+        return [];
     }
     try {
         const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : DEFAULT_AUDIT_LOGS;
+        if (!Array.isArray(parsed)) return [];
+        const dummyIds = new Set(['LOG-1001', 'LOG-1002', 'LOG-1003', 'LOG-1004']);
+        return parsed.filter(item => item && !dummyIds.has(item.id));
     } catch (e) {
-        return DEFAULT_AUDIT_LOGS;
+        return [];
     }
 }
 
@@ -8008,9 +7735,13 @@ function populateCategoryDropdowns() {
     const mapFilter = document.getElementById('mapCategoryFilter');
     if (mapFilter) {
         const curVal = mapFilter.value;
-        mapFilter.innerHTML = `<option value="">Semua Kategori Sarpras</option>` +
+        mapFilter.innerHTML = `<option value="">Semua Kategori Fasilitas</option>` +
             activeCats.map(c => `<option value="${escapeHtml(c.nama)}">${escapeHtml(c.nama)}</option>`).join('');
-        if (curVal) mapFilter.value = curVal;
+        if (curVal && curVal !== 'ALL' && Array.from(mapFilter.options).some(o => o.value === curVal)) {
+            mapFilter.value = curVal;
+        } else {
+            mapFilter.value = '';
+        }
     }
 
     // 2. Dropdown Filter Radar GIS: #gisCategoryFilter
@@ -8019,7 +7750,11 @@ function populateCategoryDropdowns() {
         const curVal = gisFilter.value;
         gisFilter.innerHTML = `<option value="">Semua Kategori Fasilitas</option>` +
             activeCats.map(c => `<option value="${escapeHtml(c.nama)}">${escapeHtml(c.nama)}</option>`).join('');
-        if (curVal) gisFilter.value = curVal;
+        if (curVal && curVal !== 'ALL' && Array.from(gisFilter.options).some(o => o.value === curVal)) {
+            gisFilter.value = curVal;
+        } else {
+            gisFilter.value = '';
+        }
     }
 
     // 3. Dropdown Filter Tabel Dashboard: #filterKategori
@@ -9240,6 +8975,233 @@ document.addEventListener('keydown', (e) => {
         }
     }
 });
+
+// =========================================================================
+// PANDUAN / TUTORIAL PENGGUNAAN PER HALAMAN (DASHBOARD ADMIN & SUPER ADMIN)
+// =========================================================================
+const __shownAdminTutorialsSession = new Set();
+
+const ADMIN_PAGE_TUTORIALS = {
+    dashboard: {
+        badge: 'MENU ADMIN — DASHBOARD UTAMA',
+        title: 'Panduan Dashboard Utama Sarpras',
+        icon: 'fa-gauge-high',
+        steps: [
+            {
+                title: '1. Peta GIS & Ringkasan Indikator KPI',
+                desc: 'Pantau titik lokasi kerusakan fasilitas secara langsung di peta kampus serta ringkasan jumlah tiket (Diajukan, Diproses, dan Selesai).'
+            },
+            {
+                title: '2. Tabel Tiket & Tindak Lanjut Laporan',
+                desc: 'Gunakan kolom pencarian, filter status, dan filter gedung. Klik tombol Kelola / Verifikasi pada tiket untuk menugaskan teknisi dan memperbarui status.'
+            },
+            {
+                title: '3. Pusat Analitik, Cetak Rekap & Ekspor CSV',
+                desc: 'Evaluasi grafik tren kerusakan pada Pusat Analitik Visual serta gunakan tombol Cetak Rekap Resmi atau Export CSV di header kanan atas.'
+            }
+        ]
+    },
+    gis: {
+        badge: 'MENU ADMIN — RADAR SPASIAL GIS',
+        title: 'Panduan Radar Spasial GIS',
+        icon: 'fa-satellite-dish',
+        steps: [
+            {
+                title: '1. Mode Heatmap & Pin Titik Kerusakan',
+                desc: 'Aktifkan mode Damage Heatmap untuk melihat area dengan konsentrasi kerusakan tertinggi atau tampilkan pin insiden secara terperinci.'
+            },
+            {
+                title: '2. Fokus Masking 5 Kawasan Kampus',
+                desc: 'Gunakan fitur masking peta agar tampilan terfokus pada 5 kawasan resmi UINSSC serta klik kartu kawasan untuk mengarahkan kamera peta secara otomatis.'
+            }
+        ]
+    },
+    sla: {
+        badge: 'MENU ADMIN — MATRIKS SLA & TEKNISI',
+        title: 'Panduan Matriks SLA & Teknisi',
+        icon: 'fa-stopwatch',
+        steps: [
+            {
+                title: '1. Pantau Batas Waktu SLA Tiket',
+                desc: 'Periksa sisa waktu penanganan setiap laporan sesuai standar SLA agar perbaikan darurat dan prioritas tinggi selalu tertangani tepat waktu.'
+            },
+            {
+                title: '2. Disposisi SPK via WhatsApp & Beban Teknisi',
+                desc: 'Kirimkan Surat Perintah Kerja (SPK) langsung ke WhatsApp teknisi dan klik indikator beban kerja untuk melihat rincian tugas aktif masing-masing petugas.'
+            }
+        ]
+    },
+    staff: {
+        badge: 'MENU ADMIN — KELOLA ADMIN & PETUGAS',
+        title: 'Panduan Manajemen Admin & Petugas',
+        icon: 'fa-users-gear',
+        steps: [
+            {
+                title: '1. Daftarkan Personil & Wilayah Penugasan',
+                desc: 'Isi data lengkap petugas/admin pada formulir atas, pilih 1 atau lebih kawasan penugasan, lalu tekan tombol + Tambah Petugas di pojok kanan atas form.'
+            },
+            {
+                title: '2. Status Siaga, Edit & Hapus Personil',
+                desc: 'Ubah status siaga teknisi secara instan di tabel, serta klik tombol Aksi untuk menyunting profil, wilayah kerja, atau menghapus akun.'
+            }
+        ]
+    },
+    kategori: {
+        badge: 'MENU ADMIN — KELOLA KATEGORI',
+        title: 'Panduan Manajemen Kategori Fasilitas',
+        icon: 'fa-tags',
+        steps: [
+            {
+                title: '1. Tambah & Atur Standar Estimasi SLA',
+                desc: 'Buat atau sunting kategori kerusakan fasilitas (AC, Kelistrikan, Sanitasi, dsb.) lengkap dengan estimasi target SLA dalam jam dan tingkat urgensi.'
+            },
+            {
+                title: '2. Sinkronisasi Otomatis ke Portal Pelapor',
+                desc: 'Setiap kategori yang berstatus Aktif otomatis tersinkron ke formulir pelaporan user, filter peta GIS, dan grafik analitik.'
+            }
+        ]
+    },
+    geofence: {
+        badge: 'KHUSUS SUPER ADMIN — WILAYAH & GEOFENCING',
+        title: 'Panduan Kelola Wilayah & Geofencing',
+        icon: 'fa-draw-polygon',
+        steps: [
+            {
+                title: '1. Edit Titik Poligon Bernomor Urut',
+                desc: 'Pilih salah satu dari 5 kawasan kampus, lalu geser penanda angka koordinat di peta atau klik garis untuk menambah simpul batas wilayah.'
+            },
+            {
+                title: '2. Fitur Undo / Redo & Simpan ke Server',
+                desc: 'Gunakan tombol Undo/Redo (atau Ctrl+Z / Ctrl+Y) saat menyunting koordinat, kemudian simpan agar batas geofencing baru berlaku di seluruh perangkat.'
+            }
+        ]
+    },
+    pagebuilder: {
+        badge: 'KHUSUS SUPER ADMIN — TATA LETAK & HALAMAN',
+        title: 'Panduan Studio Tata Letak & Halaman',
+        icon: 'fa-sliders',
+        steps: [
+            {
+                title: '1. Atur Urutan & Sakelar ON/OFF Bagian',
+                desc: 'Pilih halaman target (Login, Portal User, atau Dashboard Admin), geser urutan blok (Atas/Bawah), atau aktif/nonaktifkan setiap bagian menggunakan sakelar ON/OFF.'
+            },
+            {
+                title: '2. Kustomisasi Tab Lacak & Publikasi Global',
+                desc: 'Atur komponen halaman Lacak Status Tiket dan masking peta user. Setiap perubahan langsung tersimpan di database server untuk seluruh pengguna.'
+            }
+        ]
+    },
+    audit: {
+        badge: 'KHUSUS SUPER ADMIN — AUDIT & LOG SISTEM',
+        title: 'Panduan Audit & Log Aktivitas Sistem',
+        icon: 'fa-clipboard-check',
+        steps: [
+            {
+                title: '1. Rekam Jejak Operasional Transparan',
+                desc: 'Pantau seluruh riwayat perubahan status tiket, login akun, perubahan tata letak, dan tindakan administratif secara kronologis.'
+            },
+            {
+                title: '2. Filter & Pencarian Log Audit',
+                desc: 'Gunakan kolom pencarian untuk menelusuri aktivitas pengguna tertentu guna keperluan evaluasi dan akuntabilitas pengelolaan sarpras.'
+            }
+        ]
+    },
+    soc: {
+        badge: 'KHUSUS SUPER ADMIN — SECURITY WAR ROOM (SOC)',
+        title: 'Panduan Security War Room (SOC)',
+        icon: 'fa-shield-halved',
+        steps: [
+            {
+                title: '1. Logout Massal Lintas Perangkat',
+                desc: 'Gunakan tombol darurat Logout Seluruh Pengguna & Admin untuk mencabut sesi aktif di semua perangkat (laptop maupun HP) secara real-time dalam 5 detik.'
+            },
+            {
+                title: '2. Mode Perbaikan Server (Maintenance Mode)',
+                desc: 'Aktifkan Mode Perbaikan saat server sedang dipelihara agar seluruh akun non-superadmin ditolak login oleh server hingga pemeliharaan selesai.'
+            }
+        ]
+    }
+};
+
+function getAdminTutorialHideKey(viewId) {
+    return `SIMPEL_TUTORIAL_HIDE_ADMIN_${viewId}`;
+}
+
+function showAdminPageTutorial(viewId, force = false) {
+    const key = viewId && ADMIN_PAGE_TUTORIALS[viewId] ? viewId : 'dashboard';
+    const data = ADMIN_PAGE_TUTORIALS[key];
+    if (!data || typeof Swal === 'undefined') return;
+
+    const storageKey = getAdminTutorialHideKey(key);
+    if (!force) {
+        if (localStorage.getItem(storageKey) === '1') return;
+        if (__shownAdminTutorialsSession.has(key)) return;
+        if (Swal.isVisible()) {
+            setTimeout(() => showAdminPageTutorial(key, false), 1500);
+            return;
+        }
+    }
+
+    __shownAdminTutorialsSession.add(key);
+    const isCurrentlyHidden = localStorage.getItem(storageKey) === '1';
+
+    const stepsHtml = data.steps.map((st, idx) => `
+        <div style="display:flex; gap:12px; align-items:flex-start; padding:11px 14px; border-radius:12px; background:rgba(16,185,129,0.06); border:1px solid var(--border-color); margin-bottom:8px;">
+            <div style="width:26px; height:26px; border-radius:8px; background:rgba(197,146,53,0.2); border:1px solid rgba(197,146,53,0.45); color:var(--gold); font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:1px;">
+                ${idx + 1}
+            </div>
+            <div style="min-width:0; flex:1;">
+                <div style="font-weight:800; font-size:13.5px; color:var(--text-main); margin-bottom:3px; line-height:1.3;">${escapeHtml(st.title.replace(/^\d+\.\s*/, ''))}</div>
+                <div style="font-size:12.5px; color:var(--text-muted); line-height:1.48;">${escapeHtml(st.desc)}</div>
+            </div>
+        </div>
+    `).join('');
+
+    Swal.fire({
+        title: `
+            <div style="display:flex; flex-direction:column; align-items:center; gap:10px; margin:0; padding:0;">
+                <span style="display:inline-flex; align-items:center; justify-content:center; padding:5px 14px; border-radius:999px; background:rgba(197,146,53,0.14); border:1px solid rgba(197,146,53,0.4); font-size:10.5px; font-weight:800; letter-spacing:0.9px; line-height:1.25; color:var(--gold); text-transform:uppercase;">
+                    ${escapeHtml(data.badge)}
+                </span>
+                <div style="display:flex; align-items:center; justify-content:center; gap:9px; font-size:18px; font-weight:800; color:var(--text-main); line-height:1.3;">
+                    <i class="fa-solid ${data.icon}" style="color:var(--gold); font-size:17px;"></i>
+                    <span>${escapeHtml(data.title)}</span>
+                </div>
+            </div>
+        `,
+        html: `
+            <div style="text-align:left; margin-top:4px;">
+                ${stepsHtml}
+                <label style="display:flex; align-items:center; gap:10px; margin-top:12px; padding:10px 14px; border-radius:10px; background:rgba(128,128,128,0.08); border:1px dashed var(--border-color); font-size:12.5px; font-weight:600; color:var(--text-main); cursor:pointer; user-select:none;">
+                    <input type="checkbox" id="chkDontShowAdminTutorial" ${isCurrentlyHidden ? 'checked' : ''} style="width:16px; height:16px; accent-color:var(--gold); cursor:pointer; flex-shrink:0; margin:0;">
+                    <span style="line-height:1.35;">Jangan tampilkan lagi panduan untuk halaman ini</span>
+                </label>
+            </div>
+        `,
+        confirmButtonText: '<i class="fa-solid fa-check" style="margin-right:6px;"></i> Mengerti, Lanjutkan',
+        confirmButtonColor: '#005a36',
+        showCloseButton: true,
+        width: '560px',
+        scrollbarPadding: false,
+        heightAuto: false,
+        allowOutsideClick: true,
+        customClass: {
+            popup: 'simpel-clean-swal-popup'
+        },
+        preConfirm: () => {
+            const chk = document.getElementById('chkDontShowAdminTutorial');
+            if (chk && chk.checked) {
+                localStorage.setItem(storageKey, '1');
+            } else {
+                localStorage.removeItem(storageKey);
+            }
+        }
+    });
+}
+
+function showCurrentAdminTutorial(force = true) {
+    showAdminPageTutorial(currentAdminActiveView || 'dashboard', force);
+}
 
 
 

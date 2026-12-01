@@ -211,8 +211,8 @@
             </a>
 
             <div class="nav-links">
-                <button type="button" class="nav-link-btn" onclick="openHelpModal()"
-                    title="Panduan Alur Pengaduan Sarpras">
+                <button type="button" class="nav-link-btn" onclick="showCurrentUserTutorial(true)"
+                    title="Panduan Penggunaan Halaman Ini">
                     <i class="fa-solid fa-circle-question" style="color:var(--gold);"></i> <span
                         class="nav-btn-label">Panduan</span>
                 </button>
@@ -846,13 +846,9 @@
                         </div>
                         <div
                             style="margin-top:12px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:11.5px; color:var(--text-muted);">
-                            <span>Contoh cepat:</span>
-                            <button type="button" class="chip-btn" style="padding:3px 10px; font-size:11px;"
-                                onclick="document.getElementById('ticketSearchInput').value='TRK-2026-001'; doSearchTicket();">TRK-2026-001</button>
-                            <button type="button" class="chip-btn" style="padding:3px 10px; font-size:11px;"
-                                onclick="document.getElementById('ticketSearchInput').value='TRK-2026-002'; doSearchTicket();">TRK-2026-002</button>
-                            <button type="button" class="chip-btn" style="padding:3px 10px; font-size:11px;"
-                                onclick="document.getElementById('ticketSearchInput').value='TRK-2026-003'; doSearchTicket();">TRK-2026-003</button>
+                            <span>Contoh:</span>
+                            <code style="padding:2px 8px; border-radius:6px; background:rgba(197,146,53,0.12); color:var(--gold); font-weight:700;">TRK-2026-001</code>
+                            <span>atau NIM / NIP pelapor</span>
                         </div>
                     </div>
 
@@ -916,7 +912,7 @@
                         <button type="button" class="chip-btn" id="btnLacakMaskToggle" onclick="toggleLacakCampusMask()" style="padding:4px 12px; font-size:11.5px; font-weight:700; background:rgba(255,255,255,0.12); color:var(--text-main); border:1px solid var(--border-color); border-radius:20px; margin-left:auto;">
                             <i class="fa-solid fa-eye-slash"></i> Sembunyikan Masking
                         </button>
-                        <button type="button" class="chip-btn" onclick="focusLacakMapCampus('ALL')" style="padding:4px 12px; font-size:11.5px; font-weight:700; background:rgba(197,146,53,0.15); color:var(--gold); border:1px solid var(--gold); border-radius:20px;">
+                        <button type="button" class="chip-btn btn-focus-campus-map" onclick="focusLacakMapCampus('ALL')" style="padding:5px 14px; font-size:11.5px;">
                             <i class="fa-solid fa-crosshairs"></i> Fokus Kamera Kampus
                         </button>
                     </div>

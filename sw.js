@@ -4,7 +4,7 @@
  * UIN Siber Syekh Nurjati Cirebon
  */
 
-const CACHE_NAME = 'simpel-uinssc-v10.22-livesoc';
+const CACHE_NAME = 'simpel-uinssc-v10.41-clean-release';
 const STATIC_ASSETS = [
     './',
     './index.html',

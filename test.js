@@ -260,13 +260,28 @@ async function runTestSuite() {
         adminHtmlContent.includes('btnCmsPortal');
     assertTest('Kontrol On/Off Widget Informasi Perbaikan oleh Super Admin Terpasang', hasRepairsToggleFeature === true);
 
-    // Uji Kartu Akun Demo Login & Penempatan Opsi Super Admin
-    const hasSuperAdminLoginShortcut = indexHtmlContent.includes('presetSuperAdminCard') &&
-        !indexHtmlContent.includes('btn-quick-superadmin-shortcut') &&
-        indexHtmlContent.includes("quickFillAccount('superadmin')") &&
-        indexHtmlContent.includes('Akun Demo') &&
-        userCssContent.includes('.preset-superadmin');
-    assertTest('Akun Demo Login Bersih (Tanpa Tombol Atas, Cukup Kartu di Bawah) Terpasang', hasSuperAdminLoginShortcut === true);
+    // Uji Pembersihan Data Dummy (Laporan, Teknisi/Mitra Dummy, & Audit Log), Akun Admin Inti Tetap Ada
+    const isDummyCleared = userJsContent.includes('const DEFAULT_SEED_DATA = [];') &&
+        adminJsContent.includes('const DEFAULT_SEED_DATA = [];') &&
+        adminJsContent.includes("username: 'admin'") &&
+        !adminJsContent.includes('Bambang Sudiro') &&
+        adminJsContent.includes('const DEFAULT_AUDIT_LOGS = [];') &&
+        !adminHtmlContent.includes('id="btnResetDemo"');
+    assertTest('Pembersihan Data Dummy (Laporan, Teknisi/Mitra & Audit Log) dengan Akun Admin Utama Terverifikasi', isDummyCleared === true);
+
+    const hasLogoPopupShortcut = !indexHtmlContent.includes('class="login-preset-box"') &&
+        indexHtmlContent.includes('openLoginShortcutPopup') &&
+        indexHtmlContent.includes('handleSecretLogoClick(event)') &&
+        indexHtmlContent.includes("type: 'superadmin'");
+    assertTest('Shortcut Login Dipindahkan ke Pop-up Logo Navbar Halaman Login', hasLogoPopupShortcut === true);
+
+    const hasPerPageTutorials = userJsContent.includes('USER_PAGE_TUTORIALS') &&
+        userJsContent.includes('showUserPageTutorial') &&
+        userJsContent.includes('chkDontShowUserTutorial') &&
+        adminJsContent.includes('ADMIN_PAGE_TUTORIALS') &&
+        adminJsContent.includes('showAdminPageTutorial') &&
+        adminJsContent.includes('chkDontShowAdminTutorial');
+    assertTest('Pop-up Tutorial Per Halaman (User & Admin) dengan Opsi Jangan Tampilkan Lagi Terpasang', hasPerPageTutorials === true);
 
     // Uji Fitur Kustomisasi Posisi Layout Dashboard Utama oleh Super Admin (Default: Peta -> KPI -> Tabel -> Analitik)
     const hasDashboardReorderFeature = adminJsContent.includes('moveDashboardSection') &&

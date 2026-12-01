@@ -10,6 +10,11 @@ scratch/
 # Local documents
 docs/
 
+# Generated build & deployment artifacts
+simpel_uinssc_deploy.zip
+out/
+package-lock.json
+
 # User Uploads
 uploads/bukti/*
 !uploads/bukti/.gitkeep

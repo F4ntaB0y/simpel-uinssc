@@ -1,0 +1,42 @@
+{
+    "features": [
+        {
+            "id": 1,
+            "icon": "fa-map-location-dot",
+            "colorClass": "icon-emerald",
+            "title": "Geofencing GIS Presisi 5 Zona",
+            "desc": "Validasi otomatis titik koordinat GPS di kawasan kampus guna mencegah laporan palsu."
+        },
+        {
+            "id": 2,
+            "icon": "fa-layer-group",
+            "colorClass": "icon-amber",
+            "title": "Smart Duplicate & Anti-Spam",
+            "desc": "Deteksi pintar laporan serupa di ruangan yang sama untuk efisiensi teknisi sarpras."
+        },
+        {
+            "id": 3,
+            "icon": "fa-chart-line",
+            "colorClass": "icon-cyan",
+            "title": "Transparansi Tracking & SLA",
+            "desc": "Pantau status perbaikan mulai dari Diajukan, Diproses teknisi, hingga Selesai tuntas."
+        }
+    ],
+    "banner": {
+        "badge": "PORTAL LAYANAN SARPRAS KAMPUS",
+        "title": "Sistem Informasi Pelaporan Fasilitas Kampus",
+        "desc": "Pencatatan Kerusakan Sarpras, Validasi Geofencing GIS Presisi 5 Kawasan, Pelacakan Status Tiket Real-time, & Respon Cepat Tim Teknisi Pemeliharaan UINSSC.",
+        "icon": "fa-building-shield",
+        "bgImage": ""
+    },
+    "video": {
+        "enabled": true,
+        "title": "Profil Kampus UIN Siber Syekh Nurjati Cirebon",
+        "desc": "Kenali lebih dekat fasilitas modern, ekosistem digital, dan layanan sarana prasarana kampus cyber.",
+        "url": "https:\/\/youtu.be\/bUhLVKdbRd0?si=C6iIsdGNuLUB38Qa",
+        "embedId": "bUhLVKdbRd0",
+        "showOngoingRepairs": false
+    },
+    "lastUpdated": "2026-12-01T13:21:01.387Z",
+    "updatedBy": "superadmin"
+}

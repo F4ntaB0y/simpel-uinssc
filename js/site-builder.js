@@ -450,16 +450,20 @@
             const altEp = window.location.pathname.includes('/pages/') ? '../api/index.php?resource=settings' : 'api/index.php?resource=settings';
             fetch(ep, {
                 method: 'POST',
+                cache: 'no-store',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ key: SITE_BUILDER_KEY, data: cfg })
             }).catch(() => {
                 return fetch(altEp, {
                     method: 'POST',
+                    cache: 'no-store',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ key: SITE_BUILDER_KEY, data: cfg })
                 });
             }).then(r => r ? r.json() : null).then(res => {
-                if (res) console.info('Tata letak berhasil disinkronkan ke server secara global:', res);
+                if (res && res.status === 'success') {
+                    console.info('Tata letak berhasil disinkronkan ke server secara global:', res);
+                }
             }).catch(err => {
                 console.warn('Pemberitahuan: Sinkronisasi layout ke server tertunda (mode offline):', err);
             });
@@ -470,9 +474,10 @@
         try {
             const ep = getApiSettingsEndpoint();
             const altEp = window.location.pathname.includes('/pages/') ? '../api/index.php?resource=settings' : 'api/index.php?resource=settings';
-            let res = await fetch(ep + '?key=' + encodeURIComponent(SITE_BUILDER_KEY)).catch(() => null);
+            const cacheBust = '&_t=' + Date.now();
+            let res = await fetch(ep + '?key=' + encodeURIComponent(SITE_BUILDER_KEY) + cacheBust, { cache: 'no-store' }).catch(() => null);
             if (!res || !res.ok) {
-                res = await fetch(altEp + '&key=' + encodeURIComponent(SITE_BUILDER_KEY)).catch(() => null);
+                res = await fetch(altEp + '&key=' + encodeURIComponent(SITE_BUILDER_KEY) + cacheBust, { cache: 'no-store' }).catch(() => null);
             }
             if (res && res.ok) {
                 const json = await res.json();
@@ -483,6 +488,9 @@
                     if (localRaw !== serverRaw) {
                         localStorage.setItem(SITE_BUILDER_KEY, serverRaw);
                         applyCurrentPage();
+                        if (typeof renderPageBuilderView === 'function') {
+                            try { renderPageBuilderView(); } catch (e) { }
+                        }
                         console.info('Tata letak terbaru dari server berhasil diterapkan di perangkat ini!');
                     }
                 }
@@ -1474,12 +1482,21 @@
         applyCurrentPage();
         handleNavbarScroll();
         syncConfigFromServer();
+        if (!window.__siteBuilderSyncInterval) {
+            window.__siteBuilderSyncInterval = setInterval(syncConfigFromServer, 8000);
+        }
     });
     window.addEventListener('load', function () {
         applyCurrentPage();
         handleNavbarScroll();
         syncConfigFromServer();
     });
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') {
+            syncConfigFromServer();
+        }
+    });
+    window.addEventListener('focus', syncConfigFromServer);
     window.addEventListener('storage', function (e) {
         if (e.key === SITE_BUILDER_KEY || e.key === LEGACY_CMS_KEY || e.key === 'SIMPEL_AUTH_SESSION') {
             applyCurrentPage();

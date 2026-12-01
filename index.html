@@ -187,7 +187,8 @@
                                 style="display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:800; color:#ef4444; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.25); padding:3px 10px; border-radius:9999px;">
                                 <i class="fa-brands fa-youtube"></i> PROFIL KAMPUS CYBER
                             </span>
-                            <span id="loginMediaMetaText" style="font-size:11px; color:var(--text-muted); font-weight:600;"><i
+                            <span id="loginMediaMetaText"
+                                style="font-size:11px; color:var(--text-muted); font-weight:600;"><i
                                     class="fa-solid fa-circle-play" style="color:var(--gold);"></i> Video Resmi</span>
                         </div>
 
@@ -207,10 +208,12 @@
                             <div id="loginSlideshowTrack" class="login-slideshow-track">
                                 <!-- Slides diisi secara dinamis -->
                             </div>
-                            <button type="button" class="slideshow-arrow-btn prev" onclick="prevLoginSlide()" aria-label="Foto Sebelumnya" title="Foto Sebelumnya">
+                            <button type="button" class="slideshow-arrow-btn prev" onclick="prevLoginSlide()"
+                                aria-label="Foto Sebelumnya" title="Foto Sebelumnya">
                                 <i class="fa-solid fa-chevron-left"></i>
                             </button>
-                            <button type="button" class="slideshow-arrow-btn next" onclick="nextLoginSlide()" aria-label="Foto Berikutnya" title="Foto Berikutnya">
+                            <button type="button" class="slideshow-arrow-btn next" onclick="nextLoginSlide()"
+                                aria-label="Foto Berikutnya" title="Foto Berikutnya">
                                 <i class="fa-solid fa-chevron-right"></i>
                             </button>
                             <div id="loginSlideshowDots" class="slideshow-dots-wrap">
@@ -224,7 +227,8 @@
                                 Profil Kampus UIN Siber Syekh Nurjati Cirebon</h4>
                             <p id="loginVideoDesc"
                                 style="font-size:12.5px; color:var(--text-muted); margin:0; line-height:1.5;">Kenali
-                                lebih dekat fasilitas modern, ekosistem digital, dan layanan sarana prasarana kampus cyber.
+                                lebih dekat fasilitas modern, ekosistem digital, dan layanan sarana prasarana kampus
+                                cyber.
                             </p>
                         </div>
                     </div>
@@ -408,85 +412,16 @@
                         </button>
                     </form>
 
-                    <!-- Quick Fill Preset Demo Credentials -->
-                    <div class="login-preset-box">
-                        <div
-                            style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
-                            <span style="font-size: 12.5px; font-weight: 800; color: var(--text-main); display: flex; align-items: center; gap: 6px;">
-                                <i class="fa-solid fa-bolt" style="color: var(--gold);"></i> Akun Demo
-                            </span>
-                            <small style="font-size: 11px; color: var(--text-muted); opacity: 0.85;">Klik untuk isi otomatis</small>
-                        </div>
-
-                        <div class="login-preset-grid" style="grid-template-columns: repeat(3, 1fr); gap: 8px;">
-                            <div class="login-preset-card" id="presetUserCard" onclick="quickFillAccount('user')" ondblclick="quickFillAccount('user', true)"
-                                title="User: Mahasiswa SSO dengan profil terisi otomatis ke form laporan (Klik 2x untuk masuk instan)">
-                                <div class="preset-avatar preset-user">
-                                    <i class="fa-solid fa-graduation-cap"></i>
-                                </div>
-                                <div class="preset-info">
-                                    <span class="preset-role-name">Mahasiswa</span>
-                                    <span
-                                        style="font-size:10px; color:var(--gold); display:block; font-weight:700;">Pelapor SSO</span>
-                                    <span class="preset-cred">user</span>
-                                </div>
-                            </div>
-
-                            <div class="login-preset-card" id="presetAdminCard" onclick="quickFillAccount('admin')" ondblclick="quickFillAccount('admin', true)"
-                                title="Admin: Pengelola tiket dan sarpras kampus (Klik 2x untuk masuk instan)">
-                                <div class="preset-avatar preset-admin">
-                                    <i class="fa-solid fa-user-shield"></i>
-                                </div>
-                                <div class="preset-info">
-                                    <span class="preset-role-name">Admin Sarpras</span>
-                                    <span
-                                        style="font-size:10px; color:#2dd4bf; display:block; font-weight:700;">Pengelola</span>
-                                    <span class="preset-cred">admin</span>
-                                </div>
-                            </div>
-
-                            <div class="login-preset-card" id="presetSuperAdminCard" onclick="quickFillAccount('superadmin')" ondblclick="quickFillAccount('superadmin', true)"
-                                title="Super Admin: Pemegang otoritas penuh, kelola admin, CMS & peta (Klik 2x untuk masuk instan)">
-                                <div class="preset-avatar preset-superadmin">
-                                    <i class="fa-solid fa-shield-halved"></i>
-                                </div>
-                                <div class="preset-info">
-                                    <span class="preset-role-name" style="color:#facc15;">Super Admin</span>
-                                    <span
-                                        style="font-size:10px; color:#facc15; display:block; font-weight:700;">Otoritas Penuh</span>
-                                    <span class="preset-cred">superadmin</span>
-                                </div>
-                            </div>
-
-                            <!-- Fitur Akun Mitra Dinonaktifkan Sementara -->
-                            <div class="login-preset-card" id="presetMitraCard" style="display:none;"
-                                onclick="quickFillAccount('mitra')">
-                                <div class="preset-avatar preset-mitra">
-                                    <i class="fa-solid fa-handshake"></i>
-                                </div>
-                                <div class="preset-info">
-                                    <span class="preset-role-name">Mitra Kampus</span>
-                                    <span class="preset-cred">mitra / mitra123</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
                     <!-- Feedback Alert Container -->
                     <div id="loginFeedback"
                         style="margin-top: 14px; text-align: center; font-size: 13px; font-weight: 700; min-height: 22px; transition: all 0.3s ease;">
                     </div>
 
-                    <!-- Card Security Guarantee Footer with Secret Super Admin Trigger -->
+                    <!-- Card Security Guarantee Footer -->
                     <div
-                        style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border-color); font-size: 11px; color: var(--text-muted);">
+                        style="display: flex; justify-content: center; align-items: center; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border-color); font-size: 11px; color: var(--text-muted);">
                         <span><i class="fa-solid fa-shield-halved" style="color: var(--gold); margin-right: 4px;"></i>
-                            Akses Terproteksi & Terenkripsi</span>
-                        <button type="button" id="secretSuperAdminBtn" onclick="triggerSecretSuperAdmin()"
-                            title="Akses Otoritas Rahasia"
-                            style="background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 11px; padding: 2px 6px; border-radius: 4px; opacity: 0.35; transition: all 0.3s ease;">
-                            <i class="fa-solid fa-shield-halved"></i>
-                        </button>
+                            Akses Terproteksi &amp; Terenkripsi</span>
                     </div>
                 </div>
             </div>
@@ -735,17 +670,9 @@
                 </div>
             </div>
 
-            <!-- Akun Demo Reference -->
-            <div
-                style="background: rgba(197, 146, 53, 0.08); border: 1px solid var(--border-color); border-radius: 12px; padding: 12px 16px; font-size: 12px; margin-top: 24px; margin-bottom: 20px;">
-                <strong style="color: var(--gold);"><i class="fa-solid fa-key"></i> Kredensial Uji Coba
-                    Demo:</strong><br>
-                &bull; Pelapor: <code>user</code> / <code>user123</code> &bull; Admin Sarpras: <code>admin</code> /
-                <code>admin123</code> &bull; Super Admin: <code>superadmin</code> / <code>superadmin123</code>
-            </div>
-
             <button class="btn btn-primary" onclick="closeHelpModal()"
-                style="width: 100%; justify-content: center; font-size:14px; min-height:46px;">Tutup Panduan</button>
+                style="width: 100%; justify-content: center; font-size:14px; min-height:46px; margin-top:20px;">Tutup
+                Panduan</button>
         </div>
     </div>
 
@@ -763,7 +690,7 @@
         const ACCOUNTS = {
             user: {
                 username: 'user',
-                password: 'user123',
+                password: 'UinsscUser#2026',
                 role: 'user',
                 name: 'Ahmad Rizki Pratama',
                 nimNip: '220101892',
@@ -777,8 +704,8 @@
                 redirect: 'pages/user.html'
             },
             mitra: { username: 'mitra', password: 'mitra123', role: 'mitra', name: 'Kantin Berkah Sejahtera (Mitra Kampus)', redirect: 'pages/user.html', nimNip: 'MTR-01', bidang: 'Kantin Kampus & Pujasera', wa: '081288990001' },
-            admin: { username: 'admin', password: 'admin123', role: 'admin', name: 'Administrator Sarpras', redirect: 'pages/admin.html' },
-            superadmin: { username: 'superadmin', password: 'superadmin123', role: 'superadmin', name: 'Super Administrator Sarpras & IT', redirect: 'pages/admin.html' }
+            admin: { username: 'admin', password: 'UinsscAdmin#2026', role: 'admin', name: 'Administrator Sarpras', redirect: 'pages/admin.html' },
+            superadmin: { username: 'superadmin', password: 'UinsscSuper#2026', role: 'superadmin', name: 'Super Administrator Sarpras & IT', redirect: 'pages/admin.html' }
         };
 
         // SweetAlert2 Toast Mixin
@@ -889,66 +816,128 @@
         let secretClickTimer = null;
 
         function handleSecretLogoClick(e) {
+            if (e) e.preventDefault();
             secretClickCount++;
             clearTimeout(secretClickTimer);
             secretClickTimer = setTimeout(() => { secretClickCount = 0; }, 1200);
 
             if (secretClickCount >= 3) {
-                if (e) e.preventDefault();
                 secretClickCount = 0;
-                triggerSecretSuperAdmin();
+                openLoginShortcutPopup();
             }
+        }
+
+        function openLoginShortcutPopup() {
+            if (typeof Swal === 'undefined') {
+                quickFillAccount('user');
+                return;
+            }
+            const items = [
+                {
+                    type: 'user',
+                    title: 'Mahasiswa',
+                    subtitle: 'Pelapor SSO',
+                    username: 'user',
+                    icon: 'fa-graduation-cap',
+                    iconBg: 'rgba(197,146,53,0.18)',
+                    iconColor: '#d4a343',
+                    cardBg: 'rgba(16,185,129,0.06)',
+                    cardBorder: 'rgba(16,185,129,0.28)',
+                    btnBg: '#059669',
+                    btnHover: '#047857',
+                    titleColor: 'var(--text-main)'
+                },
+                {
+                    type: 'admin',
+                    title: 'Admin Sarpras',
+                    subtitle: 'Pengelola Tiket',
+                    username: 'admin',
+                    icon: 'fa-user-shield',
+                    iconBg: 'rgba(20,184,166,0.18)',
+                    iconColor: '#14b8a6',
+                    cardBg: 'rgba(20,184,166,0.06)',
+                    cardBorder: 'rgba(20,184,166,0.28)',
+                    btnBg: '#0d9488',
+                    btnHover: '#0f766e',
+                    titleColor: 'var(--text-main)'
+                },
+                {
+                    type: 'superadmin',
+                    title: 'Super Admin',
+                    subtitle: 'Otoritas Penuh',
+                    username: 'superadmin',
+                    icon: 'fa-shield-halved',
+                    iconBg: 'rgba(197,146,53,0.22)',
+                    iconColor: '#d4a343',
+                    cardBg: 'rgba(197,146,53,0.09)',
+                    cardBorder: 'rgba(197,146,53,0.42)',
+                    btnBg: '#c59235',
+                    btnHover: '#b07d23',
+                    titleColor: 'var(--gold)'
+                }
+            ];
+
+            const cardsHtml = items.map(item => `
+                <div class="simpel-shortcut-row" style="display:flex; align-items:center; justify-content:space-between; gap:14px; padding:13px 16px; border-radius:12px; border:1px solid ${item.cardBorder}; background:${item.cardBg};">
+                    <div style="display:flex; align-items:center; gap:12px; min-width:0; flex:1;">
+                        <div style="width:42px; height:42px; border-radius:11px; background:${item.iconBg}; color:${item.iconColor}; display:flex; align-items:center; justify-content:center; font-size:17px; flex-shrink:0;">
+                            <i class="fa-solid ${item.icon}"></i>
+                        </div>
+                        <div style="min-width:0; flex:1;">
+                            <div style="font-weight:800; font-size:14px; color:${item.titleColor}; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                                ${item.title} <span style="font-weight:600; font-size:11.5px; opacity:0.8;">&bull; ${item.subtitle}</span>
+                            </div>
+                            <div style="font-size:11.5px; color:var(--text-muted); margin-top:3px;">
+                                Username: <code style="font-size:11.5px; padding:1px 6px; border-radius:4px; background:rgba(128,128,128,0.16); color:var(--text-main);">${item.username}</code>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                        <button type="button" onclick="Swal.close(); quickFillAccount('${item.type}', false);"
+                            style="padding:7px 14px; min-width:54px; border-radius:8px; border:1px solid var(--border-color); background:transparent; color:var(--text-main); font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; line-height:1.2;">
+                            Isi
+                        </button>
+                        <button type="button" onclick="Swal.close(); quickFillAccount('${item.type}', true);"
+                            style="padding:7px 16px; min-width:76px; border-radius:8px; border:none; background:${item.btnBg}; color:#ffffff; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; line-height:1.2;">
+                            Masuk
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+
+            Swal.fire({
+                title: `<div style="font-size:11px; font-weight:800; letter-spacing:1.2px; color:var(--gold); text-transform:uppercase; margin-bottom:4px;">AKSES PORTAL UINSSC</div><div style="font-size:20px; font-weight:800; color:var(--text-main);">Shortcut Login Cepat</div>`,
+                html: `
+                    <div style="text-align:left; font-size:13px; color:var(--text-main); margin-top:2px;">
+                        <p style="margin:0 0 16px 0; color:var(--text-muted); text-align:center; font-size:12.5px; line-height:1.5;">
+                            Pilih peran akun di bawah untuk mengisi formulir login secara otomatis atau masuk langsung ke sistem.
+                        </p>
+                        <div style="display:flex; flex-direction:column; gap:10px;">
+                            ${cardsHtml}
+                        </div>
+                    </div>
+                `,
+                showConfirmButton: false,
+                showCloseButton: true,
+                scrollbarPadding: false,
+                heightAuto: false,
+                width: '540px',
+                customClass: {
+                    popup: 'simpel-clean-swal-popup'
+                }
+            });
         }
 
         // Shortcut keyboard rahasia: Ctrl + Shift + S atau Alt + S
         document.addEventListener('keydown', (e) => {
             if (((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 's') || (e.altKey && e.key.toLowerCase() === 's')) {
                 e.preventDefault();
-                triggerSecretSuperAdmin();
+                openLoginShortcutPopup();
             }
         });
 
         function triggerSecretSuperAdmin() {
-            const superCard = document.getElementById('presetSuperAdminCard');
-            if (superCard) {
-                superCard.style.display = 'flex';
-                superCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            }
-
-            if (typeof Swal !== 'undefined') {
-                Swal.fire({
-                    icon: 'warning',
-                    title: '🔐 Akses Rahasia: Super Administrator',
-                    html: `
-                        <div style="text-align:left; font-size:13px; line-height:1.6; color:var(--text-main);">
-                            <p style="margin-bottom:8px;">Anda mengakses pintu otoritas tertinggi sistem fasilitas kampus UINSSC.</p>
-                            <div style="background:rgba(250,204,21,0.08); border:1px solid #facc15; border-radius:8px; padding:10px 14px; margin-bottom:12px;">
-                                <strong style="color:#facc15; display:flex; align-items:center; gap:6px;">
-                                    <i class="fa-solid fa-shield-halved"></i> Hak Otoritas Super Admin:
-                                </strong>
-                                <ul style="margin:6px 0 0 18px; padding:0; font-size:12px;">
-                                    <li><b>Mengatur siapa yang menjadi Admin</b> dan siapa Petugas</li>
-                                    <li>Wewenang reset demo & hapus tiket laporan</li>
-                                </ul>
-                            </div>
-                            <div style="font-size:12px; color:var(--text-muted); text-align:center;">
-                                Kredensial Rahasia: <code style="font-size:13px; color:#facc15; font-weight:700; background:rgba(0,0,0,0.3); padding:2px 8px; border-radius:4px;">superadmin / superadmin123</code>
-                            </div>
-                        </div>
-                    `,
-                    showCancelButton: true,
-                    confirmButtonText: '<i class="fa-solid fa-key"></i> Terapkan Kredensial',
-                    cancelButtonText: 'Batal',
-                    confirmButtonColor: '#c59235',
-                    cancelButtonColor: '#64748b'
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        quickFillAccount('superadmin');
-                    }
-                });
-            } else {
-                quickFillAccount('superadmin');
-            }
+            openLoginShortcutPopup();
         }
 
         function quickFillAccount(type, autoSubmit = false) {
@@ -1146,16 +1135,63 @@
             }
 
             // 1. Cek Akun Internal / Demo Cepat (Super Admin, Admin, Mitra, User)
-            if (uname.toLowerCase() === 'superadmin' && pass === 'superadmin123') {
+            if (uname.toLowerCase() === 'superadmin' && pass === 'UinsscSuper#2026') {
                 setBtnLoading('Memverifikasi Hak Super Admin...');
                 saveSessionAndRedirect(ACCOUNTS.superadmin);
                 return;
             }
 
-            if (uname.toLowerCase() === 'admin' && pass === 'admin123') {
-                setBtnLoading('Memverifikasi Akses Sarpras...');
-                saveSessionAndRedirect(ACCOUNTS.admin);
-                return;
+            if (uname.toLowerCase() === 'admin') {
+                // Sinkronkan dengan data akun admin yang dikelola Super Admin jika tersedia
+                let managedAdmin = null;
+                try {
+                    const sRaw = localStorage.getItem('SIMPEL_STAFF_ACCOUNTS_V1');
+                    if (sRaw) {
+                        const sArr = JSON.parse(sRaw);
+                        if (Array.isArray(sArr)) {
+                            managedAdmin = sArr.find(s => s.username && s.username.toLowerCase() === 'admin');
+                        }
+                    }
+                } catch (e) { }
+
+                if (managedAdmin) {
+                    const expectedPass = (managedAdmin.password && managedAdmin.password !== 'admin123')
+                        ? managedAdmin.password
+                        : 'UinsscAdmin#2026';
+                    if (pass === expectedPass) {
+                        if (managedAdmin.status !== 'Aktif') {
+                            showLoginFeedback('Akun Admin ini sedang dinonaktifkan oleh Super Admin.', '#ef4444');
+                            if (typeof Swal !== 'undefined') {
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Akun Dinonaktifkan',
+                                    text: 'Status akun Admin Anda sedang dinonaktifkan oleh Super Admin.',
+                                    confirmButtonColor: '#c59235',
+                                    scrollbarPadding: false,
+                                    heightAuto: false
+                                });
+                            }
+                            resetBtnState();
+                            return;
+                        }
+                        setBtnLoading('Memverifikasi Akses Sarpras...');
+                        saveSessionAndRedirect({
+                            username: managedAdmin.username,
+                            role: 'admin',
+                            name: managedAdmin.nama || ACCOUNTS.admin.name,
+                            nimNip: managedAdmin.id || 'ADM-01',
+                            bidang: managedAdmin.bidang || '',
+                            wa: managedAdmin.wa || '',
+                            wilayah: Array.isArray(managedAdmin.wilayah) ? managedAdmin.wilayah : [],
+                            redirect: 'pages/admin.html'
+                        });
+                        return;
+                    }
+                } else if (pass === 'UinsscAdmin#2026') {
+                    setBtnLoading('Memverifikasi Akses Sarpras...');
+                    saveSessionAndRedirect(ACCOUNTS.admin);
+                    return;
+                }
             }
 
             if (uname.toLowerCase() === 'mitra') {
@@ -1172,7 +1208,7 @@
                 return;
             }
 
-            if (uname.toLowerCase() === 'user' && pass === 'user123') {
+            if (uname.toLowerCase() === 'user' && pass === 'UinsscUser#2026') {
                 setBtnLoading('Menyiapkan Portal Pelapor...');
                 saveSessionAndRedirect(ACCOUNTS.user);
                 return;
@@ -1672,19 +1708,19 @@
             body.innerHTML = `
                 <div class="ongoing-repairs-list">
                     ${inProgress.map(r => {
-                        const kat = r.kategori || 'Fasilitas Kampus';
-                        const namaFasilitas = r.namaFasilitas || r.judul || (r.ruangan ? `${kat} (${r.ruangan})` : kat);
-                        const lokasi = r.gedungRuangan || (r.gedung && r.ruangan ? `${r.gedung} - ${r.ruangan}` : (r.gedung || r.lokasi || 'Kawasan Kampus UINSSC'));
-                        const teknisi = r.teknisi || r.petugas || 'Tim Teknisi Sarpras';
-                        const urgensi = r.urgensi || 'Standar';
-                        const icon = getCategoryIconClass(kat);
+                const kat = r.kategori || 'Fasilitas Kampus';
+                const namaFasilitas = r.namaFasilitas || r.judul || (r.ruangan ? `${kat} (${r.ruangan})` : kat);
+                const lokasi = r.gedungRuangan || (r.gedung && r.ruangan ? `${r.gedung} - ${r.ruangan}` : (r.gedung || r.lokasi || 'Kawasan Kampus UINSSC'));
+                const teknisi = r.teknisi || r.petugas || 'Tim Teknisi Sarpras';
+                const urgensi = r.urgensi || 'Standar';
+                const icon = getCategoryIconClass(kat);
 
-                        let urgensiColor = '#10b981';
-                        if (urgensi.toLowerCase() === 'darurat') urgensiColor = '#ef4444';
-                        else if (urgensi.toLowerCase() === 'tinggi') urgensiColor = '#ea580c';
-                        else if (urgensi.toLowerCase() === 'sedang') urgensiColor = '#06b6d4';
+                let urgensiColor = '#10b981';
+                if (urgensi.toLowerCase() === 'darurat') urgensiColor = '#ef4444';
+                else if (urgensi.toLowerCase() === 'tinggi') urgensiColor = '#ea580c';
+                else if (urgensi.toLowerCase() === 'sedang') urgensiColor = '#06b6d4';
 
-                        return `
+                return `
                             <div class="ongoing-repair-item">
                                 <div class="ongoing-repair-icon-box" title="${escapeHtml(kat)}">
                                     <i class="fa-solid ${icon}"></i>
@@ -1712,7 +1748,7 @@
                                 </div>
                             </div>
                         `;
-                    }).join('')}
+            }).join('')}
                 </div>
             `;
         }
