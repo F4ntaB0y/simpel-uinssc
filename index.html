@@ -22,7 +22,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/user.css?v=20261130_v117">
+    <link rel="stylesheet" href="css/user.css?v=20261202_v123">
     <style>
         .brand-icon {
             background: transparent !important;
@@ -315,6 +315,9 @@
 
                     <!-- Maintenance Mode Live Alert Box -->
                     <div id="loginMaintenanceAlertBox" style="display:none;"></div>
+
+                    <!-- Anti-Bruteforce Lockout Alert Box -->
+                    <div id="loginBruteforceAlertBox" style="display:none;"></div>
 
                     <form id="loginForm" onsubmit="handleLogin(event)">
                         <!-- Username -->
@@ -968,8 +971,6 @@
                 captchaInput.style.borderColor = '#10b981';
             }
 
-            unameInput.focus();
-
             if (autoSubmit) {
                 showSweetToast(`Login cepat sebagai ${acc.name}...`, 'info');
                 const form = document.getElementById('loginForm');
@@ -982,6 +983,8 @@
                 }
                 return;
             }
+
+            unameInput.focus();
 
             showLoginFeedback(`Akun <strong>${acc.name}</strong> dipilih. Klik Masuk atau klik dua kali kartu untuk login instan.`, 'var(--gold)');
             showSweetToast(`Akun ${acc.name} dipilih`, 'info');
@@ -1001,8 +1004,155 @@
             }
         }
 
+        // ====================================================================
+        // ANTI-BRUTEFORCE LOGIN LOCKOUT PROTECTION
+        // ====================================================================
+        const LOGIN_LOCKOUT_KEY = 'SIMPEL_LOGIN_LOCKOUT_V1';
+        const MAX_LOGIN_ATTEMPTS = 5;
+        const LOGIN_LOCKOUT_SECONDS = 60;
+        let loginLockoutInterval = null;
+
+        function getLoginLockoutData() {
+            try {
+                const raw = localStorage.getItem(LOGIN_LOCKOUT_KEY);
+                return raw ? JSON.parse(raw) : { failedCount: 0, lockedUntil: 0 };
+            } catch (e) {
+                return { failedCount: 0, lockedUntil: 0 };
+            }
+        }
+
+        function setLoginLockoutData(data) {
+            try {
+                localStorage.setItem(LOGIN_LOCKOUT_KEY, JSON.stringify(data));
+            } catch (e) { }
+        }
+
+        function clearLoginLockout() {
+            try {
+                localStorage.removeItem(LOGIN_LOCKOUT_KEY);
+            } catch (e) { }
+            if (loginLockoutInterval) {
+                clearInterval(loginLockoutInterval);
+                loginLockoutInterval = null;
+            }
+            const alertBox = document.getElementById('loginBruteforceAlertBox');
+            if (alertBox) {
+                alertBox.style.display = 'none';
+                alertBox.innerHTML = '';
+            }
+            setLoginFormLockedUI(false, 0);
+        }
+
+        function setLoginFormLockedUI(locked, remainingSec) {
+            const fields = ['loginUsername', 'loginPassword', 'loginCaptchaInput', 'btnRefreshCaptcha', 'btnLoginSubmit'];
+            fields.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.disabled = !!locked;
+            });
+
+            const btnText = document.getElementById('btnLoginText');
+            const btnArrow = document.getElementById('btnLoginArrow');
+            if (locked) {
+                if (btnText) btnText.innerHTML = `<i class="fa-solid fa-lock"></i> Login Dikunci (${remainingSec} detik)`;
+                if (btnArrow) btnArrow.style.display = 'none';
+            } else {
+                if (btnText) btnText.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Masuk Ke Sistem';
+                if (btnArrow) btnArrow.style.display = 'inline-block';
+            }
+        }
+
+        function updateLoginLockoutBanner(remainingSec, customMsg) {
+            const alertBox = document.getElementById('loginBruteforceAlertBox');
+            if (!alertBox) return;
+            alertBox.style.display = 'block';
+            alertBox.innerHTML = `
+                <div style="background:rgba(239,68,68,0.12); border:1.5px solid rgba(239,68,68,0.45); border-radius:12px; padding:12px 14px; margin-bottom:16px; color:#ef4444; font-size:12.5px; line-height:1.55;">
+                    <div style="font-weight:800; display:flex; align-items:center; gap:7px; margin-bottom:4px;">
+                        <i class="fa-solid fa-shield-halved"></i>
+                        <span>Proteksi Anti-Bruteforce Aktif</span>
+                    </div>
+                    <div>${escapeHtml(customMsg || 'Terlalu banyak percobaan login yang gagal.')}</div>
+                    <div style="margin-top:6px; font-weight:800; font-size:13px;">
+                        Tunggu <span style="display:inline-block; min-width:26px; text-align:center; background:#ef4444; color:#fff; border-radius:6px; padding:1px 6px;">${remainingSec}</span> detik sebelum mencoba kembali.
+                    </div>
+                </div>
+            `;
+        }
+
+        function triggerLoginLockout(seconds = LOGIN_LOCKOUT_SECONDS, customMsg = '') {
+            const sec = Math.max(1, parseInt(seconds, 10) || LOGIN_LOCKOUT_SECONDS);
+            const lockedUntil = Date.now() + sec * 1000;
+            setLoginLockoutData({ failedCount: MAX_LOGIN_ATTEMPTS, lockedUntil });
+            startLoginLockoutCountdown(customMsg);
+        }
+
+        function startLoginLockoutCountdown(customMsg = '') {
+            if (loginLockoutInterval) {
+                clearInterval(loginLockoutInterval);
+                loginLockoutInterval = null;
+            }
+
+            const tick = () => {
+                const data = getLoginLockoutData();
+                const remainingMs = (data.lockedUntil || 0) - Date.now();
+                if (remainingMs <= 0) {
+                    clearLoginLockout();
+                    showLoginFeedback('Akses login telah dibuka kembali. Silakan coba masuk dengan data yang benar.', '#10b981');
+                    if (typeof generateCaptcha === 'function') generateCaptcha();
+                    return;
+                }
+                const remSec = Math.ceil(remainingMs / 1000);
+                setLoginFormLockedUI(true, remSec);
+                updateLoginLockoutBanner(remSec, customMsg);
+            };
+
+            tick();
+            loginLockoutInterval = setInterval(tick, 1000);
+        }
+
+        function isLoginLockedOut() {
+            const data = getLoginLockoutData();
+            return data.lockedUntil && data.lockedUntil > Date.now();
+        }
+
+        function recordLoginFailure(reasonMsg) {
+            const data = getLoginLockoutData();
+            const nextCount = (data.lockedUntil && data.lockedUntil > Date.now()) ? MAX_LOGIN_ATTEMPTS : ((data.failedCount || 0) + 1);
+            if (nextCount >= MAX_LOGIN_ATTEMPTS) {
+                triggerLoginLockout(LOGIN_LOCKOUT_SECONDS, 'Terlalu banyak percobaan login salah (5x). Akses dikunci sementara.');
+                showLoginFeedback('🔒 Login dikunci sementara selama 60 detik karena terlalu banyak percobaan gagal.', '#ef4444');
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Login Dikunci Sementara',
+                        html: `Anda telah melakukan <b>${MAX_LOGIN_ATTEMPTS}x percobaan login gagal</b>.<br>Demi keamanan akun dan sistem, login dikunci selama <b>${LOGIN_LOCKOUT_SECONDS} detik</b>.`,
+                        confirmButtonColor: '#ef4444'
+                    });
+                }
+                return true;
+            } else {
+                setLoginLockoutData({ failedCount: nextCount, lockedUntil: 0 });
+                const remaining = MAX_LOGIN_ATTEMPTS - nextCount;
+                const base = reasonMsg || 'Username atau kata sandi tidak sesuai.';
+                showLoginFeedback(`❌ ${base} <span style="opacity:0.9;">(Sisa percobaan: ${remaining}x)</span>`, '#ef4444');
+                return false;
+            }
+        }
+
+        function initLoginLockoutState() {
+            if (isLoginLockedOut()) {
+                startLoginLockoutCountdown('Terlalu banyak percobaan login yang gagal.');
+            }
+        }
+
         async function handleLogin(e) {
             e.preventDefault();
+
+            if (isLoginLockedOut()) {
+                startLoginLockoutCountdown('Terlalu banyak percobaan login yang gagal.');
+                return;
+            }
+
             const uname = document.getElementById('loginUsername').value.trim();
             const pass = document.getElementById('loginPassword').value.trim();
 
@@ -1011,10 +1161,10 @@
             const userCaptcha = (captchaInput ? captchaInput.value : '').trim().toUpperCase();
 
             if (!userCaptcha || userCaptcha !== currentCaptchaText) {
-                showLoginFeedback('❌ Kode CAPTCHA salah atau belum diisi. Silakan coba lagi.', '#ef4444');
+                recordLoginFailure('Kode CAPTCHA salah atau belum diisi.');
                 if (captchaInput) {
                     captchaInput.value = '';
-                    captchaInput.focus();
+                    if (!isLoginLockedOut()) captchaInput.focus();
                     captchaInput.style.borderColor = '#ef4444';
                     captchaInput.style.animation = 'shake 0.4s ease';
                     setTimeout(() => {
@@ -1104,6 +1254,15 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ username: uname, password: pass })
                 }));
+
+                if (apiAuthRes && apiAuthRes.status === 429) {
+                    const lockJson = await apiAuthRes.json().catch(() => null);
+                    const remSec = (lockJson && lockJson.remainingSeconds) ? lockJson.remainingSeconds : LOGIN_LOCKOUT_SECONDS;
+                    triggerLoginLockout(remSec, lockJson?.message || 'Terlalu banyak percobaan login gagal.');
+                    showLoginFeedback(`🔒 ${lockJson?.message || 'Login dikunci sementara.'}`, '#ef4444');
+                    resetBtnState();
+                    return;
+                }
 
                 if (apiAuthRes && apiAuthRes.status === 403) {
                     const mErrJson = await apiAuthRes.json().catch(() => null);
@@ -1353,8 +1512,8 @@
                     return;
                 } else {
                     const serverMsg = data.message || 'NIM/NIP atau kata sandi tidak cocok di database kampus.';
-                    showLoginFeedback(`❌ Autentikasi Kampus: ${serverMsg}`, '#ef4444');
-                    if (typeof Swal !== 'undefined') {
+                    const lockedNow = recordLoginFailure(`Autentikasi Kampus: ${serverMsg}`);
+                    if (!lockedNow && typeof Swal !== 'undefined') {
                         Swal.fire({
                             icon: 'error',
                             title: 'Autentikasi Gagal',
@@ -1364,25 +1523,29 @@
                     }
                     resetBtnState();
                     highlightPasswordError();
+                    generateCaptcha();
                 }
             } catch (err) {
                 console.warn('Gagal koneksi server kampus:', err);
-                const errMsg = 'Server autentikasi kampus tidak merespons atau kredensial salah. Gunakan akun demo di bawah.';
-                showLoginFeedback('⚠️ ' + errMsg, '#f59e0b');
-                if (typeof Swal !== 'undefined') {
+                const errMsg = 'Kredensial salah atau server autentikasi kampus tidak merespons.';
+                const lockedNow = recordLoginFailure(errMsg);
+                if (!lockedNow && typeof Swal !== 'undefined') {
                     Swal.fire({
                         icon: 'warning',
-                        title: 'Koneksi Server Kampus',
+                        title: 'Autentikasi Gagal',
                         text: errMsg,
                         confirmButtonColor: '#c59235'
                     });
                 }
                 resetBtnState();
                 highlightPasswordError();
+                generateCaptcha();
             }
         }
 
         function saveSessionAndRedirect(acc) {
+            clearLoginLockout();
+            fetch('api/auth.php?action=reset_attempts', { method: 'POST' }).catch(() => { });
             const sessionData = {
                 username: acc.username,
                 role: acc.role,
@@ -2124,6 +2287,7 @@
             renderLoginOngoingRepairs();
             checkMaintenanceBanner();
             handleLogoutReasonAlert();
+            initLoginLockoutState();
         });
 
         function showDatabaseDisconnectWarning(containerSelector) {

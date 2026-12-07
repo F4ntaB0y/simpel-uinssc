@@ -38,8 +38,7 @@
   const campusImages = [
     { src: basePath + 'assets/img/gedungCyber.png', title: 'Gedung Cyber UIN Siber Cirebon', tag: 'Pusat Siber Terpadu' },
     { src: basePath + 'assets/img/uinssc_siber.jpg', title: 'Pusat Pembelajaran Siber UINSSC', tag: 'Smart Learning Center' },
-    { src: basePath + 'assets/img/uinssc_fasya.jpg', title: 'Gedung Fakultas Syariah (FASYA)', tag: 'Kawasan Akademik' },
-    { src: basePath + 'assets/img/uinssc_fdk.jpg', title: 'Gedung Fakultas Dakwah & Komunikasi', tag: 'Kawasan Pembelajaran' }
+    { src: basePath + 'assets/img/uinssc_fasya.jpg', title: 'Gedung Fakultas Syariah (FASYA)', tag: 'Kawasan Akademik' }
   ];
 
   function createThreeContext(canvas) {

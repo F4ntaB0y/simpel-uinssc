@@ -78,6 +78,21 @@ if ($method === 'POST' && $action === 'logout') {
 }
 
 // =============================================================
+// 2b. RESET ATTEMPTS SETELAH LOGIN PORTAL/LOKAL SUKSES (POST)
+// =============================================================
+if ($method === 'POST' && $action === 'reset_attempts') {
+    $clientIpReset = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+    if (strpos($clientIpReset, ',') !== false) {
+        $clientIpReset = trim(explode(',', $clientIpReset)[0]);
+    }
+    try {
+        $pdo->prepare("DELETE FROM login_attempts WHERE ip_address = :ip")->execute([':ip' => $clientIpReset]);
+    } catch (Exception $e) {}
+    echo json_encode(['status' => 'success']);
+    exit;
+}
+
+// =============================================================
 // 3. PROSES LOGIN (POST)
 // =============================================================
 if ($method === 'POST') {
@@ -118,17 +133,107 @@ if ($method === 'POST') {
         }
     }
 
+    // =============================================================
+    // 3a. ANTI-BRUTEFORCE RATE LIMITING & LOCKOUT (PER IP)
+    // =============================================================
+    $clientIp = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+    if (strpos($clientIp, ',') !== false) {
+        $clientIp = trim(explode(',', $clientIp)[0]);
+    }
+    $maxAttempts = 5;
+    $lockDurationSeconds = 60;
+
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS login_attempts (
+            ip_address VARCHAR(64) PRIMARY KEY,
+            attempts INT NOT NULL DEFAULT 0,
+            locked_until DATETIME NULL,
+            last_attempt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+        $lStmt = $pdo->prepare("SELECT attempts, locked_until, TIMESTAMPDIFF(SECOND, NOW(), locked_until) AS remaining_sec FROM login_attempts WHERE ip_address = :ip LIMIT 1");
+        $lStmt->execute([':ip' => $clientIp]);
+        $lockRow = $lStmt->fetch();
+
+        if ($lockRow && !empty($lockRow['locked_until']) && (int)$lockRow['remaining_sec'] > 0) {
+            $remSec = (int)$lockRow['remaining_sec'];
+            http_response_code(429);
+            echo json_encode([
+                'status' => 'locked',
+                'message' => "Terlalu banyak percobaan login gagal. Akses login dikunci sementara selama {$remSec} detik.",
+                'remainingSeconds' => $remSec
+            ]);
+            exit;
+        }
+    } catch (Exception $bfEx) {
+        // Abaikan jika gagal membuat/membaca tabel rate-limit
+    }
+
+    $recordFailedAttempt = function() use ($pdo, $clientIp, $maxAttempts, $lockDurationSeconds) {
+        try {
+            $s = $pdo->prepare("SELECT attempts, locked_until, TIMESTAMPDIFF(SECOND, NOW(), locked_until) AS remaining_sec FROM login_attempts WHERE ip_address = :ip LIMIT 1");
+            $s->execute([':ip' => $clientIp]);
+            $row = $s->fetch();
+            $currentAttempts = ($row && (empty($row['locked_until']) || (int)$row['remaining_sec'] <= 0))
+                ? ((empty($row['locked_until']) ? (int)$row['attempts'] : 0) + 1)
+                : 1;
+
+            if ($currentAttempts >= $maxAttempts) {
+                $up = $pdo->prepare("INSERT INTO login_attempts (ip_address, attempts, locked_until, last_attempt)
+                    VALUES (:ip, :att, DATE_ADD(NOW(), INTERVAL :sec SECOND), NOW())
+                    ON DUPLICATE KEY UPDATE attempts = :att2, locked_until = DATE_ADD(NOW(), INTERVAL :sec2 SECOND), last_attempt = NOW()");
+                $up->execute([
+                    ':ip' => $clientIp,
+                    ':att' => $currentAttempts,
+                    ':sec' => $lockDurationSeconds,
+                    ':att2' => $currentAttempts,
+                    ':sec2' => $lockDurationSeconds
+                ]);
+                return ['locked' => true, 'remainingSeconds' => $lockDurationSeconds, 'remainingAttempts' => 0];
+            } else {
+                $up = $pdo->prepare("INSERT INTO login_attempts (ip_address, attempts, locked_until, last_attempt)
+                    VALUES (:ip, :att, NULL, NOW())
+                    ON DUPLICATE KEY UPDATE attempts = :att2, locked_until = NULL, last_attempt = NOW()");
+                $up->execute([':ip' => $clientIp, ':att' => $currentAttempts, ':att2' => $currentAttempts]);
+                return ['locked' => false, 'remainingSeconds' => 0, 'remainingAttempts' => max(0, $maxAttempts - $currentAttempts)];
+            }
+        } catch (Exception $e) {
+            return ['locked' => false, 'remainingSeconds' => 0, 'remainingAttempts' => $maxAttempts];
+        }
+    };
+
     try {
         $stmt = $pdo->prepare("SELECT id, username, password, nama, role, bidang, wa, wilayah, status FROM staff_accounts WHERE username = :u AND status = 'Aktif' LIMIT 1");
         $stmt->execute([':u' => $username]);
         $user = $stmt->fetch();
 
         if (!$user) {
-            http_response_code(401);
-            echo json_encode([
-                'status' => 'error',
-                'message' => 'Username atau password tidak cocok.'
-            ]);
+            // Akun demo portal 'user' tidak ada di staff_accounts (diverifikasi di frontend/portal kampus),
+            // jangan catat sebagai percobaan bruteforce.
+            if (strtolower($username) === 'user') {
+                http_response_code(401);
+                echo json_encode([
+                    'status' => 'error',
+                    'message' => 'Bukan akun staff database.'
+                ]);
+                exit;
+            }
+            $bf = $recordFailedAttempt();
+            if ($bf['locked']) {
+                http_response_code(429);
+                echo json_encode([
+                    'status' => 'locked',
+                    'message' => "Terlalu banyak percobaan login gagal. Login dikunci sementara selama {$bf['remainingSeconds']} detik.",
+                    'remainingSeconds' => $bf['remainingSeconds']
+                ]);
+            } else {
+                http_response_code(401);
+                echo json_encode([
+                    'status' => 'error',
+                    'message' => 'Username atau password tidak cocok.',
+                    'remainingAttempts' => $bf['remainingAttempts']
+                ]);
+            }
             exit;
         }
 
@@ -141,13 +246,29 @@ if ($method === 'POST') {
         }
 
         if (!$passwordMatches) {
-            http_response_code(401);
-            echo json_encode([
-                'status' => 'error',
-                'message' => 'Username atau password tidak cocok.'
-            ]);
+            $bf = $recordFailedAttempt();
+            if ($bf['locked']) {
+                http_response_code(429);
+                echo json_encode([
+                    'status' => 'locked',
+                    'message' => "Terlalu banyak percobaan login gagal. Login dikunci sementara selama {$bf['remainingSeconds']} detik.",
+                    'remainingSeconds' => $bf['remainingSeconds']
+                ]);
+            } else {
+                http_response_code(401);
+                echo json_encode([
+                    'status' => 'error',
+                    'message' => 'Username atau password tidak cocok.',
+                    'remainingAttempts' => $bf['remainingAttempts']
+                ]);
+            }
             exit;
         }
+
+        // Login berhasil -> reset catatan percobaan gagal untuk IP ini
+        try {
+            $pdo->prepare("DELETE FROM login_attempts WHERE ip_address = :ip")->execute([':ip' => $clientIp]);
+        } catch (Exception $clrEx) {}
 
         // Susun data sesi pengguna yang aman (tanpa menyertakan password)
         $sessionUser = [

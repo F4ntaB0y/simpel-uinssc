@@ -30,7 +30,7 @@
             document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"><\/script>');
         }
     </script>
-    <link rel="stylesheet" href="../css/user.css?v=20261130_v117">
+    <link rel="stylesheet" href="../css/user.css?v=20261202_v122">
     <style>
         /* Logo Brand Tanpa Background Kotak Putih (Transparan Modern) */
         .brand-icon {
@@ -276,15 +276,18 @@
                 <div class="form-card-header">
                     <div class="form-title-wrap">
                         <div class="form-title-row">
-                            <h2 style="font-size: 20px; font-weight: 800; display:flex; align-items:center; gap:10px; margin:0;">
-                                <i class="fa-solid fa-clipboard-list" style="color:var(--gold);"></i> Formulir Pengaduan Fasilitas
+                            <h2
+                                style="font-size: 20px; font-weight: 800; display:flex; align-items:center; gap:10px; margin:0;">
+                                <i class="fa-solid fa-clipboard-list" style="color:var(--gold);"></i> Formulir Pengaduan
+                                Fasilitas
                             </h2>
                             <span id="userQuotaPill" class="step-indicator-pill quota-pill">
                                 <i class="fa-solid fa-file-lines"></i> Kuota: <strong id="userQuotaCount">0/3</strong>
                             </span>
                         </div>
                         <p style="color:var(--text-muted); font-size:13px; margin-top:4px; margin-bottom:0;">
-                            Ikuti 3 bagian terstruktur di bawah agar teknisi sarpras dapat menindaklanjuti di titik ruangan yang tepat.
+                            Ikuti 3 bagian terstruktur di bawah agar teknisi sarpras dapat menindaklanjuti di titik
+                            ruangan yang tepat.
                         </p>
                     </div>
                     <div class="form-steps-indicator">
@@ -691,8 +694,8 @@
                                 <!-- Input File Tersembunyi (Kamera Native & File Picker) -->
                                 <input type="file" id="cameraInput" accept="image/*" capture="environment"
                                     onchange="handleFileChange(event)" hidden>
-                                <input type="file" id="fileInput" accept="image/*"
-                                    onchange="handleFileChange(event)" hidden>
+                                <input type="file" id="fileInput" accept="image/*" onchange="handleFileChange(event)"
+                                    hidden>
 
                                 <div class="photo-upload-container">
                                     <div class="upload-dropzone" id="uploadDropzoneBox">
@@ -702,7 +705,8 @@
                                                 <i class="fa-solid fa-camera-retro"></i>
                                             </div>
                                             <h4 class="dropzone-title">Lampirkan Foto Bukti Kerusakan</h4>
-                                            <p class="dropzone-desc">Pilih metode pengambilan foto di bawah ini atau seret berkas ke area ini</p>
+                                            <p class="dropzone-desc">Pilih metode pengambilan foto di bawah ini atau
+                                                seret berkas ke area ini</p>
 
                                             <!-- Tombol Pilihan Rapi & Sejajar -->
                                             <div class="photo-btn-group">
@@ -718,7 +722,8 @@
                                                 </button>
                                             </div>
 
-                                            <span class="dropzone-format-info">Mendukung format JPG, PNG, atau WebP (Maksimal 5 MB)</span>
+                                            <span class="dropzone-format-info">Mendukung format JPG, PNG, atau WebP
+                                                (Maksimal 5 MB)</span>
                                         </div>
 
                                         <!-- Tampilan Setelah Foto Terlampir -->
@@ -847,7 +852,8 @@
                         <div
                             style="margin-top:12px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:11.5px; color:var(--text-muted);">
                             <span>Contoh:</span>
-                            <code style="padding:2px 8px; border-radius:6px; background:rgba(197,146,53,0.12); color:var(--gold); font-weight:700;">TRK-2026-001</code>
+                            <code
+                                style="padding:2px 8px; border-radius:6px; background:rgba(197,146,53,0.12); color:var(--gold); font-weight:700;">TRK-2026-001</code>
                             <span>atau NIM / NIP pelapor</span>
                         </div>
                     </div>
@@ -857,17 +863,22 @@
 
                 <!-- 1. INFORMASI PERBAIKAN YANG SEDANG DILAKUKAN -->
                 <div id="userOngoingRepairsSection" class="ongoing-repairs-card" style="margin-top: 32px;">
-                    <div class="ongoing-repairs-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                    <div class="ongoing-repairs-header"
+                        style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                         <div style="display:flex; align-items:center; gap:12px;">
-                            <div style="width:38px; height:38px; border-radius:10px; background:rgba(245,158,11,0.15); border:1px solid var(--gold); display:flex; align-items:center; justify-content:center; color:var(--gold); font-size:16px;">
+                            <div
+                                style="width:38px; height:38px; border-radius:10px; background:rgba(245,158,11,0.15); border:1px solid var(--gold); display:flex; align-items:center; justify-content:center; color:var(--gold); font-size:16px;">
                                 <i class="fa-solid fa-screwdriver-wrench"></i>
                             </div>
                             <div>
-                                <h3 style="margin:0; font-size:16px; font-weight:800; color:var(--text-main);">Informasi Perbaikan yang Sedang Dilakukan</h3>
-                                <p style="margin:2px 0 0 0; font-size:12px; color:var(--text-muted);">Transparansi pekerjaan penanganan fasilitas sarpras oleh teknisi lapangan UINSSC</p>
+                                <h3 style="margin:0; font-size:16px; font-weight:800; color:var(--text-main);">Informasi
+                                    Perbaikan yang Sedang Dilakukan</h3>
+                                <p style="margin:2px 0 0 0; font-size:12px; color:var(--text-muted);">Transparansi
+                                    pekerjaan penanganan fasilitas sarpras oleh teknisi lapangan UINSSC</p>
                             </div>
                         </div>
-                        <span id="userRepairsCountBadge" class="chip-btn" style="background:rgba(245,158,11,0.15); color:#f59e0b; border:1px solid rgba(245,158,11,0.4); font-size:12px; padding:4px 14px; border-radius:20px; font-weight:700;">
+                        <span id="userRepairsCountBadge" class="chip-btn"
+                            style="background:rgba(245,158,11,0.15); color:#f59e0b; border:1px solid rgba(245,158,11,0.4); font-size:12px; padding:4px 14px; border-radius:20px; font-weight:700;">
                             <i class="fa-solid fa-wrench"></i> Memuat data...
                         </span>
                     </div>
@@ -877,11 +888,15 @@
                 </div>
 
                 <!-- 2. PETA SEBARAN KERUSAKAN SARPRAS KAMPUS -->
-                <div id="userDamageMapSection" class="glass-card" style="margin-top: 28px; padding: 22px; border-radius: 16px; border: 1px solid var(--border-color); background: rgba(255,255,255,0.02);">
-                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+                <div id="userDamageMapSection" class="glass-card"
+                    style="margin-top: 28px; padding: 22px; border-radius: 16px; border: 1px solid var(--border-color); background: rgba(255,255,255,0.02);">
+                    <div
+                        style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
                         <div>
-                            <h3 style="margin:0; font-size:16px; font-weight:800; color:var(--text-main); display:flex; align-items:center; gap:8px;">
-                                <i class="fa-solid fa-map-location-dot" style="color:#2dd4bf;"></i> Peta Sebaran Kerusakan Sarpras Kampus
+                            <h3
+                                style="margin:0; font-size:16px; font-weight:800; color:var(--text-main); display:flex; align-items:center; gap:8px;">
+                                <i class="fa-solid fa-map-location-dot" style="color:#2dd4bf;"></i> Peta Sebaran
+                                Kerusakan Sarpras Kampus
                             </h3>
                             <p style="margin:2px 0 0 0; font-size:12px; color:var(--text-muted);">
                                 Pemantauan visual sebaran titik laporan kerusakan di kawasan kampus UINSSC
@@ -897,45 +912,64 @@
 
                     <!-- Filter Cepat Peta -->
                     <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
-                        <button type="button" class="chip-btn" id="btnMapFilterAll" onclick="filterLacakDamageMap('ALL')" style="padding:4px 12px; font-size:11.5px; font-weight:700; background:var(--primary); color:#ffffff; border:1px solid var(--gold); border-radius:20px;">
+                        <button type="button" class="chip-btn" id="btnMapFilterAll"
+                            onclick="filterLacakDamageMap('ALL')"
+                            style="padding:4px 12px; font-size:11.5px; font-weight:700; background:var(--primary); color:#ffffff; border:1px solid var(--gold); border-radius:20px;">
                             Semua Titik
                         </button>
-                        <button type="button" class="chip-btn" id="btnMapFilterDiproses" onclick="filterLacakDamageMap('Diproses')" style="padding:4px 12px; font-size:11.5px; font-weight:700; background:rgba(255,255,255,0.06); color:var(--text-main); border:1px solid var(--border-color); border-radius:20px;">
+                        <button type="button" class="chip-btn" id="btnMapFilterDiproses"
+                            onclick="filterLacakDamageMap('Diproses')"
+                            style="padding:4px 12px; font-size:11.5px; font-weight:700; background:rgba(255,255,255,0.06); color:var(--text-main); border:1px solid var(--border-color); border-radius:20px;">
                             <i class="fa-solid fa-spinner fa-spin" style="color:#f59e0b;"></i> Sedang Diproses
                         </button>
-                        <button type="button" class="chip-btn" id="btnMapFilterDiajukan" onclick="filterLacakDamageMap('Diajukan')" style="padding:4px 12px; font-size:11.5px; font-weight:700; background:rgba(255,255,255,0.06); color:var(--text-main); border:1px solid var(--border-color); border-radius:20px;">
+                        <button type="button" class="chip-btn" id="btnMapFilterDiajukan"
+                            onclick="filterLacakDamageMap('Diajukan')"
+                            style="padding:4px 12px; font-size:11.5px; font-weight:700; background:rgba(255,255,255,0.06); color:var(--text-main); border:1px solid var(--border-color); border-radius:20px;">
                             <i class="fa-solid fa-inbox" style="color:#ef4444;"></i> Menunggu Penanganan
                         </button>
-                        <button type="button" class="chip-btn" id="btnMapFilterSelesai" onclick="filterLacakDamageMap('Selesai')" style="padding:4px 12px; font-size:11.5px; font-weight:700; background:rgba(255,255,255,0.06); color:var(--text-main); border:1px solid var(--border-color); border-radius:20px;">
+                        <button type="button" class="chip-btn" id="btnMapFilterSelesai"
+                            onclick="filterLacakDamageMap('Selesai')"
+                            style="padding:4px 12px; font-size:11.5px; font-weight:700; background:rgba(255,255,255,0.06); color:var(--text-main); border:1px solid var(--border-color); border-radius:20px;">
                             <i class="fa-solid fa-circle-check" style="color:#10b981;"></i> Selesai Ditangani
                         </button>
-                        <button type="button" class="chip-btn" id="btnLacakMaskToggle" onclick="toggleLacakCampusMask()" style="padding:4px 12px; font-size:11.5px; font-weight:700; background:rgba(255,255,255,0.12); color:var(--text-main); border:1px solid var(--border-color); border-radius:20px; margin-left:auto;">
+                        <button type="button" class="chip-btn" id="btnLacakMaskToggle" onclick="toggleLacakCampusMask()"
+                            style="padding:4px 12px; font-size:11.5px; font-weight:700; background:rgba(255,255,255,0.12); color:var(--text-main); border:1px solid var(--border-color); border-radius:20px; margin-left:auto;">
                             <i class="fa-solid fa-eye-slash"></i> Sembunyikan Masking
                         </button>
-                        <button type="button" class="chip-btn btn-focus-campus-map" onclick="focusLacakMapCampus('ALL')" style="padding:5px 14px; font-size:11.5px;">
+                        <button type="button" class="chip-btn btn-focus-campus-map" onclick="focusLacakMapCampus('ALL')"
+                            style="padding:5px 14px; font-size:11.5px;">
                             <i class="fa-solid fa-crosshairs"></i> Fokus Kamera Kampus
                         </button>
                     </div>
 
                     <!-- Wadah Peta Leaflet Lacak -->
-                    <div id="lacakDamageMap" style="width:100%; height:420px; border-radius:12px; border:1px solid var(--border-color); background:#ffffff;"></div>
+                    <div id="lacakDamageMap"
+                        style="width:100%; height:420px; border-radius:12px; border:1px solid var(--border-color); background:#ffffff;">
+                    </div>
                 </div>
 
                 <!-- 3. LAPORAN KERUSAKAN TERBARU -->
-                <div id="userLatestReportsSection" class="glass-card" style="margin-top: 28px; padding: 22px; border-radius: 16px; border: 1px solid var(--border-color); background: rgba(255,255,255,0.02);">
-                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+                <div id="userLatestReportsSection" class="glass-card"
+                    style="margin-top: 28px; padding: 22px; border-radius: 16px; border: 1px solid var(--border-color); background: rgba(255,255,255,0.02);">
+                    <div
+                        style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
                         <div>
-                            <h3 style="margin:0; font-size:16px; font-weight:800; color:var(--text-main); display:flex; align-items:center; gap:8px;">
-                                <i class="fa-solid fa-clock-rotate-left" style="color:var(--gold);"></i> Laporan Kerusakan Sarpras Terbaru
+                            <h3
+                                style="margin:0; font-size:16px; font-weight:800; color:var(--text-main); display:flex; align-items:center; gap:8px;">
+                                <i class="fa-solid fa-clock-rotate-left" style="color:var(--gold);"></i> Laporan
+                                Kerusakan Sarpras Terbaru
                             </h3>
                             <p style="margin:2px 0 0 0; font-size:12px; color:var(--text-muted);">
-                                Daftar pengaduan sarana dan prasarana terkini yang dilaporkan oleh sivitas akademika UINSSC
+                                Daftar pengaduan sarana dan prasarana terkini yang dilaporkan oleh sivitas akademika
+                                UINSSC
                             </p>
                         </div>
-                        <span id="userLatestReportsCountBadge" style="font-size:12px; font-weight:700; color:var(--gold);"></span>
+                        <span id="userLatestReportsCountBadge"
+                            style="font-size:12px; font-weight:700; color:var(--gold);"></span>
                     </div>
 
-                    <div id="userLatestReportsList" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:14px;">
+                    <div id="userLatestReportsList"
+                        style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:14px;">
                         <!-- Diisi secara dinamis oleh JS -->
                     </div>
                 </div>

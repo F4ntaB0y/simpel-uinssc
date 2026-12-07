@@ -30,8 +30,8 @@
             document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"><\/script>');
         }
     </script>
-    <link rel="stylesheet" href="../css/user.css?v=20261130_v117">
-    <link rel="stylesheet" href="../css/admin.css?v=20261130_v117">
+    <link rel="stylesheet" href="../css/user.css?v=20261202_v122">
+    <link rel="stylesheet" href="../css/admin.css?v=20261202_v119">
     <style>
         .brand-icon,
         .sidebar-brand .brand-icon {
@@ -323,7 +323,8 @@
                                 <label for="mapCategoryFilter" class="gis-cat-filter-label">
                                     <i class="fa-solid fa-filter"></i> Filter Kategori:
                                 </label>
-                                <select id="mapCategoryFilter" class="gis-cat-filter-select" onchange="renderAdminOverviewMarkers()">
+                                <select id="mapCategoryFilter" class="gis-cat-filter-select"
+                                    onchange="renderAdminOverviewMarkers()">
                                     <option value="">Semua Kategori Fasilitas</option>
                                     <!-- Populated dynamically by Category CRUD -->
                                 </select>
@@ -382,7 +383,8 @@
                                 <i class="fa-solid fa-fire-flame-curved" style="color: #ef4444;"></i> Mode: Heatmap
                                 Aktif (Klik Mode Pin)
                             </button>
-                            <button type="button" class="chip-btn btn-focus-campus-map" onclick="focusAdminMapToCampus()">
+                            <button type="button" class="chip-btn btn-focus-campus-map"
+                                onclick="focusAdminMapToCampus()">
                                 <i class="fa-solid fa-crosshairs"></i> Fokus Kamera Kampus
                             </button>
                         </div>
@@ -711,7 +713,8 @@
                                 <label for="gisCategoryFilter" class="gis-cat-filter-label">
                                     <i class="fa-solid fa-filter"></i> Kategori:
                                 </label>
-                                <select id="gisCategoryFilter" class="gis-cat-filter-select" onchange="drawGisSurveillanceLayers()">
+                                <select id="gisCategoryFilter" class="gis-cat-filter-select"
+                                    onchange="drawGisSurveillanceLayers()">
                                     <option value="">Semua Kategori Fasilitas</option>
                                     <!-- Populated dynamically by Category CRUD -->
                                 </select>

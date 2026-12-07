@@ -14,7 +14,10 @@
    ========================================================================== */
 .admin-sidebar {
     width: 268px;
-    background: var(--bg-card-solid);
+    background-color: var(--bg-card-solid);
+    background-image: url('../assets/img/geom-grid-dark.svg');
+    background-size: 84px 72px;
+    background-repeat: repeat;
     border-right: 1px solid var(--border-color);
     padding: 20px 16px;
     display: flex;
@@ -31,6 +34,7 @@
 }
 
 [data-theme="light"] .admin-sidebar {
+    background-image: url('../assets/img/geom-grid-light.svg');
     box-shadow: 4px 0 20px rgba(15, 23, 42, 0.04);
 }
 
@@ -665,7 +669,10 @@
 }
 
 .kpi-box {
-    background: var(--bg-card);
+    background-color: var(--bg-card);
+    background-image: url('../assets/img/geom-diamond-dark.svg');
+    background-size: 80px 80px;
+    background-repeat: repeat;
     backdrop-filter: blur(14px);
     border: 1px solid var(--border-color);
     border-radius: 16px;
@@ -697,7 +704,8 @@
 }
 
 [data-theme="light"] .kpi-box {
-    background: #ffffff !important;
+    background-color: #ffffff !important;
+    background-image: url('../assets/img/geom-diamond-light.svg') !important;
     border-color: #dbe4df !important;
     box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04) !important;
 }
@@ -827,7 +835,6 @@
     width: 100%;
     border-collapse: collapse;
     font-size: 13px;
-    white-space: nowrap;
 }
 
 .admin-table th {
@@ -840,6 +847,7 @@
     letter-spacing: 0.4px;
     color: var(--gold);
     border-bottom: 1px solid var(--border-color);
+    white-space: nowrap;
 }
 
 [data-theme="light"] .admin-table th {
@@ -852,6 +860,15 @@
     padding: 13px 16px;
     border-bottom: 1px solid var(--border-subtle);
     vertical-align: middle;
+    white-space: normal;
+    word-break: break-word;
+    overflow-wrap: break-word;
+}
+
+.admin-table td:has(.truncate-text-container),
+.staff-table td:has(.truncate-text-container),
+.audit-table td:has(.truncate-text-container) {
+    min-width: 220px;
 }
 
 [data-theme="light"] .admin-table td {
@@ -1789,6 +1806,9 @@
     padding: 12px 15px;
     border-bottom: 1px solid var(--border-subtle);
     vertical-align: middle;
+    white-space: normal;
+    word-break: break-word;
+    overflow-wrap: break-word;
 }
 
 [data-theme="light"] .staff-table td,

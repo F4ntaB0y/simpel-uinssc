@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80">
+  <g fill="none" stroke-width="0.9">
+    <polygon points="40,4 76,40 40,76 4,40" stroke="#005a36" stroke-opacity="0.08"/>
+    <polygon points="40,18 62,40 40,62 18,40" stroke="#b07d23" stroke-opacity="0.08"/>
+    <path d="M0,0 L80,80 M80,0 L0,80" stroke="#005a36" stroke-opacity="0.045"/>
+  </g>
+</svg>
