@@ -544,28 +544,36 @@ async function checkServerHealthStatus(isManualClick = false) {
                 badge.style.color = '#22c55e';
                 if (dot) dot.style.background = '#22c55e';
                 if (txt) txt.innerText = 'MySQL Terhubung';
-                badge.title = `MySQL Online (${data.database.counts.reports || 0} Laporan). Klik untuk detail diagnosa.`;
+                const counts = (data.database && data.database.counts) ? data.database.counts : null;
+                const envInfo = data.environment || null;
+                const storageInfo = data.storage || null;
+                badge.title = counts
+                    ? `MySQL Online (${counts.reports || 0} Laporan). Klik untuk detail diagnosa.`
+                    : 'MySQL Online. Klik untuk detail diagnosa.';
 
                 hideDatabaseDisconnectWarning();
                 if (isManualClick && typeof Swal !== 'undefined') {
+                    const detailHtml = counts && envInfo && storageInfo
+                        ? `
+                            <div style="font-size:13px; line-height:1.6; text-align:left; color:var(--text-main);">
+                                <div style="background:rgba(34,197,94,0.1); border:1px solid rgba(34,197,94,0.3); border-radius:8px; padding:10px; margin-bottom:12px;">
+                                    <strong>Status:</strong> Terhubung ke database <code>${data.database.database || '-'}</code> di <code>${data.database.host || '-'}</code>.<br>
+                                    <strong>Versi PHP:</strong> ${envInfo.php_version || '-'} (${envInfo.os || '-'})<br>
+                                    <strong>Penyimpanan Berkas:</strong> ${storageInfo.uploads_writable ? 'Aktif (Dapat Ditulis)' : 'Terbatas'}
+                                </div>
+                                <table style="width:100%; font-size:12px; border-collapse:collapse;">
+                                    <tr style="border-bottom:1px solid var(--border-color);"><td style="padding:4px 0;">Total Laporan Tersimpan:</td><td style="font-weight:700; text-align:right;">${counts.reports || 0}</td></tr>
+                                    <tr style="border-bottom:1px solid var(--border-color);"><td style="padding:4px 0;">Akun Personil Staff:</td><td style="font-weight:700; text-align:right;">${counts.staff_accounts || 0}</td></tr>
+                                    <tr style="border-bottom:1px solid var(--border-color);"><td style="padding:4px 0;">Zona Kawasan Geofence:</td><td style="font-weight:700; text-align:right;">${counts.campus_zones || 0}</td></tr>
+                                    <tr><td style="padding:4px 0;">Kategori Fasilitas:</td><td style="font-weight:700; text-align:right;">${counts.categories || 0}</td></tr>
+                                </table>
+                            </div>
+                        `
+                        : `<div style="font-size:13px; line-height:1.6; text-align:left; color:var(--text-main);"><strong>Status:</strong> Server dan basis data MySQL aktif dan terhubung.</div>`;
                     Swal.fire({
                         icon: 'success',
                         title: 'Koneksi Backend MySQL Aktif',
-                        html: `
-                            <div style="font-size:13px; line-height:1.6; text-align:left; color:var(--text-main);">
-                                <div style="background:rgba(34,197,94,0.1); border:1px solid rgba(34,197,94,0.3); border-radius:8px; padding:10px; margin-bottom:12px;">
-                                    <strong>Status:</strong> Terhubung ke database <code>${data.database.database}</code> di <code>${data.database.host}</code>.<br>
-                                    <strong>Versi PHP:</strong> ${data.environment.php_version} (${data.environment.os})<br>
-                                    <strong>Penyimpanan Berkas:</strong> ${data.storage.uploads_writable ? 'Aktif (Dapat Ditulis)' : 'Terbatas'}
-                                </div>
-                                <table style="width:100%; font-size:12px; border-collapse:collapse;">
-                                    <tr style="border-bottom:1px solid var(--border-color);"><td style="padding:4px 0;">Total Laporan Tersimpan:</td><td style="font-weight:700; text-align:right;">${data.database.counts.reports || 0}</td></tr>
-                                    <tr style="border-bottom:1px solid var(--border-color);"><td style="padding:4px 0;">Akun Personil Staff:</td><td style="font-weight:700; text-align:right;">${data.database.counts.staff_accounts || 0}</td></tr>
-                                    <tr style="border-bottom:1px solid var(--border-color);"><td style="padding:4px 0;">Zona Kawasan Geofence:</td><td style="font-weight:700; text-align:right;">${data.database.counts.campus_zones || 0}</td></tr>
-                                    <tr><td style="padding:4px 0;">Kategori Fasilitas:</td><td style="font-weight:700; text-align:right;">${data.database.counts.categories || 0}</td></tr>
-                                </table>
-                            </div>
-                        `,
+                        html: detailHtml,
                         confirmButtonText: 'Tutup Diagnosa',
                         confirmButtonColor: '#005a36'
                     });

@@ -7,7 +7,7 @@
 (() => {
     'use strict';
 
-    const CACHE_NAME = 'simpel-uinssc-v10.71-security-csrf-hardening';
+    const CACHE_NAME = 'simpel-uinssc-v10.72-health-check-safe';
     const STATIC_ASSETS = [
         './',
         './index.html',
