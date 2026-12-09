@@ -3,6 +3,8 @@ node_modules/
 .vscode/
 .idea/
 *.log
+.env
+config/deploy_secret.php
 
 # Temporary & Scratch scripts
 scratch/

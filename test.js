@@ -14,9 +14,24 @@ const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 
+function loadDeployToken() {
+    const envToken = (process.env.DEPLOY_SECRET_TOKEN || process.env.DEPLOY_TOKEN || '').trim();
+    if (envToken) return envToken;
+
+    const secretPhpPath = path.resolve(__dirname, 'config', 'deploy_secret.php');
+    if (fs.existsSync(secretPhpPath)) {
+        const content = fs.readFileSync(secretPhpPath, 'utf8');
+        const match = content.match(/return\s+['"]([^'"]+)['"]\s*;/);
+        if (match && match[1] && match[1] !== 'CHANGE_ME_DEPLOY_SECRET_TOKEN') {
+            return match[1].trim();
+        }
+    }
+    return '';
+}
+
 const CONFIG = {
     SERVER_URL: 'http://simpel.103.140.22.112.nip.io',
-    DEPLOY_TOKEN: 'simpel_deploy_k3y_9f7a2d8b1c4e6a0d8e2c5b7a1f9e3d5b',
+    DEPLOY_TOKEN: loadDeployToken(),
     TIMEOUT_MS: 8000
 };
 
@@ -465,13 +480,17 @@ async function runTestSuite() {
     logSection('5. UJI KESIAPAN SISTEM AUTO-DEPLOYMENT');
 
     try {
-        const deployPing = await fetchWithTimeout(`${CONFIG.SERVER_URL}/api/deploy_runner.php`, {
-            headers: { 'Authorization': `Bearer ${CONFIG.DEPLOY_TOKEN}` }
-        });
-        assertTest('Endpoint Deploy Runner Terhubung (200 OK)', deployPing.status === 200, `Status: ${deployPing.status}`);
-        const deployJson = await deployPing.json();
-        assertTest('Status Deploy Runner Siap (ready)', deployJson.status === 'ready', `Status runner: ${deployJson.status}`);
-        assertTest('Ekstensi PHP ZipArchive Aktif di Server', deployJson.zip_extension_loaded === true, 'ZipArchive PHP belum aktif');
+        if (!CONFIG.DEPLOY_TOKEN) {
+            assertTest('Konfigurasi Token Deploy Runner (DEPLOY_SECRET_TOKEN / config/deploy_secret.php)', false, 'Token deployment belum dikonfigurasi');
+        } else {
+            const deployPing = await fetchWithTimeout(`${CONFIG.SERVER_URL}/api/deploy_runner.php`, {
+                headers: { 'Authorization': `Bearer ${CONFIG.DEPLOY_TOKEN}` }
+            });
+            assertTest('Endpoint Deploy Runner Terhubung (200 OK)', deployPing.status === 200, `Status: ${deployPing.status}`);
+            const deployJson = await deployPing.json();
+            assertTest('Status Deploy Runner Siap (ready)', deployJson.status === 'ready', `Status runner: ${deployJson.status}`);
+            assertTest('Ekstensi PHP ZipArchive Aktif di Server', deployJson.zip_extension_loaded === true, 'ZipArchive PHP belum aktif');
+        }
     } catch (err) {
         assertTest('Koneksi ke Remote Deploy Runner', false, err.message);
     }

@@ -9,10 +9,35 @@ const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 
+function loadDeploySecret() {
+    const envToken = (process.env.DEPLOY_SECRET_TOKEN || process.env.DEPLOY_TOKEN || '').trim();
+    if (envToken) return envToken;
+
+    const secretPhpPath = path.resolve(__dirname, 'config', 'deploy_secret.php');
+    if (fs.existsSync(secretPhpPath)) {
+        const content = fs.readFileSync(secretPhpPath, 'utf8');
+        const match = content.match(/return\s+['"]([^'"]+)['"]\s*;/);
+        if (match && match[1] && match[1] !== 'CHANGE_ME_DEPLOY_SECRET_TOKEN') {
+            return match[1].trim();
+        }
+    }
+
+    const envFilePath = path.resolve(__dirname, '.env');
+    if (fs.existsSync(envFilePath)) {
+        const envContent = fs.readFileSync(envFilePath, 'utf8');
+        const match = envContent.match(/^(?:DEPLOY_SECRET_TOKEN|DEPLOY_TOKEN)\s*=\s*(.+)$/m);
+        if (match && match[1]) {
+            return match[1].trim().replace(/^['"]|['"]$/g, '');
+        }
+    }
+
+    return '';
+}
+
 // Konfigurasi Target Server & Kunci Otentikasi
 const CONFIG = {
     SERVER_URL: 'http://simpel.103.140.22.112.nip.io/api/deploy_runner.php',
-    SECRET_TOKEN: 'simpel_deploy_k3y_9f7a2d8b1c4e6a0d8e2c5b7a1f9e3d5b',
+    SECRET_TOKEN: loadDeploySecret(),
     ZIP_NAME: 'simpel_uinssc_deploy.zip',
     DEPLOY_ITEMS: [
         '.htaccess',
@@ -32,6 +57,11 @@ const CONFIG = {
 };
 
 async function runDeploy() {
+    if (!CONFIG.SECRET_TOKEN) {
+        console.error('ERROR: Token deployment tidak ditemukan.');
+        console.error('Set environment variable DEPLOY_SECRET_TOKEN atau isi config/deploy_secret.php.');
+        process.exit(1);
+    }
     console.log('====================================================');
     console.log('  SIMPEL UINSSC - AUTO DEPLOYMENT KE SERVER PRODUKSI');
     console.log('====================================================');

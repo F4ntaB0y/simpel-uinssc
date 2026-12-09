@@ -14,8 +14,26 @@
 
 header('Content-Type: application/json; charset=utf-8');
 
-// Kunci Rahasia Otomatisasi Deployment (Pastikan sama dengan deploy.js)
-define('DEPLOY_SECRET_TOKEN', 'simpel_deploy_k3y_9f7a2d8b1c4e6a0d8e2c5b7a1f9e3d5b');
+// Kunci Rahasia Otomatisasi Deployment: dimuat dari environment variable atau berkas lokal terpisah (bukan hardcoded)
+$envDeployToken = getenv('DEPLOY_SECRET_TOKEN') ?: ($_SERVER['DEPLOY_SECRET_TOKEN'] ?? '');
+$secretFilePath = dirname(__DIR__) . '/config/deploy_secret.php';
+if (empty($envDeployToken) && is_file($secretFilePath)) {
+    $loadedSecret = @include $secretFilePath;
+    if (is_string($loadedSecret)) {
+        $envDeployToken = trim($loadedSecret);
+    }
+}
+
+if (empty($envDeployToken) || $envDeployToken === 'CHANGE_ME_DEPLOY_SECRET_TOKEN') {
+    http_response_code(500);
+    echo json_encode([
+        'status' => 'error',
+        'message' => 'Token deployment belum dikonfigurasi pada server (set DEPLOY_SECRET_TOKEN atau config/deploy_secret.php).'
+    ]);
+    exit;
+}
+
+define('DEPLOY_SECRET_TOKEN', $envDeployToken);
 
 // Target direktori ekstraksi: Root website (satu tingkat di atas folder /api)
 $targetDir = realpath(dirname(__DIR__));
