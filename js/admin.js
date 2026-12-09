@@ -2,13 +2,8 @@
  * SIMPEL UINSSC - Dedicated Admin Dashboard Script
  * Location: js/admin.js
  * --------------------------------------------------------------------------
- * MEMENUHI 6 UNIT KOMPETENSI SKKNI BNSP WEB DEVELOPER:
- * 1. Mengimplementasikan User Interface (Dashboard Admin Layout, Modal, Badges)
- * 2. Menerapkan Eksekusi Teks, Grafik & Multimedia (Bar Chart Analytics, Map Marker)
- * 3. Menyusun Fungsi, File & Sumber Daya Pemrograman Rapi (Modular JS Architecture)
- * 4. Menulis Kode Sesuai Guidelines & Best Practices (Clean Code & CSV Export)
- * 5. Mengimplementasikan Pemrograman Terstruktur (Array Filter, Map, Data Processing)
- * 6. Menggunakan Library Pre-existing (Leaflet.js GIS Library & FontAwesome)
+ * Modul manajemen pengaduan, analitik, manajemen master data, serta
+ * pemetaan geografis (GIS) berbasis Leaflet.js untuk Admin & Super Admin.
  * --------------------------------------------------------------------------
  */
 

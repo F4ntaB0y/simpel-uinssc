@@ -2,13 +2,8 @@
  * SIMPEL UINSSC - Public User Portal Script
  * Location: js/user.js
  * --------------------------------------------------------------------------
- * MEMENUHI 6 UNIT KOMPETENSI SKKNI BNSP WEB DEVELOPER:
- * 1. Mengimplementasikan User Interface (Form Pelapor, Responsive & Interaktif)
- * 2. Menerapkan Eksekusi Teks, Grafik & Multimedia (Form Processing, Map & Photos)
- * 3. Menyusun Fungsi, File & Sumber Daya Pemrograman Rapi (Modular Organization)
- * 4. Menulis Kode Sesuai Guidelines & Best Practices (Clean Code, XSS Sanitization, JSDoc)
- * 5. Mengimplementasikan Pemrograman Terstruktur (Control Flow, State Management)
- * 6. Menggunakan Library Pre-existing (Leaflet.js Map, FontAwesome, Google Fonts)
+ * Modul portal pelaporan pengguna, pelacakan status tiket, riwayat laporan,
+ * serta integrasi peta interaktif & geofencing berbasis Leaflet.js.
  * --------------------------------------------------------------------------
  */
 
