@@ -4288,12 +4288,42 @@ function syncLacakMaskButton() {
     }
 }
 
+function getUserPersonalMatchContext() {
+    let myTicketIds = [];
+    try {
+        myTicketIds = JSON.parse(localStorage.getItem(getUserTicketsStorageKey()) || '[]');
+    } catch (e) {
+        myTicketIds = [];
+    }
+    let userNim = '';
+    const sessionRaw = getActiveTabSessionRaw();
+    if (sessionRaw) {
+        try {
+            const sess = JSON.parse(sessionRaw);
+            userNim = (sess.nimNip || sess.username || '').toLowerCase();
+        } catch (e) { }
+    }
+    return { myTicketIds, userNim };
+}
+
+function isOwnUserReport(r, ctx = null) {
+    if (!r) return false;
+    if (r.isMine === true) return true;
+    const { myTicketIds, userNim } = ctx || getUserPersonalMatchContext();
+    if (myTicketIds.includes(r.id)) return true;
+    if (userNim && r.nimNip && r.nimNip.toLowerCase() === userNim) return true;
+    return false;
+}
+
 function renderLacakMapMarkers(statusFilter = 'ALL') {
     if (!lacakDamageMapInstance || !lacakDamageMarkersGroup) return;
     lacakDamageMarkersGroup.clearLayers();
 
     let items = (reportsData || []).filter(r => r.lat && r.lng);
-    if (statusFilter !== 'ALL') {
+    if (statusFilter === 'MINE') {
+        const ctx = getUserPersonalMatchContext();
+        items = items.filter(r => isOwnUserReport(r, ctx));
+    } else if (statusFilter !== 'ALL') {
         items = items.filter(r => (r.status || '').toLowerCase() === statusFilter.toLowerCase());
     }
 
@@ -4354,7 +4384,7 @@ function renderLacakMapMarkers(statusFilter = 'ALL') {
         bounds.extend([lat, lng]);
     });
 
-    if (items.length > 0 && statusFilter === 'ALL') {
+    if (items.length > 0 && (statusFilter === 'ALL' || statusFilter === 'MINE')) {
         try {
             lacakDamageMapInstance.fitBounds(bounds, { padding: [30, 30], maxZoom: 18 });
         } catch (e) { }
@@ -4364,11 +4394,12 @@ function renderLacakMapMarkers(statusFilter = 'ALL') {
 function filterLacakDamageMap(status) {
     currentLacakMapFilter = status;
     const btnAll = document.getElementById('btnMapFilterAll');
+    const btnMine = document.getElementById('btnMapFilterMine');
     const btnDiproses = document.getElementById('btnMapFilterDiproses');
     const btnDiajukan = document.getElementById('btnMapFilterDiajukan');
     const btnSelesai = document.getElementById('btnMapFilterSelesai');
 
-    [btnAll, btnDiproses, btnDiajukan, btnSelesai].forEach(b => {
+    [btnAll, btnMine, btnDiproses, btnDiajukan, btnSelesai].forEach(b => {
         if (!b) return;
         b.style.background = 'rgba(255,255,255,0.06)';
         b.style.color = 'var(--text-main)';
@@ -4376,7 +4407,8 @@ function filterLacakDamageMap(status) {
     });
 
     let activeBtn = btnAll;
-    if (status === 'Diproses') activeBtn = btnDiproses;
+    if (status === 'MINE') activeBtn = btnMine;
+    else if (status === 'Diproses') activeBtn = btnDiproses;
     else if (status === 'Diajukan') activeBtn = btnDiajukan;
     else if (status === 'Selesai') activeBtn = btnSelesai;
 

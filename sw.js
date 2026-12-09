@@ -7,7 +7,7 @@
 (() => {
     'use strict';
 
-    const CACHE_NAME = 'simpel-uinssc-v10.72-health-check-safe';
+    const CACHE_NAME = 'simpel-uinssc-v10.73-user-map-all-and-mine';
     const STATIC_ASSETS = [
         './',
         './index.html',

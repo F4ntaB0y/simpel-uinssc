@@ -61,25 +61,33 @@ if ($method === 'GET') {
         } else {
             $authUser = simpel_require_auth(['user', 'admin', 'superadmin', 'petugas']);
             $role = strtolower((string)($authUser['role'] ?? 'user'));
-            if ($role === 'user') {
-                $uid = (string)($authUser['id'] ?? '');
-                $uname = (string)($authUser['username'] ?? '');
-                if (!empty($statusFilter)) {
-                    $stmt = $pdo->prepare("SELECT * FROM reports WHERE status = :status AND (nimNip = :uid OR nimNip = :uname) ORDER BY tanggalLapor DESC");
-                    $stmt->execute([':status' => $statusFilter, ':uid' => $uid, ':uname' => $uname]);
-                } else {
-                    $stmt = $pdo->prepare("SELECT * FROM reports WHERE nimNip = :uid OR nimNip = :uname ORDER BY tanggalLapor DESC");
-                    $stmt->execute([':uid' => $uid, ':uname' => $uname]);
-                }
+            if (!empty($statusFilter)) {
+                $stmt = $pdo->prepare("SELECT * FROM reports WHERE status = :status ORDER BY tanggalLapor DESC");
+                $stmt->execute([':status' => $statusFilter]);
             } else {
-                if (!empty($statusFilter)) {
-                    $stmt = $pdo->prepare("SELECT * FROM reports WHERE status = :status ORDER BY tanggalLapor DESC");
-                    $stmt->execute([':status' => $statusFilter]);
-                } else {
-                    $stmt = $pdo->query("SELECT * FROM reports ORDER BY tanggalLapor DESC");
-                }
+                $stmt = $pdo->query("SELECT * FROM reports ORDER BY tanggalLapor DESC");
             }
             $reports = $stmt->fetchAll();
+
+            if ($role === 'user') {
+                $uid = strtolower(trim((string)($authUser['id'] ?? '')));
+                $uname = strtolower(trim((string)($authUser['username'] ?? '')));
+                $reports = array_map(function($rep) use ($uid, $uname) {
+                    $repNim = strtolower(trim((string)($rep['nimNip'] ?? '')));
+                    $isMine = ($uid !== '' && $repNim === $uid) || ($uname !== '' && $repNim === $uname);
+                    $rep['isMine'] = $isMine;
+                    if (!$isMine) {
+                        $rawName = trim((string)($rep['namaPelapor'] ?? 'Pelapor'));
+                        $parts = preg_split('/\s+/', $rawName);
+                        $first = $parts[0] ?? 'Pelapor';
+                        $rep['namaPelapor'] = mb_substr($first, 0, 3) . '***';
+                        $rawNim = (string)($rep['nimNip'] ?? '');
+                        $rep['nimNip'] = strlen($rawNim) > 3 ? ('***' . substr($rawNim, -3)) : '***';
+                        $rep['kontakPelapor'] = '';
+                    }
+                    return $rep;
+                }, $reports);
+            }
             echo json_encode($reports);
         }
     } catch (Exception $e) {
