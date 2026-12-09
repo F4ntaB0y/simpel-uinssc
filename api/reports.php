@@ -37,6 +37,16 @@ if ($method === 'GET') {
             $report = $stmt->fetch();
 
             if ($report) {
+                $viewer = simpel_current_user();
+                if (!$viewer) {
+                    $rawName = trim((string)($report['namaPelapor'] ?? 'Pelapor'));
+                    $parts = preg_split('/\s+/', $rawName);
+                    $first = $parts[0] ?? 'Pelapor';
+                    $report['namaPelapor'] = mb_substr($first, 0, 3) . '***';
+                    $rawNim = (string)($report['nimNip'] ?? '');
+                    $report['nimNip'] = strlen($rawNim) > 3 ? ('***' . substr($rawNim, -3)) : '***';
+                    $report['kontakPelapor'] = '';
+                }
                 echo json_encode([
                     'status' => 'success',
                     'data' => $report

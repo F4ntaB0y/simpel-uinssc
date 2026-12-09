@@ -1,0 +1,15 @@
+# Tambahkan blok ini ke konfigurasi Nginx situs di aaPanel (Site -> Config)
+location ~* ^/config/ {
+    deny all;
+    return 403;
+}
+
+location ~* ^/uploads/.*\.(php|phtml|php3|php4|php5|php7|phps|pl|py|cgi|sh)$ {
+    deny all;
+    return 403;
+}
+
+location ~* (schema\.sql|deploy_secret\.php|db_secret\.php|\.git) {
+    deny all;
+    return 403;
+}

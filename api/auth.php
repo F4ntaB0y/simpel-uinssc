@@ -56,7 +56,8 @@ if ($method === 'GET' || ($action === 'check' && $method !== 'POST')) {
         echo json_encode([
             'status' => 'success',
             'authenticated' => true,
-            'user' => $_SESSION['SIMPEL_USER']
+            'user' => $_SESSION['SIMPEL_USER'],
+            'csrfToken' => simpel_csrf_token()
         ]);
     } else {
         echo json_encode([
@@ -301,7 +302,8 @@ if ($method === 'POST' && $action === 'campus_login') {
     echo json_encode([
         'status' => 'success',
         'user' => $sessionUser,
-        'sessionId' => session_id()
+        'sessionId' => session_id(),
+        'csrfToken' => simpel_csrf_token()
     ]);
     exit;
 }
@@ -481,7 +483,8 @@ if ($method === 'POST') {
             'status' => 'success',
             'message' => 'Login berhasil sebagai ' . ucfirst($builtIn['role']) . '.',
             'user' => $sessionUser,
-            'sessionId' => session_id()
+            'sessionId' => session_id(),
+            'csrfToken' => simpel_csrf_token()
         ]);
         exit;
     }
@@ -567,7 +570,8 @@ if ($method === 'POST') {
             'status' => 'success',
             'message' => 'Login berhasil sebagai ' . ucfirst($user['role']) . '.',
             'user' => $sessionUser,
-            'sessionId' => session_id()
+            'sessionId' => session_id(),
+            'csrfToken' => simpel_csrf_token()
         ]);
     } catch (Exception $e) {
         simpel_safe_error_response($e, 'Terjadi kesalahan sistem saat autentikasi.', 500);

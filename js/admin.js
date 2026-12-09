@@ -11,6 +11,44 @@ const STORAGE_KEY = 'SIMPEL_FK_REPORTS_DATA_V1';
 const THEME_KEY = 'SIMPEL_FK_THEME';
 const STORAGE_STAFF_KEY = 'SIMPEL_STAFF_ACCOUNTS_V1';
 
+(function installSimpelCsrfFetch() {
+    if (typeof window === 'undefined' || typeof window.fetch !== 'function' || window.__simpelCsrfFetchInstalled) return;
+    window.__simpelCsrfFetchInstalled = true;
+    const origFetch = window.fetch.bind(window);
+    async function ensureCsrfToken() {
+        try {
+            const cached = sessionStorage.getItem('SIMPEL_CSRF_TOKEN');
+            if (cached) return cached;
+            const authUrl = window.location.pathname.includes('/pages/') ? '../api/auth.php?action=check' : 'api/auth.php?action=check';
+            const r = await origFetch(authUrl, { credentials: 'same-origin' });
+            if (r.ok) {
+                const j = await r.json().catch(() => null);
+                if (j && j.csrfToken) {
+                    sessionStorage.setItem('SIMPEL_CSRF_TOKEN', j.csrfToken);
+                    return j.csrfToken;
+                }
+            }
+        } catch (e) { }
+        return '';
+    }
+    window.fetch = async function (input, init) {
+        const url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+        const method = ((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+        const isLocalApi = /(^|\/|\.\.\/)api\//.test(url) && !/^https?:\/\//i.test(url);
+        if (isLocalApi && !['GET', 'HEAD', 'OPTIONS'].includes(method) && !url.includes('action=logout')) {
+            const tok = await ensureCsrfToken();
+            if (tok) {
+                const nextInit = Object.assign({}, init || {});
+                const hdrs = new Headers((init && init.headers) || {});
+                if (!hdrs.has('X-CSRF-Token')) hdrs.set('X-CSRF-Token', tok);
+                nextInit.headers = hdrs;
+                return origFetch(input, nextInit);
+            }
+        }
+        return origFetch(input, init);
+    };
+})();
+
 let reportsData = [];
 let editingId = null;
 let currentAdminRole = 'admin'; // 'admin' or 'superadmin'

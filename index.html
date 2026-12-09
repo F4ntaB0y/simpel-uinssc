@@ -1274,6 +1274,9 @@
                 if (apiAuthRes && apiAuthRes.ok) {
                     const authJson = await apiAuthRes.json();
                     if (authJson && authJson.status === 'success' && authJson.user) {
+                        if (authJson.csrfToken) {
+                            try { sessionStorage.setItem('SIMPEL_CSRF_TOKEN', authJson.csrfToken); } catch (e) { }
+                        }
                         setBtnLoading('Autentikasi database berhasil...');
                         const sUser = authJson.user;
                         const targetRedirect = (sUser.role === 'admin' || sUser.role === 'superadmin') ? 'pages/admin.html' : 'pages/user.html';
@@ -1550,8 +1553,8 @@
             const typedUname = (document.getElementById('loginUsername')?.value || acc.username || '').trim();
             const typedPass = (document.getElementById('loginPassword')?.value || '').trim();
             try {
-                if (rememberChk && rememberChk.checked && typedUname && typedPass) {
-                    localStorage.setItem('SIMPEL_REMEMBER_CREDS_V1', btoa(unescape(encodeURIComponent(JSON.stringify({ u: typedUname, p: typedPass })))));
+                if (rememberChk && rememberChk.checked && typedUname) {
+                    localStorage.setItem('SIMPEL_REMEMBER_CREDS_V1', btoa(unescape(encodeURIComponent(JSON.stringify({ u: typedUname })))));
                 } else if (rememberChk && !rememberChk.checked) {
                     localStorage.removeItem('SIMPEL_REMEMBER_CREDS_V1');
                 }
@@ -1582,10 +1585,13 @@
             try { sessionStorage.setItem('SIMPEL_TAB_SESSION', JSON.stringify(sessionData)); } catch (e) { }
             localStorage.setItem('SIMPEL_LAST_ACTIVITY_TIME', String(Date.now()));
             const finalizeRedirect = () => {
+                const csrfTok = (() => { try { return sessionStorage.getItem('SIMPEL_CSRF_TOKEN') || ''; } catch (e) { return ''; } })();
+                const hbHeaders = { 'Content-Type': 'application/json' };
+                if (csrfTok) hbHeaders['X-CSRF-Token'] = csrfTok;
                 fetch('api/auth.php?action=heartbeat', {
                     method: 'POST',
                     keepalive: true,
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: hbHeaders,
                     body: JSON.stringify({
                         sessionId: sessionKey,
                         username: sessionData.username,
@@ -1606,7 +1612,15 @@
                         nama: sessionData.name,
                         wa: sessionData.wa
                     })
-                }).then(() => finalizeRedirect()).catch(() => finalizeRedirect());
+                })
+                .then(r => r.json().catch(() => null))
+                .then(cpJson => {
+                    if (cpJson && cpJson.csrfToken) {
+                        try { sessionStorage.setItem('SIMPEL_CSRF_TOKEN', cpJson.csrfToken); } catch (e) { }
+                    }
+                    finalizeRedirect();
+                })
+                .catch(() => finalizeRedirect());
             } else {
                 finalizeRedirect();
             }
@@ -2338,11 +2352,12 @@
                 if (remRaw) {
                     const rem = JSON.parse(decodeURIComponent(escape(atob(remRaw))));
                     const uEl = document.getElementById('loginUsername');
-                    const pEl = document.getElementById('loginPassword');
                     const rEl = document.getElementById('rememberMe');
                     if (uEl && rem.u) uEl.value = rem.u;
-                    if (pEl && rem.p) pEl.value = rem.p;
-                    if (rEl) rEl.checked = true;
+                    if (rEl && rem.u) rEl.checked = true;
+                    if (rem.p) {
+                        localStorage.setItem('SIMPEL_REMEMBER_CREDS_V1', btoa(unescape(encodeURIComponent(JSON.stringify({ u: rem.u || '' })))));
+                    }
                 }
             } catch (e) { }
         });

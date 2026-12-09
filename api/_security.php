@@ -57,10 +57,35 @@ function simpel_apply_security_headers($allowedMethods = 'GET, POST, OPTIONS') {
     }
 
     header('Access-Control-Allow-Methods: ' . $allowedMethods);
-    header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, X-Deploy-Token');
+    header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, X-Deploy-Token, X-CSRF-Token');
 
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
         http_response_code(200);
+        exit;
+    }
+}
+
+function simpel_csrf_token() {
+    simpel_start_session();
+    if (empty($_SESSION['SIMPEL_CSRF']) || !is_string($_SESSION['SIMPEL_CSRF'])) {
+        $_SESSION['SIMPEL_CSRF'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['SIMPEL_CSRF'];
+}
+
+function simpel_verify_csrf() {
+    $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+    if (in_array($method, ['GET', 'HEAD', 'OPTIONS'], true)) {
+        return;
+    }
+    $expected = simpel_csrf_token();
+    $provided = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
+    if (empty($provided) || !hash_equals($expected, (string)$provided)) {
+        http_response_code(403);
+        echo json_encode([
+            'status' => 'forbidden',
+            'message' => 'Token CSRF tidak valid atau kedaluwarsa. Silakan muat ulang halaman.'
+        ]);
         exit;
     }
 }
@@ -97,6 +122,7 @@ function simpel_require_auth($allowedRoles = []) {
         }
     }
 
+    simpel_verify_csrf();
     return $user;
 }
 
