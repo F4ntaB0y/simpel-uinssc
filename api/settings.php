@@ -7,20 +7,11 @@
  * konfigurasi site-builder, dan pengaturan portal antar perangkat/laptop.
  */
 
-header('Content-Type: application/json; charset=utf-8');
+require_once __DIR__ . '/_security.php';
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 header('Expires: 0');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
-
-$requestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-
-if ($requestMethod === 'OPTIONS') {
-    http_response_code(200);
-    exit;
-}
+simpel_apply_security_headers('GET, POST, OPTIONS');
 
 require_once __DIR__ . '/../config/database.php';
 
@@ -87,6 +78,7 @@ if ($method === 'GET') {
 
 // POST: Simpan / Perbarui Konfigurasi Tata Letak Global
 if ($method === 'POST') {
+    simpel_require_auth(['admin', 'superadmin']);
     $rawInput = file_get_contents('php://input');
     $inputData = json_decode($rawInput, true);
 

@@ -5,6 +5,8 @@ node_modules/
 *.log
 .env
 config/deploy_secret.php
+config/db_secret.php
+config/install.lock
 
 # Temporary & Scratch scripts
 scratch/

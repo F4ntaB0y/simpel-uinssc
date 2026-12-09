@@ -1545,7 +1545,6 @@
 
         function saveSessionAndRedirect(acc) {
             clearLoginLockout();
-            fetch('api/auth.php?action=reset_attempts', { method: 'POST' }).catch(() => { });
             try { sessionStorage.setItem('SIMPEL_TAB_ROLE', acc.role || 'user'); } catch (e) { }
             const rememberChk = document.getElementById('rememberMe');
             const typedUname = (document.getElementById('loginUsername')?.value || acc.username || '').trim();
@@ -1582,17 +1581,35 @@
             localStorage.setItem('SIMPEL_AUTH_SESSION', JSON.stringify(sessionData));
             try { sessionStorage.setItem('SIMPEL_TAB_SESSION', JSON.stringify(sessionData)); } catch (e) { }
             localStorage.setItem('SIMPEL_LAST_ACTIVITY_TIME', String(Date.now()));
-            fetch('api/auth.php?action=heartbeat', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    sessionId: sessionKey,
-                    username: sessionData.username,
-                    nama: sessionData.name,
-                    role: sessionData.role,
-                    userAgent: navigator.userAgent || 'Browser'
-                })
-            }).catch(() => { });
+            const finalizeRedirect = () => {
+                fetch('api/auth.php?action=heartbeat', {
+                    method: 'POST',
+                    keepalive: true,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        sessionId: sessionKey,
+                        username: sessionData.username,
+                        nama: sessionData.name,
+                        role: sessionData.role,
+                        userAgent: navigator.userAgent || 'Browser'
+                    })
+                }).catch(() => { });
+            };
+
+            if (acc.isCampusPortal && acc.token) {
+                fetch('api/auth.php?action=campus_login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        token: acc.token,
+                        username: sessionData.username,
+                        nama: sessionData.name,
+                        wa: sessionData.wa
+                    })
+                }).then(() => finalizeRedirect()).catch(() => finalizeRedirect());
+            } else {
+                finalizeRedirect();
+            }
 
             showLoginFeedback(`✅ Autentikasi Berhasil! Mengalihkan ke dashboard...`, '#22c55e');
             if (typeof Swal !== 'undefined') {

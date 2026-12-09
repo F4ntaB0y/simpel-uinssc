@@ -7,32 +7,21 @@
  * dan menyimpan/memperbarui (POST) akun staf/teknisi serta penugasan wilayah.
  */
 
-header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
-
-$requestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-
-if ($requestMethod === 'OPTIONS') {
-    http_response_code(200);
-    exit;
-}
+require_once __DIR__ . '/_security.php';
+simpel_apply_security_headers('GET, POST, DELETE, OPTIONS');
 
 require_once __DIR__ . '/../config/database.php';
 
 try {
     $pdo = getPdoConnection();
 } catch (PDOException $e) {
-    http_response_code(500);
-    echo json_encode([
-        'status' => 'error',
-        'message' => 'Koneksi Database Gagal: ' . $e->getMessage()
-    ]);
-    exit;
+    simpel_safe_error_response($e, 'Koneksi ke basis data gagal.', 500);
 }
 
 $method = $_SERVER['REQUEST_METHOD'];
+
+// Seluruh operasi data staf wajib login Admin / Super Admin
+simpel_require_auth(['admin', 'superadmin']);
 
 // GET: Ambil Seluruh Data Akun Staff, Teknisi & Mitra
 if ($method === 'GET') {
@@ -117,7 +106,8 @@ if ($method === 'POST') {
         foreach ($items as $index => $s) {
             $id = !empty($s['id']) ? $s['id'] : 'STF-' . str_pad($index + 1, 2, '0', STR_PAD_LEFT);
             $username = !empty($s['username']) ? $s['username'] : null;
-            $password = !empty($s['password']) ? $s['password'] : 'petugas123';
+            $rawPassword = !empty($s['password']) ? $s['password'] : 'petugas123';
+            $password = password_get_info($rawPassword)['algo'] ? $rawPassword : password_hash($rawPassword, PASSWORD_DEFAULT);
             $nama = !empty($s['nama']) ? $s['nama'] : 'Nama Personil';
             $role = !empty($s['role']) ? $s['role'] : 'petugas';
             $bidang = !empty($s['bidang']) ? $s['bidang'] : 'Operasional';

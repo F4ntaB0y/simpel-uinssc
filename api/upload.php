@@ -7,17 +7,10 @@
  * ukuran maksimal 5 MB, dan menyimpannya secara fisik ke folder uploads/bukti/.
  */
 
-header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
+require_once __DIR__ . '/_security.php';
+simpel_apply_security_headers('POST, OPTIONS');
 
 $requestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-
-if ($requestMethod === 'OPTIONS') {
-    http_response_code(200);
-    exit;
-}
 
 if ($requestMethod !== 'POST') {
     http_response_code(405);
@@ -27,6 +20,8 @@ if ($requestMethod !== 'POST') {
     ]);
     exit;
 }
+
+simpel_require_auth(['user', 'admin', 'superadmin', 'petugas']);
 
 // 1. Cek ketersediaan file
 if (!isset($_FILES['foto']) || $_FILES['foto']['error'] === UPLOAD_ERR_NO_FILE) {
@@ -82,6 +77,16 @@ if (!array_key_exists($mimeType, $allowedMimes)) {
 }
 
 $extension = $allowedMimes[$mimeType];
+
+$imgInfo = @getimagesize($file['tmp_name']);
+if ($imgInfo === false) {
+    http_response_code(415);
+    echo json_encode([
+        'status' => 'error',
+        'message' => 'Berkas gambar tidak valid atau rusak.'
+    ]);
+    exit;
+}
 
 // 5. Siapkan direktori penyimpanan fisik
 $uploadDir = __DIR__ . '/../uploads/bukti/';

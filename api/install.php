@@ -7,16 +7,37 @@
  * sekali klik tanpa harus mengeksekusi SQL manual di phpMyAdmin.
  */
 
-header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
+require_once __DIR__ . '/_security.php';
+simpel_apply_security_headers('POST, GET, OPTIONS');
 
 $lockFile = __DIR__ . '/../config/install.lock';
 if (file_exists($lockFile)) {
     http_response_code(403);
     echo json_encode([
         'status' => 'forbidden',
-        'message' => 'Keamanan: Skrip instalasi telah dikunci (install.lock aktif). Hapus berkas config/install.lock jika ingin menjalankan ulang.'
+        'message' => 'Keamanan: Skrip instalasi telah dikunci (install.lock aktif).'
     ]);
+    exit;
+}
+
+// Wajib otentikasi token deployment agar tidak bisa dipicu publik
+$expectedToken = getenv('DEPLOY_SECRET_TOKEN') ?: '';
+$secretFile = __DIR__ . '/../config/deploy_secret.php';
+if (empty($expectedToken) && is_file($secretFile)) {
+    $loaded = @include $secretFile;
+    if (is_string($loaded)) $expectedToken = trim($loaded);
+}
+$headers = function_exists('getallheaders') ? getallheaders() : [];
+$authHeader = $headers['Authorization'] ?? $headers['authorization'] ?? $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+$provided = '';
+if (preg_match('/Bearer\s+(.*)$/i', $authHeader, $m)) {
+    $provided = trim($m[1]);
+} elseif (!empty($_SERVER['HTTP_X_DEPLOY_TOKEN'])) {
+    $provided = trim($_SERVER['HTTP_X_DEPLOY_TOKEN']);
+}
+if (empty($expectedToken) || !hash_equals($expectedToken, $provided)) {
+    http_response_code(403);
+    echo json_encode(['status' => 'forbidden', 'message' => 'Akses instalasi membutuhkan token deployment yang sah.']);
     exit;
 }
 

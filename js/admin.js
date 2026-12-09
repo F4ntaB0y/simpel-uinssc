@@ -1021,18 +1021,15 @@ function executeAdminLogout() {
     try {
         const curRaw = getActiveTabSessionRaw();
         const curSid = curRaw ? (JSON.parse(curRaw).sessionKey || '') : '';
-        if (curSid) {
-            fetch('../api/auth.php?action=remove_session', {
-                method: 'POST',
-                keepalive: true,
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ sessionId: curSid })
-            }).catch(() => {});
-        }
         localStorage.removeItem('SIMPEL_ADMIN_SESSION');
         localStorage.removeItem(ACTIVITY_STORAGE_KEY);
         sessionStorage.clear();
-        fetch('../api/auth.php?action=logout', { method: 'POST', keepalive: true }).catch(() => {});
+        fetch('../api/auth.php?action=logout', {
+            method: 'POST',
+            keepalive: true,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sessionId: curSid })
+        }).catch(() => {});
     } catch (e) { }
 
     if (typeof Swal !== 'undefined') {

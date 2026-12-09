@@ -246,6 +246,7 @@ if (($_POST['prune'] ?? '') === '1') {
         'deploy.bat',
         'start_project.bat',
         'README.md',
+        'schema.sql',
         'src',
         'out',
         'docs',

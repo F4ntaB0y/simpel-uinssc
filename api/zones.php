@@ -7,32 +7,22 @@
  * dan menyimpan/memperbarui (POST) data batas wilayah polygon geofencing kampus.
  */
 
-header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
-
-$requestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-
-if ($requestMethod === 'OPTIONS') {
-    http_response_code(200);
-    exit;
-}
+require_once __DIR__ . '/_security.php';
+simpel_apply_security_headers('GET, POST, DELETE, OPTIONS');
 
 require_once __DIR__ . '/../config/database.php';
 
 try {
     $pdo = getPdoConnection();
 } catch (PDOException $e) {
-    http_response_code(500);
-    echo json_encode([
-        'status' => 'error',
-        'message' => 'Koneksi ke Database MySQL Laragon Gagal: ' . $e->getMessage()
-    ]);
-    exit;
+    simpel_safe_error_response($e, 'Koneksi ke basis data gagal.', 500);
 }
 
 $method = $_SERVER['REQUEST_METHOD'];
+
+if ($method !== 'GET') {
+    simpel_require_auth(['admin', 'superadmin']);
+}
 
 // GET: Ambil Seluruh Data Kawasan & Polygon Geofence
 if ($method === 'GET') {

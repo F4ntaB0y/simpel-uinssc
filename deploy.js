@@ -49,7 +49,6 @@ const CONFIG = {
         'assets',
         'uploads',
         'index.html',
-        'schema.sql',
         'sw.js',
         'manifest.json',
         'api.php'

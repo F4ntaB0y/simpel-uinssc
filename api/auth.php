@@ -9,35 +9,16 @@
  * - GET  ?action=check   : Cek status sesi login aktif saat ini
  */
 
-// Mulai sesi server PHP
-date_default_timezone_set('Asia/Jakarta');
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
-header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
-
-$requestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-
-if ($requestMethod === 'OPTIONS') {
-    http_response_code(200);
-    exit;
-}
+require_once __DIR__ . '/_security.php';
+simpel_start_session();
+simpel_apply_security_headers('GET, POST, OPTIONS');
 
 require_once __DIR__ . '/../config/database.php';
 
 try {
     $pdo = getPdoConnection();
 } catch (PDOException $e) {
-    http_response_code(500);
-    echo json_encode([
-        'status' => 'error',
-        'message' => 'Koneksi ke Database MySQL Gagal: ' . $e->getMessage()
-    ]);
-    exit;
+    simpel_safe_error_response($e, 'Koneksi ke basis data gagal.', 500);
 }
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -47,6 +28,7 @@ $action = isset($_GET['action']) ? strtolower(trim($_GET['action'])) : ($method 
 // 1. CEK STATUS SESI AKTIF & DAFTAR SESI ONLINE (GET)
 // =============================================================
 if ($method === 'GET' && $action === 'sessions') {
+    simpel_require_auth(['superadmin']);
     try {
         $pdo->exec("CREATE TABLE IF NOT EXISTS active_sessions (
             session_id VARCHAR(80) PRIMARY KEY,
@@ -90,8 +72,22 @@ if ($method === 'GET' || ($action === 'check' && $method !== 'POST')) {
 // 2. PROSES LOGOUT (POST)
 // =============================================================
 if ($method === 'POST' && $action === 'logout') {
+    $rawLo = file_get_contents('php://input');
+    $lo = json_decode($rawLo, true) ?: [];
+    $ownSid = trim($lo['sessionId'] ?? '');
+    if (!empty($ownSid) && !empty($_SESSION['SIMPEL_USER'])) {
+        try {
+            $pdo->prepare("DELETE FROM active_sessions WHERE session_id = :sid AND username = :u")
+                ->execute([':sid' => $ownSid, ':u' => $_SESSION['SIMPEL_USER']['username'] ?? '']);
+        } catch (Exception $e) {}
+    }
+
     $_SESSION['SIMPEL_USER'] = null;
     unset($_SESSION['SIMPEL_USER']);
+    if (ini_get('session.use_cookies')) {
+        $params = session_get_cookie_params();
+        setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'] ?? '', $params['secure'], $params['httponly']);
+    }
     session_destroy();
 
     echo json_encode([
@@ -105,15 +101,15 @@ if ($method === 'POST' && $action === 'logout') {
 // 2a. HEARTBEAT & HAPUS SESI AKTIF LINTAS PERANGKAT (POST)
 // =============================================================
 if ($method === 'POST' && $action === 'heartbeat') {
+    $authUser = simpel_require_auth();
     $rawHb = file_get_contents('php://input');
     $hb = json_decode($rawHb, true) ?: [];
     $sid = trim($hb['sessionId'] ?? '');
-    $uname = trim($hb['username'] ?? '');
-    $nama = trim($hb['nama'] ?? $uname);
-    $role = trim($hb['role'] ?? 'user');
+    $uname = trim((string)($authUser['username'] ?? ''));
+    $nama = trim((string)($authUser['nama'] ?? $uname));
+    $role = trim((string)($authUser['role'] ?? 'user'));
     $ua = substr(trim($hb['userAgent'] ?? ($_SERVER['HTTP_USER_AGENT'] ?? 'Browser')), 0, 240);
-    $ip = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? 'unknown';
-    if (strpos($ip, ',') !== false) $ip = trim(explode(',', $ip)[0]);
+    $ip = simpel_client_ip();
 
     if (!empty($sid) && !empty($uname)) {
         try {
@@ -170,6 +166,7 @@ if ($method === 'POST' && $action === 'heartbeat') {
 }
 
 if ($method === 'POST' && $action === 'remove_session') {
+    simpel_require_auth(['superadmin']);
     $rawRm = file_get_contents('php://input');
     $rm = json_decode($rawRm, true) ?: [];
     $sid = trim($rm['sessionId'] ?? '');
@@ -189,6 +186,7 @@ if ($method === 'POST' && $action === 'remove_session') {
 }
 
 if ($method === 'POST' && $action === 'purge_all_sessions') {
+    simpel_require_auth(['superadmin']);
     $rawPg = file_get_contents('php://input');
     $pg = json_decode($rawPg, true) ?: [];
     $keepSid = trim($pg['keepSessionId'] ?? '');
@@ -210,17 +208,101 @@ if ($method === 'POST' && $action === 'purge_all_sessions') {
 }
 
 // =============================================================
-// 2b. RESET ATTEMPTS SETELAH LOGIN PORTAL/LOKAL SUKSES (POST)
+// 2b. SINKRONISASI SESI PORTAL KAMPUS (VERIFIKASI TOKEN SERVER-SIDE)
 // =============================================================
-if ($method === 'POST' && $action === 'reset_attempts') {
-    $clientIpReset = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? 'unknown';
-    if (strpos($clientIpReset, ',') !== false) {
-        $clientIpReset = trim(explode(',', $clientIpReset)[0]);
+if ($method === 'POST' && $action === 'campus_login') {
+    $rawCp = file_get_contents('php://input');
+    $cp = json_decode($rawCp, true) ?: [];
+    $token = trim($cp['token'] ?? '');
+    $uname = trim($cp['username'] ?? '');
+
+    if (empty($token) || empty($uname)) {
+        http_response_code(400);
+        echo json_encode(['status' => 'error', 'message' => 'Token portal kampus wajib disertakan.']);
+        exit;
     }
+
+    // Verifikasi mode maintenance
     try {
-        $pdo->prepare("DELETE FROM login_attempts WHERE ip_address = :ip")->execute([':ip' => $clientIpReset]);
-    } catch (Exception $e) {}
-    echo json_encode(['status' => 'success']);
+        $mStmt = $pdo->prepare("SELECT value_json FROM site_settings WHERE key_name = 'SIMPEL_MAINTENANCE_MODE' LIMIT 1");
+        $mStmt->execute();
+        $mRow = $mStmt->fetch();
+        if ($mRow && !empty($mRow['value_json'])) {
+            $mData = json_decode($mRow['value_json'], true);
+            if (!empty($mData['active'])) {
+                http_response_code(403);
+                echo json_encode([
+                    'status' => 'maintenance',
+                    'message' => !empty($mData['message']) ? $mData['message'] : 'Server SIMPEL UINSSC sedang dalam perbaikan dan pemeliharaan.'
+                ]);
+                exit;
+            }
+        }
+    } catch (Exception $mEx) {}
+
+    // Verifikasi token ke server resmi Bridge API UINSSC
+    $verifiedInfo = null;
+    $bridgeUrl = 'https://bridge.uinssc.ac.id/api/v2/profil';
+    if (function_exists('curl_init')) {
+        $ch = curl_init($bridgeUrl);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 8,
+            CURLOPT_HTTPHEADER => [
+                'Authorization: Bearer ' . $token,
+                'Accept: application/json'
+            ]
+        ]);
+        $resp = curl_exec($ch);
+        $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if ($httpCode >= 200 && $httpCode < 300 && $resp) {
+            $decoded = json_decode($resp, true);
+            if (is_array($decoded)) {
+                $verifiedInfo = $decoded['data'] ?? $decoded;
+            }
+        }
+    } else {
+        $ctx = stream_context_create([
+            'http' => [
+                'method' => 'GET',
+                'timeout' => 8,
+                'header' => "Authorization: Bearer {$token}\r\nAccept: application/json\r\n"
+            ]
+        ]);
+        $resp = @file_get_contents($bridgeUrl, false, $ctx);
+        if ($resp) {
+            $decoded = json_decode($resp, true);
+            if (is_array($decoded)) {
+                $verifiedInfo = $decoded['data'] ?? $decoded;
+            }
+        }
+    }
+
+    if (!is_array($verifiedInfo) || (empty($verifiedInfo['nama']) && empty($verifiedInfo['name']) && empty($verifiedInfo['nim']) && empty($verifiedInfo['nip']))) {
+        http_response_code(401);
+        echo json_encode(['status' => 'error', 'message' => 'Token portal kampus tidak valid atau kedaluwarsa.']);
+        exit;
+    }
+
+    session_regenerate_id(true);
+    $sessionUser = [
+        'id' => $verifiedInfo['nim'] ?? ($verifiedInfo['nip'] ?? $uname),
+        'username' => $uname,
+        'nama' => $verifiedInfo['nama'] ?? ($verifiedInfo['name'] ?? ($cp['nama'] ?? $uname)),
+        'role' => 'user',
+        'bidang' => $verifiedInfo['prodi'] ?? ($verifiedInfo['program_studi'] ?? ''),
+        'wa' => $verifiedInfo['hp'] ?? ($verifiedInfo['no_hp'] ?? ($cp['wa'] ?? '')),
+        'wilayah' => [],
+        'loginAt' => date('Y-m-d H:i:s')
+    ];
+    $_SESSION['SIMPEL_USER'] = $sessionUser;
+
+    echo json_encode([
+        'status' => 'success',
+        'user' => $sessionUser,
+        'sessionId' => session_id()
+    ]);
     exit;
 }
 
@@ -268,10 +350,7 @@ if ($method === 'POST') {
     // =============================================================
     // 3a. ANTI-BRUTEFORCE RATE LIMITING & LOCKOUT (PER IP)
     // =============================================================
-    $clientIp = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? 'unknown';
-    if (strpos($clientIp, ',') !== false) {
-        $clientIp = trim(explode(',', $clientIp)[0]);
-    }
+    $clientIp = simpel_client_ip();
     $maxAttempts = 5;
     $lockDurationSeconds = 60;
 
@@ -334,22 +413,34 @@ if ($method === 'POST') {
         }
     };
 
-    try {
-        $stmt = $pdo->prepare("SELECT id, username, password, nama, role, bidang, wa, wilayah, status FROM staff_accounts WHERE username = :u AND status = 'Aktif' LIMIT 1");
-        $stmt->execute([':u' => $username]);
-        $user = $stmt->fetch();
+    // Cek akun bawaan Super Admin & Demo User di sisi server
+    $lowerUname = strtolower($username);
+    $builtInAccounts = [
+        'superadmin' => [
+            'id' => 'SUPER-01',
+            'username' => 'superadmin',
+            'password' => 'UinsscSuper#2026',
+            'nama' => 'Super Administrator Sarpras & IT',
+            'role' => 'superadmin',
+            'bidang' => 'Pusat Teknologi Informasi & Sarpras',
+            'wa' => '',
+            'wilayah' => []
+        ],
+        'user' => [
+            'id' => 'USR-DEMO',
+            'username' => 'user',
+            'password' => 'UinsscUser#2026',
+            'nama' => 'Mahasiswa Demo (Fulan)',
+            'role' => 'user',
+            'bidang' => 'Mahasiswa',
+            'wa' => '',
+            'wilayah' => []
+        ]
+    ];
 
-        if (!$user) {
-            // Akun demo portal 'user' tidak ada di staff_accounts (diverifikasi di frontend/portal kampus),
-            // jangan catat sebagai percobaan bruteforce.
-            if (strtolower($username) === 'user') {
-                http_response_code(401);
-                echo json_encode([
-                    'status' => 'error',
-                    'message' => 'Bukan akun staff database.'
-                ]);
-                exit;
-            }
+    if (isset($builtInAccounts[$lowerUname])) {
+        $builtIn = $builtInAccounts[$lowerUname];
+        if (!hash_equals($builtIn['password'], $password)) {
             $bf = $recordFailedAttempt();
             if ($bf['locked']) {
                 http_response_code(429);
@@ -369,12 +460,67 @@ if ($method === 'POST') {
             exit;
         }
 
-        // Verifikasi password (Mendukung password_hash() maupun plaintext default seed)
+        try {
+            $pdo->prepare("DELETE FROM login_attempts WHERE ip_address = :ip")->execute([':ip' => $clientIp]);
+        } catch (Exception $clrEx) {}
+
+        session_regenerate_id(true);
+        $sessionUser = [
+            'id' => $builtIn['id'],
+            'username' => $builtIn['username'],
+            'nama' => $builtIn['nama'],
+            'role' => $builtIn['role'],
+            'bidang' => $builtIn['bidang'],
+            'wa' => $builtIn['wa'],
+            'wilayah' => $builtIn['wilayah'],
+            'loginAt' => date('Y-m-d H:i:s')
+        ];
+        $_SESSION['SIMPEL_USER'] = $sessionUser;
+
+        echo json_encode([
+            'status' => 'success',
+            'message' => 'Login berhasil sebagai ' . ucfirst($builtIn['role']) . '.',
+            'user' => $sessionUser,
+            'sessionId' => session_id()
+        ]);
+        exit;
+    }
+
+    try {
+        $stmt = $pdo->prepare("SELECT id, username, password, nama, role, bidang, wa, wilayah, status FROM staff_accounts WHERE username = :u AND status = 'Aktif' LIMIT 1");
+        $stmt->execute([':u' => $username]);
+        $user = $stmt->fetch();
+
+        if (!$user) {
+            $bf = $recordFailedAttempt();
+            if ($bf['locked']) {
+                http_response_code(429);
+                echo json_encode([
+                    'status' => 'locked',
+                    'message' => "Terlalu banyak percobaan login gagal. Login dikunci sementara selama {$bf['remainingSeconds']} detik.",
+                    'remainingSeconds' => $bf['remainingSeconds']
+                ]);
+            } else {
+                http_response_code(401);
+                echo json_encode([
+                    'status' => 'error',
+                    'message' => 'Username atau password tidak cocok.',
+                    'remainingAttempts' => $bf['remainingAttempts']
+                ]);
+            }
+            exit;
+        }
+
+        // Verifikasi password & upgrade otomatis dari plaintext ke password_hash()
         $passwordMatches = false;
         if (password_verify($password, $user['password'])) {
             $passwordMatches = true;
-        } elseif ($password === $user['password']) {
+        } elseif (hash_equals((string)$user['password'], $password)) {
             $passwordMatches = true;
+            try {
+                $newHash = password_hash($password, PASSWORD_DEFAULT);
+                $pdo->prepare("UPDATE staff_accounts SET password = :p WHERE id = :id")->execute([':p' => $newHash, ':id' => $user['id']]);
+            } catch (Exception $upgEx) {}
         }
 
         if (!$passwordMatches) {
@@ -397,11 +543,12 @@ if ($method === 'POST') {
             exit;
         }
 
-        // Login berhasil -> reset catatan percobaan gagal untuk IP ini
+        // Login berhasil -> reset catatan percobaan gagal untuk IP ini & regenerasi session ID
         try {
             $pdo->prepare("DELETE FROM login_attempts WHERE ip_address = :ip")->execute([':ip' => $clientIp]);
         } catch (Exception $clrEx) {}
 
+        session_regenerate_id(true);
         // Susun data sesi pengguna yang aman (tanpa menyertakan password)
         $sessionUser = [
             'id' => $user['id'],
@@ -423,11 +570,7 @@ if ($method === 'POST') {
             'sessionId' => session_id()
         ]);
     } catch (Exception $e) {
-        http_response_code(500);
-        echo json_encode([
-            'status' => 'error',
-            'message' => 'Terjadi kesalahan sistem saat autentikasi: ' . $e->getMessage()
-        ]);
+        simpel_safe_error_response($e, 'Terjadi kesalahan sistem saat autentikasi.', 500);
     }
     exit;
 }

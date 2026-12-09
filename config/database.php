@@ -4,12 +4,21 @@
  * SIMPEL-UINSSC (Sistem Informasi Manajemen Pengaduan Layanan Sarpras)
  */
 
-define('DB_HOST', 'localhost');
-define('DB_USER', 'db_simpel_uinssc'); // User database aaPanel
-define('DB_PASS', 'pTjGIExaHGP2n7MT'); // Password kandidat 1 aaPanel
-define('DB_PASS_ALT', 'G5SJZKbw6HtWntKc'); // Password kandidat 2 aaPanel
-define('DB_NAME', 'db_simpel_uinssc');
-define('DB_CHARSET', 'utf8mb4');
+$dbCfg = [];
+$dbSecretFile = __DIR__ . '/db_secret.php';
+if (is_file($dbSecretFile)) {
+    $loaded = @include $dbSecretFile;
+    if (is_array($loaded)) {
+        $dbCfg = $loaded;
+    }
+}
+
+define('DB_HOST', getenv('SIMPEL_DB_HOST') ?: ($dbCfg['host'] ?? 'localhost'));
+define('DB_USER', getenv('SIMPEL_DB_USER') ?: ($dbCfg['user'] ?? 'root'));
+define('DB_PASS', getenv('SIMPEL_DB_PASS') !== false ? getenv('SIMPEL_DB_PASS') : ($dbCfg['pass'] ?? ''));
+define('DB_PASS_ALT', getenv('SIMPEL_DB_PASS_ALT') !== false ? getenv('SIMPEL_DB_PASS_ALT') : ($dbCfg['pass_alt'] ?? ''));
+define('DB_NAME', getenv('SIMPEL_DB_NAME') ?: ($dbCfg['name'] ?? 'db_simpel_uinssc'));
+define('DB_CHARSET', getenv('SIMPEL_DB_CHARSET') ?: ($dbCfg['charset'] ?? 'utf8mb4'));
 
 function getPdoConnection() {
     $options = [
@@ -17,12 +26,17 @@ function getPdoConnection() {
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     ];
 
-    // Daftar kredensial yang dicoba secara berurutan
     $credentials = [
         ['user' => DB_USER, 'pass' => DB_PASS],
-        ['user' => DB_USER, 'pass' => DB_PASS_ALT],
-        ['user' => 'root', 'pass' => ''], // Fallback Laragon / Local dev
     ];
+    if (DB_PASS_ALT !== '') {
+        $credentials[] = ['user' => DB_USER, 'pass' => DB_PASS_ALT];
+    }
+    // Fallback lokal Laragon hanya jika berjalan di localhost/CLI
+    $hostName = strtolower($_SERVER['HTTP_HOST'] ?? 'localhost');
+    if (PHP_SAPI === 'cli' || strpos($hostName, 'localhost') !== false || strpos($hostName, '127.0.0.1') !== false) {
+        $credentials[] = ['user' => 'root', 'pass' => ''];
+    }
 
     $lastException = null;
 
@@ -35,5 +49,6 @@ function getPdoConnection() {
         }
     }
 
-    throw new PDOException("Gagal koneksi database: " . ($lastException ? $lastException->getMessage() : "Unknown error"));
+    error_log('[SIMPEL DB] Connection failed: ' . ($lastException ? $lastException->getMessage() : 'Unknown error'));
+    throw new PDOException('Gagal terhubung ke basis data sistem.');
 }

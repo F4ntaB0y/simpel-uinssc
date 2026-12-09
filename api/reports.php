@@ -10,29 +10,15 @@
  * - DELETE: Menghapus laporan berdasarkan ID
  */
 
-header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
-
-$requestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-
-if ($requestMethod === 'OPTIONS') {
-    http_response_code(200);
-    exit;
-}
+require_once __DIR__ . '/_security.php';
+simpel_apply_security_headers('GET, POST, PUT, PATCH, DELETE, OPTIONS');
 
 require_once __DIR__ . '/../config/database.php';
 
 try {
     $pdo = getPdoConnection();
 } catch (PDOException $e) {
-    http_response_code(500);
-    echo json_encode([
-        'status' => 'error',
-        'message' => 'Koneksi ke Database MySQL Gagal: ' . $e->getMessage()
-    ]);
-    exit;
+    simpel_safe_error_response($e, 'Koneksi ke basis data gagal.', 500);
 }
 
 $method = $_SERVER['REQUEST_METHOD'];
@@ -63,11 +49,25 @@ if ($method === 'GET') {
                 ]);
             }
         } else {
-            if (!empty($statusFilter)) {
-                $stmt = $pdo->prepare("SELECT * FROM reports WHERE status = :status ORDER BY tanggalLapor DESC");
-                $stmt->execute([':status' => $statusFilter]);
+            $authUser = simpel_require_auth(['user', 'admin', 'superadmin', 'petugas']);
+            $role = strtolower((string)($authUser['role'] ?? 'user'));
+            if ($role === 'user') {
+                $uid = (string)($authUser['id'] ?? '');
+                $uname = (string)($authUser['username'] ?? '');
+                if (!empty($statusFilter)) {
+                    $stmt = $pdo->prepare("SELECT * FROM reports WHERE status = :status AND (nimNip = :uid OR nimNip = :uname) ORDER BY tanggalLapor DESC");
+                    $stmt->execute([':status' => $statusFilter, ':uid' => $uid, ':uname' => $uname]);
+                } else {
+                    $stmt = $pdo->prepare("SELECT * FROM reports WHERE nimNip = :uid OR nimNip = :uname ORDER BY tanggalLapor DESC");
+                    $stmt->execute([':uid' => $uid, ':uname' => $uname]);
+                }
             } else {
-                $stmt = $pdo->query("SELECT * FROM reports ORDER BY tanggalLapor DESC");
+                if (!empty($statusFilter)) {
+                    $stmt = $pdo->prepare("SELECT * FROM reports WHERE status = :status ORDER BY tanggalLapor DESC");
+                    $stmt->execute([':status' => $statusFilter]);
+                } else {
+                    $stmt = $pdo->query("SELECT * FROM reports ORDER BY tanggalLapor DESC");
+                }
             }
             $reports = $stmt->fetchAll();
             echo json_encode($reports);
@@ -86,6 +86,7 @@ if ($method === 'GET') {
 // POST: Membuat Laporan Baru atau Sinkronisasi Data Laporan
 // =============================================================
 if ($method === 'POST') {
+    $authUser = simpel_require_auth(['user', 'admin', 'superadmin', 'petugas']);
     $rawInput = file_get_contents('php://input');
     $inputData = json_decode($rawInput, true);
 
@@ -180,6 +181,7 @@ if ($method === 'POST') {
     }
 
     // Jika payload berupa ARRAY BANYAK LAPORAN (Sinkronisasi Admin)
+    simpel_require_auth(['admin', 'superadmin']);
     try {
         $pdo->beginTransaction();
 
@@ -252,6 +254,7 @@ if ($method === 'POST') {
 // PUT / PATCH: Update Status & Disposisi Tiket Tertentu
 // =============================================================
 if ($method === 'PUT' || $method === 'PATCH') {
+    simpel_require_auth(['admin', 'superadmin', 'petugas']);
     $rawInput = file_get_contents('php://input');
     $inputData = json_decode($rawInput, true);
 
@@ -317,6 +320,7 @@ if ($method === 'PUT' || $method === 'PATCH') {
 // DELETE: Hapus Laporan Berdasarkan ID
 // =============================================================
 if ($method === 'DELETE') {
+    simpel_require_auth(['admin', 'superadmin']);
     $id = isset($_GET['id']) ? trim($_GET['id']) : '';
     if (empty($id)) {
         $raw = json_decode(file_get_contents('php://input'), true);
@@ -337,8 +341,10 @@ if ($method === 'DELETE') {
         if ($rowFoto && !empty($rowFoto['foto'])) {
             $fotoPath = $rowFoto['foto'];
             if (strpos($fotoPath, 'uploads/') !== false) {
-                $absFoto = dirname(__DIR__) . '/' . ltrim(preg_replace('/^(\.\.\/)+/', '', $fotoPath), '/');
-                if (file_exists($absFoto) && is_file($absFoto)) {
+                $uploadsRoot = realpath(dirname(__DIR__) . '/uploads');
+                $cleanRel = ltrim(preg_replace('/^(\.\.\/)+/', '', $fotoPath), '/');
+                $absFoto = realpath(dirname(__DIR__) . '/' . $cleanRel);
+                if ($uploadsRoot && $absFoto && strpos($absFoto, $uploadsRoot . DIRECTORY_SEPARATOR) === 0 && is_file($absFoto)) {
                     @unlink($absFoto);
                 }
             }
