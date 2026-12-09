@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Terjadi Kesalahan - SIMPEL UINSSC</title>
+    <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=20261110_logo">
+    <link rel="stylesheet" href="../css/user.css?v=20261203_v126">
+    <style>
+        body {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg-body, #04120c);
+            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+            color: var(--text-main, #f1f5f9);
+        }
+        .err-card {
+            max-width: 540px;
+            width: 100%;
+            text-align: center;
+            background: var(--bg-card, rgba(9, 28, 20, 0.92));
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--border-color, rgba(212, 163, 67, 0.3));
+            border-radius: 24px;
+            padding: 40px 26px;
+            box-shadow: 0 24px 54px rgba(0, 0, 0, 0.45);
+            position: relative;
+        }
+        .err-theme-btn {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            background: rgba(197, 146, 53, 0.15);
+            color: var(--gold, #c59235);
+            border: 1px solid var(--gold, #c59235);
+            font-weight: 700;
+            cursor: pointer;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .err-code {
+            font-size: 74px;
+            font-weight: 800;
+            line-height: 1;
+            letter-spacing: -2px;
+            margin-bottom: 12px;
+        }
+        .err-badge {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            padding: 4px 12px;
+            border-radius: 99px;
+            margin-bottom: 12px;
+        }
+        .err-actions {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 24px;
+        }
+        .err-btn-primary {
+            padding: 11px 24px;
+            font-size: 14px;
+            font-weight: 700;
+            border-radius: 30px;
+            border: none;
+            background: #005a36;
+            color: #ffffff;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .err-btn-secondary {
+            padding: 11px 22px;
+            font-size: 14px;
+            font-weight: 700;
+            border-radius: 30px;
+            border: 1px solid var(--border-color, rgba(212, 163, 67, 0.35));
+            background: transparent;
+            color: var(--text-main, #f1f5f9);
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="err-card">
+        <button type="button" onclick="toggleErrorTheme()" class="err-theme-btn">
+            <span id="errThemeLabel">Mode</span>
+        </button>
+
+        <div id="errCodeBadge" class="err-badge">GANGGUAN SISTEM</div>
+        <div id="errCodeText" class="err-code">500</div>
+        <h1 id="errTitle" style="font-size: 22px; font-weight: 800; margin: 0 0 10px 0;">Terjadi Kesalahan</h1>
+        <p id="errDesc" style="font-size: 14px; color: var(--text-muted, #94a3b8); line-height: 1.6; margin: 0;">
+            Sistem mengalami kendala saat memproses permintaan Anda. Silakan coba kembali beberapa saat lagi.
+        </p>
+
+        <div class="err-actions">
+            <button type="button" class="err-btn-primary" onclick="window.history.length > 1 ? window.history.back() : window.location.reload()">
+                Kembali / Muat Ulang
+            </button>
+            <a href="../index.html" class="err-btn-secondary">
+                Ke Beranda
+            </a>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const THEME_KEY = 'SIMPEL_UINSSC_THEME';
+            const saved = localStorage.getItem(THEME_KEY) || 'dark';
+            document.documentElement.setAttribute('data-theme', saved);
+
+            window.toggleErrorTheme = function () {
+                const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+                const nxt = cur === 'dark' ? 'light' : 'dark';
+                document.documentElement.setAttribute('data-theme', nxt);
+                localStorage.setItem(THEME_KEY, nxt);
+            };
+
+            const ERROR_CATALOG = {
+                '400': { badge: 'BAD REQUEST', title: 'Permintaan Tidak Valid', desc: 'Format permintaan yang dikirim ke server tidak sesuai atau tidak lengkap.', color: '#f59e0b' },
+                '401': { badge: 'UNAUTHORIZED', title: 'Autentikasi Diperlukan', desc: 'Sesi login Anda tidak valid atau telah berakhir. Silakan masuk kembali ke sistem.', color: '#f59e0b' },
+                '403': { badge: 'FORBIDDEN', title: 'Akses Ditolak', desc: 'Anda tidak memiliki izin untuk mengakses halaman atau sumber daya ini.', color: '#ef4444' },
+                '404': { badge: 'NOT FOUND', title: 'Halaman Tidak Ditemukan', desc: 'Halaman atau alamat URL yang Anda tuju tidak tersedia di server SIMPEL UINSSC.', color: '#c59235' },
+                '405': { badge: 'METHOD NOT ALLOWED', title: 'Metode Tidak Diizinkan', desc: 'Metode pengiriman data yang digunakan tidak didukung oleh endpoint ini.', color: '#f59e0b' },
+                '408': { badge: 'REQUEST TIMEOUT', title: 'Waktu Permintaan Habis', desc: 'Koneksi terlalu lama merespons. Periksa jaringan Anda lalu coba lagi.', color: '#f59e0b' },
+                '413': { badge: 'PAYLOAD TOO LARGE', title: 'Ukuran Berkas Terlalu Besar', desc: 'Ukuran data atau lampiran foto yang dikirim melebihi batas maksimal server.', color: '#f59e0b' },
+                '415': { badge: 'UNSUPPORTED MEDIA', title: 'Format Berkas Tidak Didukung', desc: 'Jenis berkas yang diunggah tidak sesuai dengan format yang diizinkan.', color: '#f59e0b' },
+                '429': { badge: 'TOO MANY REQUESTS', title: 'Terlalu Banyak Percobaan', desc: 'Sistem membatasi permintaan sementara demi keamanan. Silakan tunggu sekitar 1 menit.', color: '#ef4444' },
+                '500': { badge: 'INTERNAL SERVER ERROR', title: 'Kesalahan Internal Server', desc: 'Terjadi gangguan pada server aplikasi atau database. Tim teknis sedang menanganinya.', color: '#ef4444' },
+                '502': { badge: 'BAD GATEWAY', title: 'Gateway Server Bermasalah', desc: 'Server penghubung menerima respons yang tidak valid. Coba muat ulang beberapa saat lagi.', color: '#ef4444' },
+                '503': { badge: 'SERVICE UNAVAILABLE', title: 'Layanan Sedang Dalam Pemeliharaan', desc: 'Server SIMPEL UINSSC sedang sibuk atau dalam pemeliharaan sementara.', color: '#f59e0b' },
+                '504': { badge: 'GATEWAY TIMEOUT', title: 'Server Terlambat Merespons', desc: 'Batas waktu koneksi ke server habis. Silakan muat ulang halaman.', color: '#ef4444' },
+                'offline': { badge: 'NO INTERNET', title: 'Koneksi Internet Terputus', desc: 'Perangkat Anda sedang offline. Periksa jaringan Wi-Fi atau data seluler Anda.', color: '#ef4444' }
+            };
+
+            const params = new URLSearchParams(window.location.search);
+            const rawCode = (params.get('code') || '500').trim().toLowerCase();
+            const customMsg = params.get('msg');
+            const meta = ERROR_CATALOG[rawCode] || {
+                badge: 'HTTP ERROR ' + rawCode.toUpperCase(),
+                title: 'Terjadi Gangguan Layanan (' + rawCode.toUpperCase() + ')',
+                desc: 'Permintaan tidak dapat diselesaikan oleh server. Silakan coba kembali.',
+                color: '#c59235'
+            };
+
+            const codeEl = document.getElementById('errCodeText');
+            const badgeEl = document.getElementById('errCodeBadge');
+            const titleEl = document.getElementById('errTitle');
+            const descEl = document.getElementById('errDesc');
+
+            if (codeEl) {
+                codeEl.textContent = rawCode === 'offline' ? 'OFFLINE' : rawCode.toUpperCase();
+                codeEl.style.color = meta.color;
+                if (rawCode === 'offline') codeEl.style.fontSize = '52px';
+            }
+            if (badgeEl) {
+                badgeEl.textContent = meta.badge;
+                badgeEl.style.color = meta.color;
+                badgeEl.style.background = 'rgba(197, 146, 53, 0.14)';
+                badgeEl.style.border = '1px solid ' + meta.color;
+            }
+            if (titleEl) titleEl.textContent = meta.title;
+            if (descEl) descEl.textContent = customMsg ? customMsg : meta.desc;
+            document.title = (rawCode.toUpperCase()) + ' - ' + meta.title + ' | SIMPEL UINSSC';
+        })();
+    </script>
+</body>
+</html>

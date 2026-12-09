@@ -10,6 +10,7 @@
  */
 
 // Mulai sesi server PHP
+date_default_timezone_set('Asia/Jakarta');
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -43,8 +44,31 @@ $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $action = isset($_GET['action']) ? strtolower(trim($_GET['action'])) : ($method === 'GET' ? 'check' : 'login');
 
 // =============================================================
-// 1. CEK STATUS SESI AKTIF (GET)
+// 1. CEK STATUS SESI AKTIF & DAFTAR SESI ONLINE (GET)
 // =============================================================
+if ($method === 'GET' && $action === 'sessions') {
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS active_sessions (
+            session_id VARCHAR(80) PRIMARY KEY,
+            username VARCHAR(80) NOT NULL,
+            nama VARCHAR(120) NOT NULL DEFAULT '',
+            role VARCHAR(30) NOT NULL DEFAULT 'user',
+            ip_address VARCHAR(64) NOT NULL DEFAULT '',
+            user_agent VARCHAR(255) NOT NULL DEFAULT '',
+            login_at DATETIME NOT NULL,
+            last_seen DATETIME NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+        $pdo->exec("DELETE FROM active_sessions WHERE last_seen < DATE_SUB(NOW(), INTERVAL 20 MINUTE)");
+        $stmt = $pdo->query("SELECT session_id, username, nama, role, ip_address, user_agent, DATE_FORMAT(login_at, '%Y-%m-%d %H:%i:%s') AS login_at, DATE_FORMAT(last_seen, '%Y-%m-%d %H:%i:%s') AS last_seen FROM active_sessions ORDER BY last_seen DESC LIMIT 100");
+        $rows = $stmt->fetchAll();
+        echo json_encode(['status' => 'success', 'data' => $rows]);
+    } catch (Exception $e) {
+        echo json_encode(['status' => 'success', 'data' => []]);
+    }
+    exit;
+}
+
 if ($method === 'GET' || ($action === 'check' && $method !== 'POST')) {
     if (isset($_SESSION['SIMPEL_USER']) && !empty($_SESSION['SIMPEL_USER'])) {
         echo json_encode([
@@ -74,6 +98,114 @@ if ($method === 'POST' && $action === 'logout') {
         'status' => 'success',
         'message' => 'Sesi berhasil diakhiri (Logout).'
     ]);
+    exit;
+}
+
+// =============================================================
+// 2a. HEARTBEAT & HAPUS SESI AKTIF LINTAS PERANGKAT (POST)
+// =============================================================
+if ($method === 'POST' && $action === 'heartbeat') {
+    $rawHb = file_get_contents('php://input');
+    $hb = json_decode($rawHb, true) ?: [];
+    $sid = trim($hb['sessionId'] ?? '');
+    $uname = trim($hb['username'] ?? '');
+    $nama = trim($hb['nama'] ?? $uname);
+    $role = trim($hb['role'] ?? 'user');
+    $ua = substr(trim($hb['userAgent'] ?? ($_SERVER['HTTP_USER_AGENT'] ?? 'Browser')), 0, 240);
+    $ip = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+    if (strpos($ip, ',') !== false) $ip = trim(explode(',', $ip)[0]);
+
+    if (!empty($sid) && !empty($uname)) {
+        try {
+            $pdo->exec("CREATE TABLE IF NOT EXISTS revoked_sessions (
+                session_id VARCHAR(80) PRIMARY KEY,
+                revoked_at DATETIME NOT NULL
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+            $revCheck = $pdo->prepare("SELECT session_id FROM revoked_sessions WHERE session_id = :sid LIMIT 1");
+            $revCheck->execute([':sid' => $sid]);
+            if ($revCheck->fetch()) {
+                echo json_encode(['status' => 'revoked']);
+                exit;
+            }
+
+            if ($role !== 'superadmin' && preg_match('/^SESS-(\d+)-/', $sid, $mSid)) {
+                $sessMs = (float) $mSid[1];
+                $rStmt = $pdo->prepare("SELECT value_json FROM site_settings WHERE key_name = 'SIMPEL_REVOKE_SESSIONS_BEFORE' LIMIT 1");
+                $rStmt->execute();
+                $rRow = $rStmt->fetch();
+                if ($rRow && !empty($rRow['value_json'])) {
+                    $rData = json_decode($rRow['value_json'], true);
+                    $revTs = isset($rData['timestamp']) ? (float) $rData['timestamp'] : 0;
+                    $srvNowMs = round(microtime(true) * 1000);
+                    if ($revTs > 0 && ($srvNowMs - $revTs) < 86400000 && $sessMs < $revTs) {
+                        echo json_encode(['status' => 'revoked']);
+                        exit;
+                    }
+                }
+            }
+
+            $pdo->exec("CREATE TABLE IF NOT EXISTS active_sessions (
+                session_id VARCHAR(80) PRIMARY KEY,
+                username VARCHAR(80) NOT NULL,
+                nama VARCHAR(120) NOT NULL DEFAULT '',
+                role VARCHAR(30) NOT NULL DEFAULT 'user',
+                ip_address VARCHAR(64) NOT NULL DEFAULT '',
+                user_agent VARCHAR(255) NOT NULL DEFAULT '',
+                login_at DATETIME NOT NULL,
+                last_seen DATETIME NOT NULL
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+            $up = $pdo->prepare("INSERT INTO active_sessions (session_id, username, nama, role, ip_address, user_agent, login_at, last_seen)
+                VALUES (:sid, :u, :n, :r, :ip, :ua, NOW(), NOW())
+                ON DUPLICATE KEY UPDATE nama = :n2, role = :r2, ip_address = :ip2, user_agent = :ua2, last_seen = NOW()");
+            $up->execute([
+                ':sid' => $sid, ':u' => $uname, ':n' => $nama, ':r' => $role,
+                ':ip' => $ip, ':ua' => $ua, ':n2' => $nama, ':r2' => $role, ':ip2' => $ip, ':ua2' => $ua
+            ]);
+        } catch (Exception $e) {}
+    }
+    echo json_encode(['status' => 'success']);
+    exit;
+}
+
+if ($method === 'POST' && $action === 'remove_session') {
+    $rawRm = file_get_contents('php://input');
+    $rm = json_decode($rawRm, true) ?: [];
+    $sid = trim($rm['sessionId'] ?? '');
+    try {
+        if (!empty($sid)) {
+            $pdo->exec("CREATE TABLE IF NOT EXISTS revoked_sessions (
+                session_id VARCHAR(80) PRIMARY KEY,
+                revoked_at DATETIME NOT NULL
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            $pdo->exec("DELETE FROM revoked_sessions WHERE revoked_at < DATE_SUB(NOW(), INTERVAL 1 HOUR)");
+            $pdo->prepare("INSERT IGNORE INTO revoked_sessions (session_id, revoked_at) VALUES (:sid, NOW())")->execute([':sid' => $sid]);
+            $pdo->prepare("DELETE FROM active_sessions WHERE session_id = :sid")->execute([':sid' => $sid]);
+        }
+    } catch (Exception $e) {}
+    echo json_encode(['status' => 'success']);
+    exit;
+}
+
+if ($method === 'POST' && $action === 'purge_all_sessions') {
+    $rawPg = file_get_contents('php://input');
+    $pg = json_decode($rawPg, true) ?: [];
+    $keepSid = trim($pg['keepSessionId'] ?? '');
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS revoked_sessions (
+            session_id VARCHAR(80) PRIMARY KEY,
+            revoked_at DATETIME NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        if (!empty($keepSid)) {
+            $pdo->prepare("INSERT IGNORE INTO revoked_sessions (session_id, revoked_at) SELECT session_id, NOW() FROM active_sessions WHERE role != 'superadmin' AND session_id != :keep")->execute([':keep' => $keepSid]);
+            $pdo->prepare("DELETE FROM active_sessions WHERE role != 'superadmin' AND session_id != :keep")->execute([':keep' => $keepSid]);
+        } else {
+            $pdo->exec("INSERT IGNORE INTO revoked_sessions (session_id, revoked_at) SELECT session_id, NOW() FROM active_sessions WHERE role != 'superadmin'");
+            $pdo->exec("DELETE FROM active_sessions WHERE role != 'superadmin'");
+        }
+    } catch (Exception $e) {}
+    echo json_encode(['status' => 'success']);
     exit;
 }
 

@@ -210,7 +210,7 @@ function normalizeCampusZones(zones) {
         if (!poly && typeof z.polygon_coordinates === 'string') {
             try { poly = JSON.parse(z.polygon_coordinates); } catch (e) { }
         }
-        if (!Array.isArray(poly) || poly.length <= 4) {
+        if (!Array.isArray(poly) || poly.length < 3) {
             const fallback = DEFAULT_CAMPUS_ZONES.find(d => d.id === z.id || d.id === z.key_code || d.id === z.key);
             poly = fallback ? fallback.polygon : (DEFAULT_CAMPUS_ZONES[idx % DEFAULT_CAMPUS_ZONES.length]?.polygon || DEFAULT_CAMPUS_ZONES[0].polygon);
         }
@@ -241,12 +241,33 @@ function loadCampusZones() {
     return normalizeCampusZones(DEFAULT_CAMPUS_ZONES);
 }
 
+function populateUserGedungDropdown() {
+    const sel = document.getElementById('gedung');
+    if (!sel) return;
+    const prevVal = sel.value;
+    const zones = (Array.isArray(CAMPUS_ZONES) && CAMPUS_ZONES.length > 0) ? CAMPUS_ZONES : DEFAULT_CAMPUS_ZONES;
+    let html = '<option value="" disabled>-- Pilih Kawasan Kampus --</option>';
+    zones.forEach(z => {
+        if (z.status && z.status.toLowerCase() === 'nonaktif') return;
+        const zId = z.id || z.key_code || z.key || '';
+        const zName = z.name || zId;
+        html += `<option value="${escapeHtml(zName)}" data-zone="${escapeHtml(zId)}">${escapeHtml(zName)}</option>`;
+    });
+    sel.innerHTML = html;
+    if (prevVal && Array.from(sel.options).some(o => o.value === prevVal)) {
+        sel.value = prevVal;
+    } else {
+        sel.selectedIndex = 0;
+    }
+}
+
 let CAMPUS_ZONES = loadCampusZones();
 
 // Sinkronisasi Real-Time Geofencing saat Super Admin menyimpan batas baru di tab sebelah
 window.addEventListener('storage', (e) => {
     if (e.key === STORAGE_ZONES_KEY) {
         CAMPUS_ZONES = loadCampusZones();
+        populateUserGedungDropdown();
         console.info('Batas Geofencing diperbarui dari Super Admin.');
     }
 });
@@ -357,6 +378,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try { initTheme(); } catch (e) { console.error('initTheme error:', e); }
     try { applyUserPortalContent(); } catch (e) { console.error('applyUserPortalContent error:', e); }
     try { initUserCategories(); } catch (e) { console.error('initUserCategories error:', e); }
+    try { populateUserGedungDropdown(); } catch (e) { console.error('populateUserGedungDropdown error:', e); }
     try { syncUserMasterDataFromApi(); } catch (e) { console.error('syncUserMasterDataFromApi error:', e); }
     try { checkServerHealthStatus(false); } catch (e) { console.error('checkServerHealthStatus error:', e); }
     try {
@@ -470,9 +492,10 @@ async function syncUserMasterDataFromApi() {
             if (zonesJson && zonesJson.status === 'success' && Array.isArray(zonesJson.data) && zonesJson.data.length > 0) {
                 CAMPUS_ZONES = normalizeCampusZones(zonesJson.data);
                 localStorage.setItem(STORAGE_ZONES_KEY, JSON.stringify(CAMPUS_ZONES));
-                if (mapPickerInstance && isMaskEnabled) {
+                populateUserGedungDropdown();
+                if (mapPickerInstance) {
                     buildCampusZoneGroup();
-                    applyCampusMask(mapPickerInstance);
+                    if (isMaskEnabled) applyCampusMask(mapPickerInstance);
                 }
             }
         }
@@ -543,8 +566,45 @@ function resolveUserAvatar(foto, name) {
     return foto;
 }
 
+function getActiveTabSessionRaw() {
+    if (window.location.search.includes('builderPreview=')) {
+        return JSON.stringify({
+            sessionKey: 'PREVIEW-USER',
+            username: 'preview_user',
+            role: 'user',
+            name: 'Pratinjau Civitas UINSSC',
+            nimNip: '220101001',
+            peran: 'Mahasiswa',
+            prodi: 'Teknik Informatika',
+            fakultas: 'Sains dan Teknologi',
+            loginTimestamp: Date.now()
+        });
+    }
+    try {
+        const tabRaw = sessionStorage.getItem('SIMPEL_TAB_SESSION');
+        if (tabRaw) {
+            const parsedTab = JSON.parse(tabRaw);
+            if (parsedTab && parsedTab.role !== 'admin' && parsedTab.role !== 'superadmin') {
+                return tabRaw;
+            }
+        }
+        const userRaw = window.localStorage.getItem('SIMPEL_USER_SESSION');
+        if (userRaw) {
+            return userRaw;
+        }
+        const legacyRaw = window.localStorage.getItem('SIMPEL_AUTH_SESSION');
+        if (legacyRaw) {
+            const parsedLegacy = JSON.parse(legacyRaw);
+            if (parsedLegacy && parsedLegacy.role !== 'admin' && parsedLegacy.role !== 'superadmin') {
+                return legacyRaw;
+            }
+        }
+    } catch (e) { }
+    return window.localStorage.getItem('SIMPEL_USER_SESSION');
+}
+
 function checkUserAuth() {
-    const sessionRaw = localStorage.getItem('SIMPEL_AUTH_SESSION');
+    const sessionRaw = getActiveTabSessionRaw();
     if (!sessionRaw) {
         window.location.href = '../index.html';
         return;
@@ -559,6 +619,11 @@ function checkUserAuth() {
     updateLastActivityTimestamp();
     try {
         const sess = JSON.parse(sessionRaw);
+        try {
+            if (!sessionStorage.getItem('SIMPEL_TAB_ROLE') && sess && sess.role) {
+                sessionStorage.setItem('SIMPEL_TAB_ROLE', sess.role);
+            }
+        } catch (e) { }
 
         // Proteksi SOC & Mode Perbaikan untuk Pengguna / Mahasiswa (Live Server Verification & Polling)
         if (sess.role !== 'superadmin') {
@@ -572,7 +637,7 @@ function checkUserAuth() {
                         const mJson = await mRes.json();
                         if (mJson && mJson.status === 'success' && mJson.data && mJson.data.active) {
                             localStorage.setItem('SIMPEL_MAINTENANCE_MODE', JSON.stringify(mJson.data));
-                            localStorage.removeItem('SIMPEL_AUTH_SESSION');
+                            localStorage.removeItem('SIMPEL_USER_SESSION');
                             window.location.href = '../index.html?reason=maintenance';
                             return;
                         }
@@ -584,10 +649,13 @@ function checkUserAuth() {
                         const rJson = await rRes.json();
                         if (rJson && rJson.status === 'success' && rJson.data) {
                             const revokeTimestamp = parseInt(rJson.data.timestamp || '0', 10);
+                            const serverNowMs = parseInt(rJson.serverTimeMs || '0', 10) || Date.now();
                             const loginTime = parseInt(sess.loginTimestamp || '0', 10);
-                            if (revokeTimestamp > 0 && loginTime < revokeTimestamp) {
+                            const sessionAgeMs = loginTime > 0 ? Math.max(0, Date.now() - loginTime) : 0;
+                            const revokeAgeMs = revokeTimestamp > 0 ? Math.max(0, serverNowMs - revokeTimestamp) : Infinity;
+                            if (revokeTimestamp > 0 && loginTime > 0 && sessionAgeMs > revokeAgeMs) {
                                 localStorage.setItem('SIMPEL_REVOKE_SESSIONS_BEFORE', revokeTimestamp.toString());
-                                localStorage.removeItem('SIMPEL_AUTH_SESSION');
+                                localStorage.removeItem('SIMPEL_USER_SESSION');
                                 window.location.href = '../index.html?reason=soc_purge';
                                 return;
                             }
@@ -602,6 +670,33 @@ function checkUserAuth() {
                 window.__userSecInterval = setInterval(verifyUserSecurityStatus, 5000);
             }
         }
+        if (!window.location.search.includes('builderPreview=')) {
+            const sendUserHb = async () => {
+                try {
+                    const hbRes = await fetch('../api/auth.php?action=heartbeat', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            sessionId: sess.sessionKey || ('USER-' + (sess.username || 'guest')),
+                            username: sess.username || 'user',
+                            nama: sess.name || sess.username || 'User',
+                            role: sess.role || 'user',
+                            userAgent: navigator.userAgent || 'Browser'
+                        })
+                    });
+                    if (hbRes && hbRes.ok) {
+                        const hbJson = await hbRes.json();
+                        if (hbJson && hbJson.status === 'revoked') {
+                            localStorage.removeItem('SIMPEL_USER_SESSION');
+                            try { sessionStorage.clear(); } catch (e) { }
+                            window.location.href = '../index.html?reason=soc_purge';
+                        }
+                    }
+                } catch (e) { }
+            };
+            sendUserHb();
+            if (!window.__userHbInterval) window.__userHbInterval = setInterval(sendUserHb, 5000);
+        }
         const el = document.getElementById('userBadgeName');
         const displayName = sess.name || sess.username || 'Civitas UINSSC';
         const isMitra = (sess.role === 'mitra');
@@ -610,7 +705,7 @@ function checkUserAuth() {
         // Otomatis bersihkan foto wajah eksternal lama ke avatar dummy tanpa wajah resmi
         if (sess.foto && (String(sess.foto).includes('photo-1539571696357-5a69c17a67c6') || String(sess.foto).includes('avatar_dummy'))) {
             sess.foto = '../assets/img/avatar_dummy.svg';
-            try { localStorage.setItem('SIMPEL_AUTH_SESSION', JSON.stringify(sess)); } catch (e) { }
+            try { sessionStorage.setItem('SIMPEL_TAB_SESSION', JSON.stringify(sess)); } catch (e) { }
         }
 
         // Tampilkan foto profil di navbar jika tersedia (atau Avatar Dummy Tanpa Wajah UINSSC)
@@ -670,7 +765,7 @@ function checkUserAuth() {
 }
 
 function prefillPelaporDataFromSession() {
-    const sessionRaw = localStorage.getItem('SIMPEL_AUTH_SESSION');
+    const sessionRaw = getActiveTabSessionRaw();
     const fieldNamaGroup = document.getElementById('fieldNamaGroup');
     const fieldNimGroup = document.getElementById('fieldNimGroup');
 
@@ -681,6 +776,11 @@ function prefillPelaporDataFromSession() {
     }
     try {
         const sess = JSON.parse(sessionRaw);
+        try {
+            if (!sessionStorage.getItem('SIMPEL_TAB_ROLE') && sess && sess.role) {
+                sessionStorage.setItem('SIMPEL_TAB_ROLE', sess.role);
+            }
+        } catch (e) { }
 
         // Proteksi SOC & Mode Perbaikan untuk Pengguna / Mahasiswa (Live Server Verification & Polling)
         if (sess.role !== 'superadmin') {
@@ -694,7 +794,7 @@ function prefillPelaporDataFromSession() {
                         const mJson = await mRes.json();
                         if (mJson && mJson.status === 'success' && mJson.data && mJson.data.active) {
                             localStorage.setItem('SIMPEL_MAINTENANCE_MODE', JSON.stringify(mJson.data));
-                            localStorage.removeItem('SIMPEL_AUTH_SESSION');
+                            localStorage.removeItem('SIMPEL_USER_SESSION');
                             window.location.href = '../index.html?reason=maintenance';
                             return;
                         }
@@ -706,10 +806,13 @@ function prefillPelaporDataFromSession() {
                         const rJson = await rRes.json();
                         if (rJson && rJson.status === 'success' && rJson.data) {
                             const revokeTimestamp = parseInt(rJson.data.timestamp || '0', 10);
+                            const serverNowMs = parseInt(rJson.serverTimeMs || '0', 10) || Date.now();
                             const loginTime = parseInt(sess.loginTimestamp || '0', 10);
-                            if (revokeTimestamp > 0 && loginTime < revokeTimestamp) {
+                            const sessionAgeMs = loginTime > 0 ? Math.max(0, Date.now() - loginTime) : 0;
+                            const revokeAgeMs = revokeTimestamp > 0 ? Math.max(0, serverNowMs - revokeTimestamp) : Infinity;
+                            if (revokeTimestamp > 0 && loginTime > 0 && sessionAgeMs > revokeAgeMs) {
                                 localStorage.setItem('SIMPEL_REVOKE_SESSIONS_BEFORE', revokeTimestamp.toString());
-                                localStorage.removeItem('SIMPEL_AUTH_SESSION');
+                                localStorage.removeItem('SIMPEL_USER_SESSION');
                                 window.location.href = '../index.html?reason=soc_purge';
                                 return;
                             }
@@ -723,6 +826,33 @@ function prefillPelaporDataFromSession() {
             if (!window.__userSecInterval) {
                 window.__userSecInterval = setInterval(verifyUserSecurityStatus, 5000);
             }
+        }
+        if (!window.location.search.includes('builderPreview=')) {
+            const sendUserHb = async () => {
+                try {
+                    const hbRes = await fetch('../api/auth.php?action=heartbeat', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            sessionId: sess.sessionKey || ('USER-' + (sess.username || 'guest')),
+                            username: sess.username || 'user',
+                            nama: sess.name || sess.username || 'User',
+                            role: sess.role || 'user',
+                            userAgent: navigator.userAgent || 'Browser'
+                        })
+                    });
+                    if (hbRes && hbRes.ok) {
+                        const hbJson = await hbRes.json();
+                        if (hbJson && hbJson.status === 'revoked') {
+                            localStorage.removeItem('SIMPEL_USER_SESSION');
+                            try { sessionStorage.clear(); } catch (e) { }
+                            window.location.href = '../index.html?reason=soc_purge';
+                        }
+                    }
+                } catch (e) { }
+            };
+            sendUserHb();
+            if (!window.__userHbInterval) window.__userHbInterval = setInterval(sendUserHb, 5000);
         }
         const isMitra = (sess.role === 'mitra');
         const namaInput = document.getElementById('namaPelapor');
@@ -887,10 +1017,20 @@ function handleLogout() {
 
 function executeUserLogout() {
     try {
-        localStorage.removeItem('SIMPEL_AUTH_SESSION');
+        const curRaw = getActiveTabSessionRaw();
+        const curSid = curRaw ? (JSON.parse(curRaw).sessionKey || '') : '';
+        if (curSid) {
+            fetch('../api/auth.php?action=remove_session', {
+                method: 'POST',
+                keepalive: true,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ sessionId: curSid })
+            }).catch(() => { });
+        }
+        localStorage.removeItem('SIMPEL_USER_SESSION');
         localStorage.removeItem(ACTIVITY_STORAGE_KEY);
         sessionStorage.clear();
-        fetch('../api/auth.php?action=logout', { method: 'POST' }).catch(() => { });
+        fetch('../api/auth.php?action=logout', { method: 'POST', keepalive: true }).catch(() => { });
     } catch (e) { }
 
     if (typeof Swal !== 'undefined') {
@@ -1334,7 +1474,7 @@ function buildCampusZoneGroup() {
                 color: zone.color || '#c59235',
                 weight: 2,
                 fillColor: '#005a36',
-                fillOpacity: 0.22,
+                fillOpacity: 0.25,
                 interactive: false
             });
             campusZonesGroup.addLayer(poly);
@@ -1361,7 +1501,6 @@ function buildCampusMaskLayer() {
             renderer: safeSvgRenderer,
             color: '#c59235',
             weight: 2.5,
-            dashArray: '5, 5',
             fillColor: '#ffffff',
             fillOpacity: 0.76,
             interactive: false
@@ -1496,7 +1635,6 @@ function handleMapClickForPolygon(lat, lng) {
             drawnPolygonLayer = L.polygon(drawnPoints, {
                 color: '#f59e0b',
                 weight: 3,
-                dashArray: '4, 4',
                 fillColor: '#005a36',
                 fillOpacity: 0.35
             }).addTo(mapPickerInstance);
@@ -3090,7 +3228,7 @@ function updateLastActivityTimestamp() {
 }
 
 function initInactivityMonitor(redirectUrl = '../index.html') {
-    const sessionRaw = localStorage.getItem('SIMPEL_AUTH_SESSION');
+    const sessionRaw = getActiveTabSessionRaw();
     if (!sessionRaw) return;
 
     if (!localStorage.getItem(ACTIVITY_STORAGE_KEY)) {
@@ -3106,7 +3244,7 @@ function initInactivityMonitor(redirectUrl = '../index.html') {
 
     setInterval(() => {
         if (autoLogoutTriggered) return;
-        const currentSession = localStorage.getItem('SIMPEL_AUTH_SESSION');
+        const currentSession = getActiveTabSessionRaw();
         if (!currentSession) return;
 
         const lastActivity = parseInt(localStorage.getItem(ACTIVITY_STORAGE_KEY) || '0', 10);
@@ -3121,7 +3259,7 @@ function initInactivityMonitor(redirectUrl = '../index.html') {
 
 function triggerAutoLogout(redirectUrl = '../index.html') {
     try {
-        localStorage.removeItem('SIMPEL_AUTH_SESSION');
+        localStorage.removeItem('SIMPEL_USER_SESSION');
         localStorage.removeItem(ACTIVITY_STORAGE_KEY);
     } catch (e) { }
 
@@ -3156,15 +3294,27 @@ function triggerAutoLogout(redirectUrl = '../index.html') {
 // PENGELOLAAN KUOTA MAKSIMAL 3 LAPORAN PER AKUN & RIWAYAT PENGGUNA
 // ==========================================================================
 
+function getUserTicketsStorageKey() {
+    const sessionRaw = getActiveTabSessionRaw();
+    let userKey = 'guest';
+    if (sessionRaw) {
+        try {
+            const sess = JSON.parse(sessionRaw);
+            userKey = String(sess.nimNip || sess.username || 'guest').toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+        } catch (e) { }
+    }
+    return 'SIMPEL_MY_TICKETS_' + userKey;
+}
+
 function getUserReportCount() {
     let myTicketIds = [];
     try {
-        myTicketIds = JSON.parse(localStorage.getItem('SIMPEL_MY_TICKETS') || '[]');
+        myTicketIds = JSON.parse(localStorage.getItem(getUserTicketsStorageKey()) || '[]');
     } catch (e) {
         myTicketIds = [];
     }
 
-    const sessionRaw = localStorage.getItem('SIMPEL_AUTH_SESSION');
+    const sessionRaw = getActiveTabSessionRaw();
     let userNim = '';
     if (sessionRaw) {
         try {
@@ -3288,9 +3438,9 @@ async function deleteMyReport(ticketId) {
 
     // 2. Hapus dari tiket lokal perangkat
     try {
-        let myTickets = JSON.parse(localStorage.getItem('SIMPEL_MY_TICKETS') || '[]');
+        let myTickets = JSON.parse(localStorage.getItem(getUserTicketsStorageKey()) || '[]');
         myTickets = myTickets.filter(id => id !== ticketId);
-        localStorage.setItem('SIMPEL_MY_TICKETS', JSON.stringify(myTickets));
+        localStorage.setItem(getUserTicketsStorageKey(), JSON.stringify(myTickets));
     } catch (e) { }
 
     // 3. Tutup modal detail jika sedang dibuka
@@ -3307,10 +3457,10 @@ async function deleteMyReport(ticketId) {
 // Penyimpanan & Badge Riwayat Laporan Pengguna
 function saveMyTicketId(ticketId) {
     try {
-        let myTickets = JSON.parse(localStorage.getItem('SIMPEL_MY_TICKETS') || '[]');
+        let myTickets = JSON.parse(localStorage.getItem(getUserTicketsStorageKey()) || '[]');
         if (!myTickets.includes(ticketId)) {
             myTickets.unshift(ticketId);
-            localStorage.setItem('SIMPEL_MY_TICKETS', JSON.stringify(myTickets));
+            localStorage.setItem(getUserTicketsStorageKey(), JSON.stringify(myTickets));
         }
 
         // Daftarkan tiket baru ke cache status yang sudah dilihat agar tidak memicu pop-up semu
@@ -3338,7 +3488,7 @@ function saveMyTicketId(ticketId) {
  * pada laporan milik pengguna sejak terakhir dilihat.
  */
 function checkUserReportProgressUpdates() {
-    const sessionRaw = localStorage.getItem('SIMPEL_AUTH_SESSION');
+    const sessionRaw = getActiveTabSessionRaw();
     if (!sessionRaw) return;
 
     let sess = null;
@@ -3351,7 +3501,7 @@ function checkUserReportProgressUpdates() {
     const userNim = (sess.nimNip || sess.username || '').toLowerCase();
     let myTicketIds = [];
     try {
-        myTicketIds = JSON.parse(localStorage.getItem('SIMPEL_MY_TICKETS') || '[]');
+        myTicketIds = JSON.parse(localStorage.getItem(getUserTicketsStorageKey()) || '[]');
     } catch (e) {
         myTicketIds = [];
     }
@@ -3527,12 +3677,12 @@ function updateMyReportsBadge() {
 function updateUserKPIs() {
     let myTicketIds = [];
     try {
-        myTicketIds = JSON.parse(localStorage.getItem('SIMPEL_MY_TICKETS') || '[]');
+        myTicketIds = JSON.parse(localStorage.getItem(getUserTicketsStorageKey()) || '[]');
     } catch (e) {
         myTicketIds = [];
     }
 
-    const sessionRaw = localStorage.getItem('SIMPEL_AUTH_SESSION');
+    const sessionRaw = getActiveTabSessionRaw();
     let userNim = '';
     if (sessionRaw) {
         try {
@@ -3575,7 +3725,7 @@ function renderMyReportsHistory(nimFilter = null) {
 
     let myTicketIds = [];
     try {
-        myTicketIds = JSON.parse(localStorage.getItem('SIMPEL_MY_TICKETS') || '[]');
+        myTicketIds = JSON.parse(localStorage.getItem(getUserTicketsStorageKey()) || '[]');
     } catch (e) {
         myTicketIds = [];
     }
@@ -3584,7 +3734,7 @@ function renderMyReportsHistory(nimFilter = null) {
     if (nimFilter) {
         myReports = reportsData.filter(r => r.nimNip.toLowerCase() === nimFilter.toLowerCase());
     } else {
-        const sessionRaw = localStorage.getItem('SIMPEL_AUTH_SESSION');
+        const sessionRaw = getActiveTabSessionRaw();
         let userNim = '';
         if (sessionRaw) {
             try {
@@ -4043,8 +4193,7 @@ function initLacakDamageMap() {
         lacakMaskPolygon = L.polygon([outerCoords, ...holes], {
             renderer: safeSvgRenderer,
             color: '#c59235',
-            weight: 2,
-            dashArray: '5, 5',
+            weight: 2.5,
             fillColor: '#ffffff',
             fillOpacity: 0.76,
             interactive: false
@@ -4061,9 +4210,8 @@ function initLacakDamageMap() {
                 L.polygon(polyCoords, {
                     color: z.color || '#c59235',
                     weight: 2,
-                    dashArray: '4, 4',
                     fillColor: '#005a36',
-                    fillOpacity: 0.18
+                    fillOpacity: 0.25
                 }).addTo(lacakDamageMapInstance).bindTooltip(z.name, { sticky: true, className: 'zone-tooltip' });
             }
         });

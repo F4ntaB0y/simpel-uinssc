@@ -9,7 +9,7 @@
 
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+header('Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
 
 $requestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -68,6 +68,24 @@ if ($method === 'GET') {
     exit;
 }
 
+// DELETE: Hapus Zona Berdasarkan ID atau key_code
+if ($method === 'DELETE') {
+    $delId = isset($_GET['id']) ? trim($_GET['id']) : '';
+    if (!empty($delId)) {
+        try {
+            $pdo->prepare("DELETE FROM campus_zones WHERE id = :id OR key_code = :kc")->execute([':id' => $delId, ':kc' => $delId]);
+            echo json_encode(['status' => 'success', 'message' => 'Zona berhasil dihapus.']);
+        } catch (Exception $e) {
+            http_response_code(500);
+            echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
+        }
+    } else {
+        http_response_code(400);
+        echo json_encode(['status' => 'error', 'message' => 'Parameter ID wajib diisi.']);
+    }
+    exit;
+}
+
 // POST: Simpan / Perbarui Seluruh Daftar Zona Geofencing
 if ($method === 'POST') {
     $rawInput = file_get_contents('php://input');
@@ -98,15 +116,17 @@ if ($method === 'POST') {
                 updated_at = NOW()");
 
         foreach ($inputData as $index => $z) {
-            $id = !empty($z['id']) ? $z['id'] : 'ZONE-' . str_pad($index + 1, 2, '0', STR_PAD_LEFT);
-            $keyCode = !empty($z['key']) ? $z['key'] : (!empty($z['key_code']) ? $z['key_code'] : 'zone_' . ($index + 1));
+            $id = !empty($z['dbId']) ? $z['dbId'] : (!empty($z['id']) ? $z['id'] : 'ZONE-' . str_pad($index + 1, 2, '0', STR_PAD_LEFT));
+            $keyCode = !empty($z['key']) ? $z['key'] : (!empty($z['key_code']) ? $z['key_code'] : (!empty($z['id']) ? $z['id'] : 'zone_' . ($index + 1)));
             $name = !empty($z['name']) ? $z['name'] : 'Kawasan Kampus';
             $shortName = !empty($z['short']) ? $z['short'] : (!empty($z['short_name']) ? $z['short_name'] : $name);
             $color = !empty($z['color']) ? $z['color'] : '#10b981';
             $icon = !empty($z['icon']) ? $z['icon'] : 'fa-building-columns';
             $desc = !empty($z['desc']) ? $z['desc'] : (!empty($z['desc_info']) ? $z['desc_info'] : '');
             
-            $coords = isset($z['coordinates']) ? $z['coordinates'] : (isset($z['polygon_coordinates']) ? $z['polygon_coordinates'] : []);
+            $coords = (isset($z['polygon']) && is_array($z['polygon']) && count($z['polygon']) >= 3)
+                ? $z['polygon']
+                : (isset($z['coordinates']) ? $z['coordinates'] : (isset($z['polygon_coordinates']) ? $z['polygon_coordinates'] : []));
             $coordsJson = is_string($coords) ? $coords : json_encode($coords);
 
             $status = !empty($z['status']) ? $z['status'] : 'Aktif';

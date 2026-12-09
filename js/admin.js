@@ -351,14 +351,16 @@ function normalizeCampusZones(zones) {
         if (!poly && typeof z.polygon_coordinates === 'string') {
             try { poly = JSON.parse(z.polygon_coordinates); } catch (e) { }
         }
-        if (!Array.isArray(poly) || poly.length <= 4) {
+        if (!Array.isArray(poly) || poly.length < 3) {
             const fallback = DEFAULT_CAMPUS_ZONES.find(d => d.id === z.id || d.id === z.key_code || d.id === z.key);
             poly = fallback ? fallback.polygon : (DEFAULT_CAMPUS_ZONES[idx % DEFAULT_CAMPUS_ZONES.length]?.polygon || DEFAULT_CAMPUS_ZONES[0].polygon);
         }
         const zoneId = z.key_code || z.key || z.id || ('zone_' + (idx + 1));
+        const dbId = z.dbId || (String(z.id || '').startsWith('ZONE-') ? z.id : undefined);
         return {
             ...z,
             id: zoneId,
+            dbId: dbId,
             key: zoneId,
             key_code: zoneId,
             polygon: poly,
@@ -387,16 +389,24 @@ function loadCampusZones() {
 }
 
 function saveCampusZones(zones) {
-    localStorage.setItem(STORAGE_ZONES_KEY, JSON.stringify(zones));
+    const syncedZones = (zones || []).map(z => {
+        const poly = z.polygon || z.coordinates || [];
+        return {
+            ...z,
+            polygon: poly,
+            coordinates: poly
+        };
+    });
+    localStorage.setItem(STORAGE_ZONES_KEY, JSON.stringify(syncedZones));
     try {
         fetch('../api/zones.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(zones)
+            body: JSON.stringify(syncedZones)
         }).catch(() => fetch('../api/index.php?resource=zones', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(zones)
+            body: JSON.stringify(syncedZones)
         }));
     } catch (e) { }
 }
@@ -585,7 +595,7 @@ function updateLastActivityTimestamp() {
 }
 
 function initInactivityMonitor(redirectUrl = '../index.html') {
-    const sessionRaw = localStorage.getItem('SIMPEL_AUTH_SESSION');
+    const sessionRaw = getActiveTabSessionRaw();
     if (!sessionRaw) return;
 
     if (!localStorage.getItem(ACTIVITY_STORAGE_KEY)) {
@@ -601,7 +611,7 @@ function initInactivityMonitor(redirectUrl = '../index.html') {
 
     setInterval(() => {
         if (autoLogoutTriggered) return;
-        const currentSession = localStorage.getItem('SIMPEL_AUTH_SESSION');
+        const currentSession = getActiveTabSessionRaw();
         if (!currentSession) return;
 
         const lastActivity = parseInt(localStorage.getItem(ACTIVITY_STORAGE_KEY) || '0', 10);
@@ -616,7 +626,7 @@ function initInactivityMonitor(redirectUrl = '../index.html') {
 
 function triggerAutoLogout(redirectUrl = '../index.html') {
     try {
-        localStorage.removeItem('SIMPEL_AUTH_SESSION');
+        localStorage.removeItem('SIMPEL_ADMIN_SESSION');
         localStorage.removeItem(ACTIVITY_STORAGE_KEY);
     } catch (e) { }
 
@@ -681,8 +691,32 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 800);
 });
 
+function getActiveTabSessionRaw() {
+    try {
+        const tabRaw = sessionStorage.getItem('SIMPEL_TAB_SESSION');
+        if (tabRaw) {
+            const parsedTab = JSON.parse(tabRaw);
+            if (parsedTab && (parsedTab.role === 'admin' || parsedTab.role === 'superadmin')) {
+                return tabRaw;
+            }
+        }
+        const adminRaw = window.localStorage.getItem('SIMPEL_ADMIN_SESSION');
+        if (adminRaw) {
+            return adminRaw;
+        }
+        const legacyRaw = window.localStorage.getItem('SIMPEL_AUTH_SESSION');
+        if (legacyRaw) {
+            const parsedLegacy = JSON.parse(legacyRaw);
+            if (parsedLegacy && (parsedLegacy.role === 'admin' || parsedLegacy.role === 'superadmin')) {
+                return legacyRaw;
+            }
+        }
+    } catch (e) { }
+    return window.localStorage.getItem('SIMPEL_ADMIN_SESSION');
+}
+
 function checkAdminAuth() {
-    const sessionRaw = localStorage.getItem('SIMPEL_AUTH_SESSION');
+    const sessionRaw = getActiveTabSessionRaw();
     if (!sessionRaw) {
         window.location.href = '../index.html';
         return;
@@ -715,7 +749,7 @@ function checkAdminAuth() {
                         const mJson = await mRes.json();
                         if (mJson && mJson.status === 'success' && mJson.data && mJson.data.active) {
                             localStorage.setItem('SIMPEL_MAINTENANCE_MODE', JSON.stringify(mJson.data));
-                            localStorage.removeItem('SIMPEL_AUTH_SESSION');
+                            localStorage.removeItem('SIMPEL_ADMIN_SESSION');
                             window.location.href = '../index.html?reason=maintenance';
                             return;
                         }
@@ -727,10 +761,13 @@ function checkAdminAuth() {
                         const rJson = await rRes.json();
                         if (rJson && rJson.status === 'success' && rJson.data) {
                             const revokeTimestamp = parseInt(rJson.data.timestamp || '0', 10);
+                            const serverNowMs = parseInt(rJson.serverTimeMs || '0', 10) || Date.now();
                             const loginTime = parseInt(sess.loginTimestamp || '0', 10);
-                            if (revokeTimestamp > 0 && loginTime < revokeTimestamp) {
+                            const sessionAgeMs = loginTime > 0 ? Math.max(0, Date.now() - loginTime) : 0;
+                            const revokeAgeMs = revokeTimestamp > 0 ? Math.max(0, serverNowMs - revokeTimestamp) : Infinity;
+                            if (revokeTimestamp > 0 && loginTime > 0 && sessionAgeMs > revokeAgeMs) {
                                 localStorage.setItem('SIMPEL_REVOKE_SESSIONS_BEFORE', revokeTimestamp.toString());
-                                localStorage.removeItem('SIMPEL_AUTH_SESSION');
+                                localStorage.removeItem('SIMPEL_ADMIN_SESSION');
                                 window.location.href = '../index.html?reason=soc_purge';
                                 return;
                             }
@@ -744,6 +781,34 @@ function checkAdminAuth() {
             if (!window.__adminSecInterval) {
                 window.__adminSecInterval = setInterval(verifyAdminSecurityStatus, 5000);
             }
+        }
+
+        if (!window.location.search.includes('builderPreview=')) {
+            const sendAdminHb = async () => {
+                try {
+                    const hbRes = await fetch('../api/auth.php?action=heartbeat', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            sessionId: sess.sessionKey || ('ADMIN-' + (sess.username || 'admin')),
+                            username: sess.username || 'admin',
+                            nama: sess.name || sess.username || 'Admin',
+                            role: sess.role || 'admin',
+                            userAgent: navigator.userAgent || 'Browser'
+                        })
+                    });
+                    if (hbRes && hbRes.ok) {
+                        const hbJson = await hbRes.json();
+                        if (hbJson && hbJson.status === 'revoked') {
+                            localStorage.removeItem('SIMPEL_ADMIN_SESSION');
+                            try { sessionStorage.clear(); } catch (e) { }
+                            window.location.href = '../index.html?reason=soc_purge';
+                        }
+                    }
+                } catch (e) { }
+            };
+            sendAdminHb();
+            if (!window.__adminHbInterval) window.__adminHbInterval = setInterval(sendAdminHb, 5000);
         }
 
         const badgeDisplay = document.getElementById('adminBadgeDisplay');
@@ -959,10 +1024,20 @@ function handleLogout() {
 
 function executeAdminLogout() {
     try {
-        localStorage.removeItem('SIMPEL_AUTH_SESSION');
+        const curRaw = getActiveTabSessionRaw();
+        const curSid = curRaw ? (JSON.parse(curRaw).sessionKey || '') : '';
+        if (curSid) {
+            fetch('../api/auth.php?action=remove_session', {
+                method: 'POST',
+                keepalive: true,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ sessionId: curSid })
+            }).catch(() => {});
+        }
+        localStorage.removeItem('SIMPEL_ADMIN_SESSION');
         localStorage.removeItem(ACTIVITY_STORAGE_KEY);
         sessionStorage.clear();
-        fetch('../api/auth.php?action=logout', { method: 'POST' }).catch(() => {});
+        fetch('../api/auth.php?action=logout', { method: 'POST', keepalive: true }).catch(() => {});
     } catch (e) { }
 
     if (typeof Swal !== 'undefined') {
@@ -1101,7 +1176,7 @@ function getAdminPermittedZones() {
     if (currentAdminRole === 'superadmin') {
         return null; // Super Admin bebas akses semua kawasan kampus
     }
-    const sessionRaw = localStorage.getItem('SIMPEL_AUTH_SESSION');
+    const sessionRaw = getActiveTabSessionRaw();
     if (!sessionRaw) return null;
     try {
         const sess = JSON.parse(sessionRaw);
@@ -2134,7 +2209,6 @@ function openAdminModal(id) {
                 L.polygon([outerWorld, ...campusHoles], {
                     color: '#c59235',
                     weight: 2.5,
-                    dashArray: '5, 5',
                     fillColor: '#ffffff',
                     fillOpacity: 0.76,
                     interactive: false
@@ -2583,7 +2657,6 @@ function initAdminOverviewMap() {
             renderer: safeSvgRenderer,
             color: '#c59235',
             weight: 2.5,
-            dashArray: '5, 5',
             fillColor: '#ffffff',
             fillOpacity: 0.76,
             interactive: false
@@ -2663,7 +2736,6 @@ function reloadAdminOverviewMapZones() {
                 renderer: safeSvgRenderer,
                 color: '#c59235',
                 weight: 2.5,
-                dashArray: '5, 5',
                 fillColor: '#ffffff',
                 fillOpacity: 0.76,
                 interactive: false
@@ -4499,6 +4571,7 @@ async function deleteCampusZone(zoneId) {
 
     CAMPUS_ZONES = CAMPUS_ZONES.filter(z => z.id !== zoneId);
     saveCampusZones(CAMPUS_ZONES);
+    fetch('../api/zones.php?id=' + encodeURIComponent(zoneId), { method: 'DELETE' }).catch(() => { });
     delete CAMPUS_ZONE_METAS[zoneId];
 
     geofenceEditableZones = JSON.parse(JSON.stringify(CAMPUS_ZONES));
@@ -4638,7 +4711,6 @@ function loadGeofenceZoneToEditor(zoneId) {
             if (z.id !== zoneId && z.polygon.length > 2) {
                 const bgPoly = L.polygon(z.polygon, {
                     color: '#94a3b8',
-                    dashArray: '4, 4',
                     weight: 1.5,
                     fillColor: '#64748b',
                     fillOpacity: 0.12,
@@ -4669,8 +4741,7 @@ function loadGeofenceZoneToEditor(zoneId) {
     } else if (currentZone.polygon.length > 0) {
         geofenceActivePolygonLayer = L.polyline(currentZone.polygon, {
             color: '#facc15',
-            weight: 3,
-            dashArray: '5, 5'
+            weight: 3
         }).addTo(geofenceEditorMapInstance);
         geofenceEditorMapInstance.setView(currentZone.polygon[0], 17);
     } else {
@@ -5865,7 +5936,6 @@ function refreshGisSurveillanceZones() {
                 weight: 2,
                 fillColor: '#005a36',
                 fillOpacity: 0.22,
-                dashArray: '4, 4',
                 interactive: false
             });
             gisSurveillanceZoneGroup.addLayer(poly);
@@ -5889,7 +5959,6 @@ function initGisSurveillanceMap() {
                         weight: 2,
                         fillColor: '#005a36',
                         fillOpacity: 0.22,
-                        dashArray: '4, 4',
                         interactive: false
                     });
                     gisSurveillanceZoneGroup.addLayer(poly);
@@ -5932,7 +6001,6 @@ function initGisSurveillanceMap() {
                 renderer: safeSvgRenderer,
                 color: '#c59235',
                 weight: 2.5,
-                dashArray: '5, 5',
                 fillColor: '#ffffff',
                 fillOpacity: 0.76,
                 interactive: false
@@ -6421,7 +6489,7 @@ function getAuditLogs() {
 
 function logAudit(category, action, details, level = 'info') {
     const logs = getAuditLogs();
-    const sessRaw = localStorage.getItem('SIMPEL_AUTH_SESSION');
+    const sessRaw = getActiveTabSessionRaw();
     let username = 'system';
     let role = currentAdminRole || 'admin';
 
@@ -6434,10 +6502,12 @@ function logAudit(category, action, details, level = 'info') {
     }
 
     const now = new Date();
+    const pad2 = n => String(n).padStart(2, '0');
+    const localWibTime = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())} ${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())} WIB`;
     const entry = {
         id: 'LOG-' + Date.now().toString().slice(-4),
         timestamp: now.toISOString(),
-        timeFormatted: now.toISOString().replace('T', ' ').substring(0, 19),
+        timeFormatted: localWibTime,
         username,
         role,
         category,
@@ -6521,12 +6591,22 @@ function renderAuditLogTable() {
         }
 
         let roleBadge = `<span class="badge-role-${l.role}">${l.role === 'superadmin' ? 'Super Admin' : 'Admin'}</span>`;
+        let displayTime = l.timeFormatted || l.timestamp || '-';
+        if (l.timestamp && !String(displayTime).includes('WIB')) {
+            try {
+                const d = new Date(l.timestamp);
+                if (!isNaN(d.getTime())) {
+                    const p2 = n => String(n).padStart(2, '0');
+                    displayTime = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())} WIB`;
+                }
+            } catch (e) { }
+        }
 
         return `
             <tr>
                 <td style="text-align:center; font-weight:700; color:var(--text-muted); font-size:12px;">${idx + 1}</td>
                 <td style="font-family:monospace; color:var(--text-muted); font-size:11px; white-space:nowrap;">
-                    ${escapeHtml(l.timeFormatted || l.timestamp)}
+                    ${escapeHtml(displayTime)}
                 </td>
                 <td><strong>${escapeHtml(l.username)}</strong></td>
                 <td>${roleBadge}</td>
@@ -7021,74 +7101,116 @@ function renderSocSecurityView() {
         }
     }
 
-    // Render Simulated Active Sessions
+    // Render Real Live Active Sessions dari Server MySQL (Lintas Perangkat/HP)
     const tbody = document.getElementById('socActiveSessionsBody');
     if (!tbody) return;
 
-    const currentSessRaw = localStorage.getItem('SIMPEL_AUTH_SESSION');
+    const currentSessRaw = getActiveTabSessionRaw();
     let currentUsername = 'superadmin';
+    let currentSessionKey = '';
     try {
-        if (currentSessRaw) currentUsername = JSON.parse(currentSessRaw).username || 'superadmin';
+        if (currentSessRaw) {
+            const parsedS = JSON.parse(currentSessRaw);
+            currentUsername = parsedS.username || 'superadmin';
+            currentSessionKey = parsedS.sessionKey || '';
+        }
     } catch (e) { }
 
-    const mockSessions = [
-        {
-            username: currentUsername,
-            role: 'superadmin',
-            ip: '192.168.1.104',
-            client: 'Chrome 124 / Windows 11 (Aktif Saat Ini)',
-            loginTime: 'Baru saja',
-            isSelf: true
-        },
-        {
-            username: 'admin_fauzi',
-            role: 'admin',
-            ip: '192.168.10.15',
-            client: 'Firefox 122 / Windows 10',
-            loginTime: '24 Menit yang lalu',
-            isSelf: false
-        },
-        {
-            username: 'mhs_nurul21',
-            role: 'user',
-            ip: '10.20.14.88',
-            client: 'Safari Mobile / iOS 17',
-            loginTime: '1 Jam yang lalu',
-            isSelf: false
+    const renderSessionRows = (sessionsList) => {
+        if (!sessionsList || sessionsList.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:18px; color:var(--text-muted);">Belum ada sesi aktif terdeteksi.</td></tr>';
+            return;
         }
-    ];
+        tbody.innerHTML = sessionsList.map((s, idx) => {
+            const r = s.role || 'user';
+            const roleBadge = `<span class="badge-role-${r}">${r === 'superadmin' ? 'Super Admin' : (r === 'admin' ? 'Admin' : 'Mahasiswa/User')}</span>`;
+            const isSelf = (currentSessionKey && s.session_id === currentSessionKey) || (!s.session_id && s.username === currentUsername);
+            const actionBtn = isSelf
+                ? `<span style="font-size:11px; color:#22c55e; font-weight:700;"><i class="fa-solid fa-check"></i> Sesi Anda</span>`
+                : `<button type="button" class="btn btn-secondary" onclick="forceLogoutSession('${escapeHtml(s.username)}', '${escapeHtml(s.session_id || '')}')" style="font-size:11px; padding:3px 8px; color:#ef4444; border-color:rgba(239,68,68,0.3);"><i class="fa-solid fa-power-off"></i> Putuskan Sesi</button>`;
+            const uaShort = String(s.user_agent || s.client || 'Browser').slice(0, 48);
+            const timeLabel = s.last_seen || s.login_at || s.loginTime || 'Baru saja';
 
-    tbody.innerHTML = mockSessions.map((s, idx) => {
-        let roleBadge = `<span class="badge-role-${s.role}">${s.role === 'superadmin' ? 'Super Admin' : (s.role === 'admin' ? 'Admin' : 'Mahasiswa/User')}</span>`;
-        let actionBtn = s.isSelf
-            ? `<span style="font-size:11px; color:#22c55e; font-weight:700;"><i class="fa-solid fa-check"></i> Sesi Anda</span>`
-            : `<button type="button" class="btn btn-secondary" onclick="forceLogoutSession('${escapeHtml(s.username)}')" style="font-size:11px; padding:3px 8px; color:#ef4444; border-color:rgba(239,68,68,0.3);"><i class="fa-solid fa-power-off"></i> Putuskan Sesi</button>`;
+            return `
+                <tr>
+                    <td style="text-align:center; font-weight:700; color:var(--text-muted); font-size:12px;">${idx + 1}</td>
+                    <td><strong>${escapeHtml(s.username)}</strong>${s.nama ? `<div style="font-size:11px; color:var(--text-muted);">${escapeHtml(s.nama)}</div>` : ''}</td>
+                    <td>${roleBadge}</td>
+                    <td style="font-family:monospace; font-size:11.5px; color:var(--text-muted);">${escapeHtml(s.ip_address || s.ip || '-')}</td>
+                    <td style="font-size:12px;" title="${escapeHtml(s.user_agent || s.client || '')}">${escapeHtml(uaShort)}</td>
+                    <td style="font-size:12px; color:var(--text-muted); white-space:nowrap;">${escapeHtml(timeLabel)}</td>
+                    <td><span style="color:#22c55e; background:rgba(34,197,94,0.12); padding:2px 8px; border-radius:10px; font-weight:800; font-size:10px; white-space:nowrap;"><i class="fa-solid fa-circle"></i> AKTIF</span></td>
+                    <td>${actionBtn}</td>
+                </tr>
+            `;
+        }).join('');
+    };
 
-        return `
-            <tr>
-                <td style="text-align:center; font-weight:700; color:var(--text-muted); font-size:12px;">${idx + 1}</td>
-                <td><strong>${escapeHtml(s.username)}</strong></td>
-                <td>${roleBadge}</td>
-                <td style="font-family:monospace; font-size:11.5px; color:var(--text-muted);">${escapeHtml(s.ip)}</td>
-                <td style="font-size:12px;">${escapeHtml(s.client)}</td>
-                <td style="font-size:12px; color:var(--text-muted);">${escapeHtml(s.loginTime)}</td>
-                <td><span style="color:#22c55e; background:rgba(34,197,94,0.12); padding:2px 8px; border-radius:10px; font-weight:800; font-size:10px;"><i class="fa-solid fa-circle"></i> TERVERIFIKASI</span></td>
-                <td>${actionBtn}</td>
-            </tr>
-        `;
-    }).join('');
+    // Tampilkan sesi lokal saat ini dulu sembari mengambil daftar lengkap lintas perangkat dari server
+    renderSessionRows([{
+        session_id: currentSessionKey,
+        username: currentUsername,
+        role: currentAdminRole || 'superadmin',
+        ip_address: 'Perangkat Ini',
+        user_agent: navigator.userAgent || 'Browser',
+        last_seen: 'Memuat daftar server...'
+    }]);
+
+    fetch('../api/auth.php?action=sessions&_t=' + Date.now())
+        .then(r => r.ok ? r.json() : null)
+        .then(json => {
+            if (json && json.status === 'success' && Array.isArray(json.data)) {
+                renderSessionRows(json.data);
+            }
+        })
+        .catch(() => { });
 }
 
-function forceLogoutSession(username) {
+function forceLogoutSession(username, sessionId = '') {
     if (currentAdminRole !== 'superadmin') {
         warnSuperAdminOnly('memutuskan sesi pengguna');
         return;
     }
 
-    if (confirm(`[SUPER ADMIN] Apakah Anda yakin ingin memutuskan paksa sesi login pengguna '${username}'? Akun tersebut akan ter-logout otomatis.`)) {
+    const doRevoke = () => {
+        if (sessionId) {
+            fetch('../api/auth.php?action=remove_session', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ sessionId })
+            }).catch(() => { });
+        }
         logAudit('security', 'Force Logout Sesi', `Super Admin memutus paksa sesi autentikasi akun ${username}`, 'warning');
-        showToast(`Sesi akun '${username}' berhasil diputus paksa (Force Logout)!`, 'success');
-        renderSocSecurityView();
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                icon: 'success',
+                title: 'Sesi Diputus',
+                html: `Akun <strong>${escapeHtml(username)}</strong> telah diputus paksa dan akan otomatis keluar dalam beberapa detik.`,
+                timer: 2200,
+                showConfirmButton: false
+            });
+        } else {
+            showToast(`Sesi akun '${username}' berhasil diputus paksa (Force Logout)!`, 'success');
+        }
+        setTimeout(() => renderSocSecurityView(), 350);
+    };
+
+    if (typeof Swal !== 'undefined') {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Putuskan Sesi Pengguna?',
+            html: `<div style="font-size:13.5px; line-height:1.6;">Akun <strong style="color:var(--gold);">${escapeHtml(username)}</strong> akan segera diputus paksa dan dikeluarkan otomatis dari sistem.</div>`,
+            showCancelButton: true,
+            confirmButtonColor: '#ef4444',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: '<i class="fa-solid fa-power-off"></i> Ya, Putuskan Sesi',
+            cancelButtonText: 'Batal',
+            reverseButtons: true
+        }).then((res) => {
+            if (res.isConfirmed) doRevoke();
+        });
+    } else if (confirm(`Putuskan paksa sesi login pengguna '${username}'?`)) {
+        doRevoke();
     }
 }
 
@@ -7131,7 +7253,13 @@ function executePurgeAllSessions() {
     const purgeTime = Date.now();
     localStorage.setItem('SIMPEL_REVOKE_SESSIONS_BEFORE', purgeTime.toString());
 
-    // Sinkronisasi ke backend server jika aktif
+    let keepSid = '';
+    try {
+        const curRaw = getActiveTabSessionRaw();
+        if (curRaw) keepSid = JSON.parse(curRaw).sessionKey || '';
+    } catch (e) { }
+
+    // Sinkronisasi ke backend server & bersihkan seluruh sesi non-superadmin dari active_sessions
     fetch('../api/settings.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -7140,6 +7268,12 @@ function executePurgeAllSessions() {
             data: { timestamp: purgeTime, purgedBy: 'superadmin', reason: 'SOC Emergency Force Logout All' }
         })
     }).catch(() => { });
+
+    fetch('../api/auth.php?action=purge_all_sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ keepSessionId: keepSid })
+    }).then(() => renderSocSecurityView()).catch(() => renderSocSecurityView());
 
     if (typeof recordAuditLog === 'function') {
         recordAuditLog('security', 'Emergency Force Logout All', 'Super Admin memutuskan seluruh sesi aktif User dan Admin melalui SOC War Room', 'danger');
@@ -7479,22 +7613,22 @@ function renderCategoryTable(itemsToRender = categoriesData) {
                 <td style="font-size:12px; color:var(--text-muted); max-width:260px; line-height:1.45;">
                     ${renderTruncatedText(cat.deskripsi, 48, `cat_desc_${cat.id}`)}
                 </td>
-                <td style="text-align:center;">
-                    <span style="background:rgba(0,90,54,0.1); color:var(--primary); font-weight:700; padding:4px 10px; border-radius:6px; font-size:11px; border:1px solid rgba(0,90,54,0.2); display:inline-flex; align-items:center; gap:4px;">
+                <td style="text-align:center; white-space:nowrap; word-break:normal;">
+                    <span style="background:rgba(0,90,54,0.1); color:var(--primary); font-weight:700; padding:4px 10px; border-radius:6px; font-size:11px; border:1px solid rgba(0,90,54,0.2); display:inline-flex; align-items:center; gap:4px; white-space:nowrap;">
                         <i class="fa-solid fa-clock"></i> ${cat.sla || 24} Jam
                     </span>
                 </td>
-                <td style="text-align:center;">
-                    <span style="color:${urgensiColor}; font-weight:700; font-size:11px; background:${urgensiColor}18; padding:3px 10px; border-radius:6px; border:1px solid ${urgensiColor}40; display:inline-block;">
+                <td style="text-align:center; white-space:nowrap; word-break:normal;">
+                    <span style="color:${urgensiColor}; font-weight:700; font-size:11px; background:${urgensiColor}18; padding:3px 10px; border-radius:6px; border:1px solid ${urgensiColor}40; display:inline-block; white-space:nowrap; word-break:normal;">
                         ${escapeHtml(cat.urgensi || 'Standar')}
                     </span>
                 </td>
-                <td style="text-align:center;">
-                    <span style="font-weight:800; font-size:12px; color:${catReportCount > 0 ? 'var(--gold)' : 'var(--text-muted)'}; background:rgba(255,255,255,0.04); padding:3px 8px; border-radius:6px; border:1px solid var(--border-color);">
+                <td style="text-align:center; white-space:nowrap; word-break:normal;">
+                    <span style="font-weight:800; font-size:12px; color:${catReportCount > 0 ? 'var(--gold)' : 'var(--text-muted)'}; background:rgba(255,255,255,0.04); padding:3px 8px; border-radius:6px; border:1px solid var(--border-color); display:inline-block; white-space:nowrap;">
                         ${catReportCount} Tiket
                     </span>
                 </td>
-                <td style="text-align:center;">${badgeStatus}</td>
+                <td style="text-align:center; white-space:nowrap; word-break:normal;">${badgeStatus}</td>
                 <td style="text-align:center; white-space:nowrap;">
                     <button type="button" class="btn-staff-pill btn-staff-edit" onclick="openCategoryModal('${cat.id}')" title="Edit Kategori (${escapeHtml(cat.nama)})">
                         <i class="fa-solid fa-pen-to-square"></i> Edit
@@ -7869,12 +8003,292 @@ function renderPageBuilderView() {
     const cfg = getBuilderCfg();
 
     if (currentBuilderPageKey === 'login') {
-        ws.innerHTML = buildLoginStudioHtml(cfg.login);
+        ws.innerHTML = buildLoginStudioHtml(cfg.login) + buildGlobalStyleStudioHtml(cfg.style);
     } else if (currentBuilderPageKey === 'user') {
-        ws.innerHTML = buildUserStudioHtml(cfg.user);
+        ws.innerHTML = buildUserStudioHtml(cfg.user) + buildGlobalStyleStudioHtml(cfg.style);
     } else {
-        ws.innerHTML = buildAdminStudioHtml(cfg.admin);
+        ws.innerHTML = buildAdminStudioHtml(cfg.admin) + buildGlobalStyleStudioHtml(cfg.style);
     }
+
+    initBuilderDragAndDrop();
+    renderBuilderLivePreview();
+}
+
+/* --------------------------------------------------------------------------
+   LIVE PREVIEW, WIREFRAME & GLOBAL STYLE FLEXIBILITY
+   -------------------------------------------------------------------------- */
+let builderPreviewMode = 'wireframe'; // 'wireframe' | 'iframe'
+let builderPreviewViewport = 'desktop'; // 'desktop' | 'tablet' | 'mobile'
+let builderPreviewCollapsed = false;
+
+function setBuilderPreviewMode(mode) {
+    builderPreviewMode = mode === 'iframe' ? 'iframe' : 'wireframe';
+    const btnWf = document.getElementById('btnPreviewModeWireframe');
+    const btnLive = document.getElementById('btnPreviewModeLive');
+    const wfStage = document.getElementById('builderWireframeStage');
+    const ifStage = document.getElementById('builderIframeStage');
+    if (btnWf) btnWf.classList.toggle('active', builderPreviewMode === 'wireframe');
+    if (btnLive) btnLive.classList.toggle('active', builderPreviewMode === 'iframe');
+    if (wfStage) wfStage.classList.toggle('hidden', builderPreviewMode !== 'wireframe');
+    if (ifStage) ifStage.classList.toggle('hidden', builderPreviewMode !== 'iframe');
+    renderBuilderLivePreview(builderPreviewMode === 'iframe');
+}
+
+function setBuilderPreviewViewport(vp) {
+    builderPreviewViewport = (vp === 'tablet' || vp === 'mobile') ? vp : 'desktop';
+    ['desktop', 'tablet', 'mobile'].forEach(k => {
+        const b = document.getElementById('btnPreviewVp' + k.charAt(0).toUpperCase() + k.slice(1));
+        if (b) b.classList.toggle('active', k === builderPreviewViewport);
+    });
+    ['builderWireframeStage', 'builderIframeStage'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('vp-desktop', 'vp-tablet', 'vp-mobile');
+        el.classList.add('vp-' + builderPreviewViewport);
+    });
+}
+
+function toggleBuilderPreviewCollapse() {
+    builderPreviewCollapsed = !builderPreviewCollapsed;
+    const body = document.getElementById('builderPreviewBody');
+    const btn = document.getElementById('btnTogglePreviewCollapse');
+    if (body) body.classList.toggle('hidden', builderPreviewCollapsed);
+    if (btn) btn.innerHTML = builderPreviewCollapsed ? '<i class="fa-solid fa-chevron-down"></i>' : '<i class="fa-solid fa-chevron-up"></i>';
+}
+
+function refreshBuilderLivePreview(forceIframe = false) {
+    renderBuilderLivePreview(forceIframe);
+    showToast('Pratinjau tata letak diperbarui!', 'info');
+}
+
+function renderBuilderLivePreview(forceIframeReload = false) {
+    const cfg = getBuilderCfg();
+    const wfStage = document.getElementById('builderWireframeStage');
+    const iframeEl = document.getElementById('builderLiveIframe');
+
+    if (wfStage) {
+        const st = cfg.style || {};
+        const styleInfo = `Kontainer: ${escapeHtml(st.containerMaxWidth || '1400px')} &bull; Jarak: ${escapeHtml(st.sectionGap || '24px')} &bull; Sudut: ${escapeHtml(st.cardRadius || '18px')} &bull; Navbar: ${st.navbarSticky === false ? 'Scroll' : 'Sticky'}`;
+
+        if (currentBuilderPageKey === 'login') {
+            const l = cfg.login;
+            const blocksHtml = (l.heroOrder || []).map(id => {
+                const b = l.blocks[id] || (l.customBlocks || []).find(c => c.id === id);
+                if (!b) return '';
+                const on = b.enabled !== false;
+                return `<div class="wf-block ${on ? '' : 'wf-off'}"><span>${escapeHtml(b.label || b.title || id)}</span><span>${on ? 'ON' : 'OFF'}</span></div>`;
+            }).join('');
+            const formCol = `<div class="wf-col-stack"><div class="wf-block wf-gold" style="min-height:110px; align-items:flex-start;"><span><i class="fa-solid fa-lock"></i> Kartu Formulir Login</span><span>${escapeHtml(l.layout || 'split-right')}</span></div></div>`;
+            const heroCol = `<div class="wf-col-stack">${blocksHtml}</div>`;
+            const bodyGrid = l.layout === 'centered'
+                ? `<div class="wf-col-stack">${formCol}${heroCol}</div>`
+                : (l.layout === 'split-left' ? `<div class="wf-grid-2">${formCol}${heroCol}</div>` : `<div class="wf-grid-2">${heroCol}${formCol}</div>`);
+
+            wfStage.innerHTML = `
+                <div class="wf-shell">
+                    ${l.showTopBar !== false ? '<div class="wf-topbar">Bar Kontak Atas (Email &bull; Telepon &bull; Jam Layanan)</div>' : ''}
+                    <div class="wf-navbar"><span>SIMPEL UINSSC &mdash; Gerbang Login</span><span style="font-size:10px; opacity:0.85;">${styleInfo}</span></div>
+                    ${bodyGrid}
+                </div>
+            `;
+        } else if (currentBuilderPageKey === 'user') {
+            const u = cfg.user;
+            const pageBlocks = (u.pageOrder || []).map(pid => {
+                if (pid === 'user_banner') {
+                    const b = u.blocks.user_banner || {};
+                    const on = b.enabled !== false;
+                    return `<div class="wf-block wf-gold ${on ? '' : 'wf-off'}"><span><i class="fa-solid fa-image"></i> Hero Banner Portal Pelapor</span><span>${on ? 'ON' : 'OFF'}</span></div>`;
+                }
+                if (pid === 'user_workspace') {
+                    const tabs = (u.tabOrder || []).map(tid => {
+                        const tb = u.blocks[tid] || (u.customBlocks || []).find(c => c.id === tid);
+                        if (!tb) return '';
+                        const on = tb.enabled !== false;
+                        return `<div class="wf-block ${on ? '' : 'wf-off'}"><span><i class="fa-solid fa-folder"></i> ${escapeHtml(tb.tabLabel || tb.title || tid)}</span><span>${on ? 'ON' : 'OFF'}</span></div>`;
+                    }).join('');
+                    return `<div class="wf-col-stack" style="padding:8px; border:1px dashed var(--border-color); border-radius:10px;"><div style="font-size:10.5px; font-weight:800; color:var(--gold);">Area Kerja (${u.layout === 'stacked' ? 'Bertumpuk' : 'Tab Terpisah'})</div>${tabs}</div>`;
+                }
+                const cb = (u.customBlocks || []).find(c => c.id === pid);
+                if (!cb) return '';
+                return `<div class="wf-block ${cb.enabled !== false ? '' : 'wf-off'}"><span>${escapeHtml(cb.title || pid)}</span><span>${cb.enabled !== false ? 'ON' : 'OFF'}</span></div>`;
+            }).join('');
+
+            wfStage.innerHTML = `
+                <div class="wf-shell">
+                    ${u.showTopBar !== false ? '<div class="wf-topbar">Bar Kontak Layanan Portal Pelapor</div>' : ''}
+                    <div class="wf-navbar"><span>SIMPEL UINSSC &mdash; Portal User</span><span style="font-size:10px; opacity:0.85;">${styleInfo}</span></div>
+                    <div class="wf-col-stack">${pageBlocks}</div>
+                </div>
+            `;
+        } else {
+            const a = cfg.admin;
+            const secHtml = (a.sectionOrder || []).map(sid => {
+                const b = a.blocks[sid] || (a.customBlocks || []).find(c => c.id === sid);
+                if (!b) return '';
+                const on = b.enabled !== false;
+                if (sid === 'admin_kpi') {
+                    const cols = a.kpiColumns === '2' ? 'cols-2' : 'cols-4';
+                    return `<div class="wf-kpi-row ${cols} ${on ? '' : 'wf-off'}"><div class="wf-kpi-mini">KPI 1</div><div class="wf-kpi-mini">KPI 2</div><div class="wf-kpi-mini">KPI 3</div><div class="wf-kpi-mini">KPI 4</div></div>`;
+                }
+                return `<div class="wf-block ${on ? '' : 'wf-off'}"><span>${escapeHtml(b.label || b.title || sid)}</span><span>${on ? 'ON' : 'OFF'}</span></div>`;
+            }).join('');
+            const sidebarMini = `<div class="wf-block wf-gold" style="min-height:150px; align-items:flex-start;"><span><i class="fa-solid fa-bars"></i> Sidebar (${a.sidebarPosition === 'right' ? 'Kanan' : 'Kiri'})</span></div>`;
+            const mainMini = `<div class="wf-col-stack">${secHtml}</div>`;
+            const adminGrid = a.sidebarPosition === 'right'
+                ? `<div class="wf-grid-2" style="grid-template-columns:1.8fr 0.6fr;">${mainMini}${sidebarMini}</div>`
+                : `<div class="wf-grid-2" style="grid-template-columns:0.6fr 1.8fr;">${sidebarMini}${mainMini}</div>`;
+
+            wfStage.innerHTML = `
+                <div class="wf-shell">
+                    <div class="wf-navbar"><span>SIMPEL UINSSC &mdash; Dashboard Admin</span><span style="font-size:10px; opacity:0.85;">${styleInfo}</span></div>
+                    ${adminGrid}
+                </div>
+            `;
+        }
+    }
+
+    if (iframeEl && (builderPreviewMode === 'iframe' || forceIframeReload)) {
+        const targetUrl = currentBuilderPageKey === 'login'
+            ? '../index.html?builderPreview=' + Date.now()
+            : (currentBuilderPageKey === 'user' ? 'user.html?builderPreview=' + Date.now() : 'admin.html?builderPreview=' + Date.now());
+        if (forceIframeReload || !iframeEl.getAttribute('src') || !iframeEl.src.includes(currentBuilderPageKey === 'login' ? 'index.html' : currentBuilderPageKey + '.html')) {
+            iframeEl.src = targetUrl;
+        }
+    }
+}
+
+function buildGlobalStyleStudioHtml(styleCfg) {
+    const s = styleCfg || { containerMaxWidth: '1400px', sectionGap: '24px', cardRadius: '18px', navbarSticky: true };
+    const pill = (prop, val, label, current) =>
+        `<button type="button" class="btn-style-pill ${String(current) === String(val) ? 'active' : ''}" onclick="builderSetGlobalStyle('${prop}', ${typeof val === 'boolean' ? val : `'${val}'`})">${label}</button>`;
+
+    return `
+        <div class="glass-card" style="padding:20px 22px; margin-bottom:20px;">
+            <div style="margin-bottom:14px;">
+                <h3 style="font-size:15.5px; font-weight:800; margin:0; display:flex; align-items:center; gap:8px;">
+                    <i class="fa-solid fa-sliders" style="color:var(--gold);"></i> Pengaturan Fleksibilitas Proporsi &amp; Gaya Global
+                </h3>
+                <span style="font-size:12px; color:var(--text-muted);">Sesuaikan lebar kontainer, jarak antar seksi, kelengkungan kartu, serta perilaku navbar di seluruh halaman secara dinamis.</span>
+            </div>
+            <div class="builder-style-grid">
+                <div class="builder-style-box">
+                    <div style="font-size:12.5px; font-weight:800; color:var(--text-main);"><i class="fa-solid fa-left-right" style="color:var(--gold);"></i> Lebar Maksimal Kontainer</div>
+                    <div class="builder-style-pills">
+                        ${pill('containerMaxWidth', '1140px', 'Rapat (1140px)', s.containerMaxWidth)}
+                        ${pill('containerMaxWidth', '1400px', 'Standar (1400px)', s.containerMaxWidth)}
+                        ${pill('containerMaxWidth', '1680px', 'Lebar (1680px)', s.containerMaxWidth)}
+                    </div>
+                </div>
+                <div class="builder-style-box">
+                    <div style="font-size:12.5px; font-weight:800; color:var(--text-main);"><i class="fa-solid fa-arrows-up-down" style="color:#10b981;"></i> Jarak Antar Seksi</div>
+                    <div class="builder-style-pills">
+                        ${pill('sectionGap', '16px', 'Kompak (16px)', s.sectionGap)}
+                        ${pill('sectionGap', '24px', 'Normal (24px)', s.sectionGap)}
+                        ${pill('sectionGap', '36px', 'Lega (36px)', s.sectionGap)}
+                    </div>
+                </div>
+                <div class="builder-style-box">
+                    <div style="font-size:12.5px; font-weight:800; color:var(--text-main);"><i class="fa-regular fa-square" style="color:#38bdf8;"></i> Lengkungan Sudut Kartu</div>
+                    <div class="builder-style-pills">
+                        ${pill('cardRadius', '10px', 'Tegas (10px)', s.cardRadius)}
+                        ${pill('cardRadius', '18px', 'Modern (18px)', s.cardRadius)}
+                        ${pill('cardRadius', '26px', 'Membulat (26px)', s.cardRadius)}
+                    </div>
+                </div>
+                <div class="builder-style-box">
+                    <div style="font-size:12.5px; font-weight:800; color:var(--text-main);"><i class="fa-solid fa-thumbtack" style="color:#f59e0b;"></i> Posisi Navbar Atas</div>
+                    <div class="builder-style-pills">
+                        ${pill('navbarSticky', true, 'Sticky (Menempel)', s.navbarSticky !== false)}
+                        ${pill('navbarSticky', false, 'Normal (Ikut Scroll)', s.navbarSticky === false ? false : 'sticky_only')}
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function builderSetGlobalStyle(prop, val) {
+    if (!ensureSuperAdminForBuilder()) return;
+    const cfg = getBuilderCfg();
+    if (!cfg.style) cfg.style = {};
+    cfg.style[prop] = val;
+    commitBuilderCfg(cfg, 'Gaya tata letak global diperbarui!', `Mengubah gaya global ${prop} menjadi ${val}`);
+    if (builderPreviewMode === 'iframe') renderBuilderLivePreview(true);
+}
+
+let activeBuilderDrag = null;
+function initBuilderDragAndDrop() {
+    const ws = document.getElementById('pageBuilderWorkspace');
+    if (!ws || ws.dataset.dragBound === '1') return;
+    ws.dataset.dragBound = '1';
+
+    ws.addEventListener('dragstart', (e) => {
+        const row = e.target.closest('.builder-block-row[draggable="true"]');
+        if (!row) return;
+        activeBuilderDrag = {
+            listType: row.dataset.dragList,
+            itemId: row.dataset.dragId
+        };
+        row.classList.add('is-dragging');
+        if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', row.dataset.dragId || '');
+        }
+    });
+
+    ws.addEventListener('dragover', (e) => {
+        const row = e.target.closest('.builder-block-row[draggable="true"]');
+        if (!row || !activeBuilderDrag) return;
+        if (row.dataset.dragList !== activeBuilderDrag.listType) return;
+        e.preventDefault();
+        row.classList.add('drag-over-target');
+    });
+
+    ws.addEventListener('dragleave', (e) => {
+        const row = e.target.closest('.builder-block-row[draggable="true"]');
+        if (row) row.classList.remove('drag-over-target');
+    });
+
+    ws.addEventListener('drop', (e) => {
+        const row = e.target.closest('.builder-block-row[draggable="true"]');
+        if (!row || !activeBuilderDrag) return;
+        e.preventDefault();
+        row.classList.remove('drag-over-target');
+        const targetList = row.dataset.dragList;
+        const targetId = row.dataset.dragId;
+        if (targetList === activeBuilderDrag.listType && targetId && targetId !== activeBuilderDrag.itemId) {
+            builderReorderItem(targetList, activeBuilderDrag.itemId, targetId);
+        }
+        activeBuilderDrag = null;
+    });
+
+    ws.addEventListener('dragend', () => {
+        ws.querySelectorAll('.builder-block-row').forEach(r => {
+            r.classList.remove('is-dragging', 'drag-over-target');
+        });
+        activeBuilderDrag = null;
+    });
+}
+
+function builderReorderItem(listType, fromId, toId) {
+    if (!ensureSuperAdminForBuilder()) return;
+    const cfg = getBuilderCfg();
+    let arr = null;
+    if (listType === 'login_hero') arr = cfg.login.heroOrder;
+    else if (listType === 'user_page') arr = cfg.user.pageOrder;
+    else if (listType === 'user_tabs') arr = cfg.user.tabOrder;
+    else if (listType === 'user_lacak') arr = cfg.user.lacakOrder = cfg.user.lacakOrder || ['lacak_search', 'lacak_repairs', 'lacak_map', 'lacak_latest'];
+    else if (listType === 'admin_sec') arr = cfg.admin.sectionOrder;
+    if (!Array.isArray(arr)) return;
+
+    const fromIdx = arr.indexOf(fromId);
+    const toIdx = arr.indexOf(toId);
+    if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
+
+    const [moved] = arr.splice(fromIdx, 1);
+    arr.splice(toIdx, 0, moved);
+    commitBuilderCfg(cfg, 'Urutan tata letak berhasil dipindahkan!', `Memindahkan ${fromId} ke posisi ${toIdx + 1} pada ${listType}`);
+    if (builderPreviewMode === 'iframe') renderBuilderLivePreview(true);
 }
 
 /* --------------------------------------------------------------------------
@@ -7898,8 +8312,9 @@ function buildLoginStudioHtml(lCfg) {
                 : (b.title || b.desc || ''));
 
         return `
-            <div class="builder-block-row ${enabled ? '' : 'is-disabled'}">
+            <div class="builder-block-row ${enabled ? '' : 'is-disabled'}" draggable="true" data-drag-list="login_hero" data-drag-id="${escapeHtml(id)}">
                 <div style="display:flex; align-items:center; gap:12px; min-width:0; flex:1;">
+                    <i class="fa-solid fa-grip-vertical builder-drag-handle" title="Seret untuk mengubah urutan"></i>
                     <span style="width:28px; height:28px; border-radius:8px; background:var(--gold-light); color:var(--gold); font-weight:800; font-size:12px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">${idx + 1}</span>
                     <div style="min-width:0;">
                         <div style="font-size:13.5px; font-weight:800; color:var(--text-main);">${escapeHtml(label)}</div>
@@ -7980,20 +8395,6 @@ function buildLoginStudioHtml(lCfg) {
                         <button type="button" class="btn-toggle-switch ${lCfg.showTopBar ? 'is-on' : 'is-off'}" onclick="builderToggleTopBar('login')" title="Aktif / Nonaktifkan Bar Kontak Atas">
                             <span class="switch-indicator"></span>
                             <span>${lCfg.showTopBar ? 'ON (Tampil)' : 'OFF (Sembunyi)'}</span>
-                        </button>
-                    </div>
-                </div>
-
-                <div class="builder-block-row">
-                    <div>
-                        <div style="font-size:13px; font-weight:800;">Kartu Form Login &amp; Kotak Akun Demo</div>
-                        <div style="font-size:11.5px; color:var(--text-muted);">${escapeHtml(lCfg.loginBox.title)} &bull; Demo: ${lCfg.loginBox.showPresetDemo !== false ? 'Aktif (Tampil)' : 'Nonaktif (Disembunyikan)'}</div>
-                    </div>
-                    <div class="builder-row-actions">
-                        <button type="button" class="btn btn-secondary" style="min-height:30px; padding:4px 10px; font-size:11.5px;" onclick="openBuilderEditModal('login_box', 'login')"><i class="fa-solid fa-pen"></i> Edit</button>
-                        <button type="button" class="btn-toggle-switch ${lCfg.loginBox.showPresetDemo !== false ? 'is-on' : 'is-off'}" onclick="builderTogglePresetDemo()" title="Aktif / Nonaktifkan Kotak Akun Demo">
-                            <span class="switch-indicator"></span>
-                            <span>${lCfg.loginBox.showPresetDemo !== false ? 'ON (Demo)' : 'OFF (Demo)'}</span>
                         </button>
                     </div>
                 </div>
@@ -8098,8 +8499,9 @@ function buildUserStudioHtml(uCfg) {
         }
 
         return `
-            <div class="builder-block-row ${enabled ? '' : 'is-disabled'}">
+            <div class="builder-block-row ${enabled ? '' : 'is-disabled'}" draggable="true" data-drag-list="user_page" data-drag-id="${escapeHtml(id)}">
                 <div style="display:flex; align-items:center; gap:12px; min-width:0; flex:1;">
+                    <i class="fa-solid fa-grip-vertical builder-drag-handle" title="Seret untuk mengubah urutan"></i>
                     <span style="width:28px; height:28px; border-radius:8px; background:var(--gold-light); color:var(--gold); font-weight:800; font-size:12px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">${idx + 1}</span>
                     <div style="min-width:0;">
                         <div style="font-size:13.5px; font-weight:800; color:var(--text-main);">${escapeHtml(label)}</div>
@@ -8137,8 +8539,9 @@ function buildUserStudioHtml(uCfg) {
         if (!b) return '';
         const enabled = b.enabled !== false;
         return `
-            <div class="builder-block-row ${enabled ? '' : 'is-disabled'}">
+            <div class="builder-block-row ${enabled ? '' : 'is-disabled'}" draggable="true" data-drag-list="user_tabs" data-drag-id="${escapeHtml(tid)}">
                 <div style="display:flex; align-items:center; gap:12px; min-width:0; flex:1;">
+                    <i class="fa-solid fa-grip-vertical builder-drag-handle" title="Seret untuk mengubah urutan"></i>
                     <div class="kpi-box-icon icon-emerald" style="width:36px; height:36px; font-size:14px;">
                         <i class="fa-solid ${escapeHtml(b.icon || 'fa-folder')}"></i>
                     </div>
@@ -8184,8 +8587,9 @@ function buildUserStudioHtml(uCfg) {
         const enabled = b.enabled !== false;
 
         return `
-            <div class="builder-block-row ${enabled ? '' : 'is-disabled'}">
+            <div class="builder-block-row ${enabled ? '' : 'is-disabled'}" draggable="true" data-drag-list="user_lacak" data-drag-id="${escapeHtml(lid)}">
                 <div style="display:flex; align-items:center; gap:12px; min-width:0; flex:1;">
+                    <i class="fa-solid fa-grip-vertical builder-drag-handle" title="Seret untuk mengubah urutan"></i>
                     <span style="width:28px; height:28px; border-radius:8px; background:var(--gold-light); color:var(--gold); font-weight:800; font-size:12px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">${idx + 1}</span>
                     <div class="kpi-box-icon icon-emerald" style="width:34px; height:34px; font-size:13px; flex-shrink:0;">
                         <i class="fa-solid ${escapeHtml(icon)}"></i>
@@ -8312,8 +8716,9 @@ function buildAdminStudioHtml(aCfg) {
         const label = isCustom ? `[Widget Kustom] ${b.title}` : (b.label || b.title);
 
         return `
-            <div class="builder-block-row ${enabled ? '' : 'is-disabled'}">
+            <div class="builder-block-row ${enabled ? '' : 'is-disabled'}" draggable="true" data-drag-list="admin_sec" data-drag-id="${escapeHtml(sid)}">
                 <div style="display:flex; align-items:center; gap:12px; min-width:0; flex:1;">
+                    <i class="fa-solid fa-grip-vertical builder-drag-handle" title="Seret untuk mengubah urutan"></i>
                     <span style="width:28px; height:28px; border-radius:8px; background:var(--gold-light); color:var(--gold); font-weight:800; font-size:12px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">${idx + 1}</span>
                     <div style="min-width:0;">
                         <div style="font-size:13.5px; font-weight:800; color:var(--text-main);">${escapeHtml(label)}</div>

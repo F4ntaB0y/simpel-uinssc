@@ -38,6 +38,12 @@
     }
 
     const DEFAULT_SITE_CONFIG = {
+        style: {
+            containerMaxWidth: '1400px', // '1140px' | '1400px' | '1680px'
+            sectionGap: '24px',          // '16px' | '24px' | '36px'
+            cardRadius: '18px',          // '10px' | '18px' | '26px'
+            navbarSticky: true
+        },
         login: {
             layout: 'split-right', // 'split-right' | 'split-left' | 'centered'
             showTopBar: true,
@@ -334,6 +340,11 @@
         try {
             const parsed = JSON.parse(rawBuilder);
 
+            // Merge Global Style
+            if (parsed.style) {
+                base.style = Object.assign({}, base.style, parsed.style);
+            }
+
             // Merge Login
             if (parsed.login) {
                 base.login.layout = parsed.login.layout || base.login.layout;
@@ -596,7 +607,33 @@
     /* ======================================================================
        1. APPLY TO LOGIN PAGE (index.html)
        ====================================================================== */
+    function applyGlobalStyleConfig() {
+        const s = (getSiteConfig().style) || DEFAULT_SITE_CONFIG.style;
+        const root = document.documentElement;
+        if (s.cardRadius) {
+            root.style.setProperty('--radius-lg', s.cardRadius);
+        }
+        if (s.sectionGap) {
+            root.style.setProperty('--builder-section-gap', s.sectionGap);
+            const grid = document.querySelector('.login-portal-grid');
+            if (grid) grid.style.gap = s.sectionGap;
+        }
+        if (s.containerMaxWidth) {
+            root.style.setProperty('--builder-container-max', s.containerMaxWidth);
+            document.querySelectorAll('main.container, .navbar-content').forEach(el => {
+                if (!el.closest('#viewMainDashboard')) {
+                    el.style.maxWidth = s.containerMaxWidth;
+                }
+            });
+        }
+        const navbar = document.querySelector('.navbar');
+        if (navbar) {
+            navbar.style.position = (s.navbarSticky === false) ? 'relative' : '';
+        }
+    }
+
     function applyLoginPage() {
+        applyGlobalStyleConfig();
         const grid = document.querySelector('.login-portal-grid');
         if (!grid) return;
 
@@ -905,6 +942,7 @@
        2. APPLY TO USER PORTAL PAGE (pages/user.html)
        ====================================================================== */
     function applyUserPage() {
+        applyGlobalStyleConfig();
         const bannerCard = document.getElementById('userHeroBanner');
         const mainContainer = document.querySelector('main.container');
         if (!bannerCard || !mainContainer) return;
@@ -1184,6 +1222,7 @@
        3. APPLY TO ADMIN DASHBOARD PAGE (pages/admin.html)
        ====================================================================== */
     function applyAdminPage() {
+        applyGlobalStyleConfig();
         const wrapper = document.getElementById('adminWrapper');
         const mainDash = document.getElementById('viewMainDashboard');
         if (!wrapper || !mainDash) return;
@@ -1323,9 +1362,21 @@
        ====================================================================== */
     function isSuperAdminSession() {
         try {
-            const raw = localStorage.getItem('SIMPEL_AUTH_SESSION');
-            if (!raw) return false;
-            const sess = JSON.parse(raw);
+            const tabRole = sessionStorage.getItem('SIMPEL_TAB_ROLE');
+            if (tabRole && tabRole !== 'superadmin') return false;
+            const tabSessRaw = sessionStorage.getItem('SIMPEL_TAB_SESSION');
+            if (tabSessRaw) {
+                const tabSess = JSON.parse(tabSessRaw);
+                if (tabSess && tabSess.role) {
+                    return tabSess.role === 'superadmin';
+                }
+            }
+            if (window.location.pathname.includes('/pages/user.html')) {
+                return false;
+            }
+            const adminRaw = localStorage.getItem('SIMPEL_ADMIN_SESSION');
+            if (!adminRaw) return false;
+            const sess = JSON.parse(adminRaw);
             return sess && sess.role === 'superadmin';
         } catch (e) {
             return false;
@@ -1520,5 +1571,34 @@
             applyCurrentPage();
         }
     };
+    /* ======================================================================
+       6. NETWORK / OFFLINE CONNECTION LOST BANNER HANDLER
+       ====================================================================== */
+    function initOfflineConnectionGuard() {
+        const bannerId = 'simpelOfflineAlertBanner';
+        const showOfflineBanner = () => {
+            if (document.getElementById(bannerId)) return;
+            const bar = document.createElement('div');
+            bar.id = bannerId;
+            bar.style.cssText = 'position:fixed; bottom:18px; left:50%; transform:translateX(-50%); z-index:99999; background:linear-gradient(135deg,#991b1b,#7f1d1d); color:#fff; border:1.5px solid #ef4444; border-radius:14px; padding:12px 18px; display:flex; align-items:center; gap:12px; box-shadow:0 12px 32px rgba(0,0,0,0.45); font-size:13px; font-weight:700; max-width:92vw; flex-wrap:wrap;';
+            bar.innerHTML = '<i class="fa-solid fa-wifi" style="color:#fca5a5;"></i><span>Koneksi internet terputus (Offline). Beberapa fitur server tidak tersedia.</span><button type="button" onclick="window.location.reload()" style="background:#ffffff; color:#991b1b; border:none; border-radius:8px; padding:5px 12px; font-size:12px; font-weight:800; cursor:pointer;">Coba Muat Ulang</button>';
+            document.body.appendChild(bar);
+        };
+        const hideOfflineBanner = () => {
+            const el = document.getElementById(bannerId);
+            if (el) el.remove();
+        };
+        window.addEventListener('offline', showOfflineBanner);
+        window.addEventListener('online', hideOfflineBanner);
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            showOfflineBanner();
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initOfflineConnectionGuard);
+    } else {
+        initOfflineConnectionGuard();
+    }
 })();
 

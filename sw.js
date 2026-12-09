@@ -7,12 +7,15 @@
 (() => {
     'use strict';
 
-    const CACHE_NAME = 'simpel-uinssc-v10.52-mobile-layout-shortcut-fix';
+    const CACHE_NAME = 'simpel-uinssc-v10.70-zones-save-user-sync';
     const STATIC_ASSETS = [
         './',
         './index.html',
         './pages/user.html',
         './pages/admin.html',
+        './pages/offline.html',
+        './pages/error.html',
+        './pages/404.html',
         './css/user.css',
         './css/admin.css',
         './assets/vendor/leaflet/leaflet.css',
@@ -78,21 +81,25 @@
             event.respondWith(
                 fetch(request)
                     .then((networkResponse) => {
+                        if (networkResponse && networkResponse.status >= 400 && !url.pathname.endsWith('/pages/error.html')) {
+                            const errUrl = new URL('pages/error.html?code=' + networkResponse.status, self.registration.scope).href;
+                            return Response.redirect(errUrl, 302);
+                        }
                         if (networkResponse && networkResponse.status === 200) {
                             const responseToCache = networkResponse.clone();
                             caches.open(CACHE_NAME).then((cache) => cache.put(request, responseToCache));
                         }
                         return networkResponse;
                     })
-                    .catch(() => caches.match(request))
+                    .catch(() => caches.match(request).then((cached) => cached || caches.match('./pages/offline.html') || caches.match('./pages/error.html')))
             );
             return;
         }
 
-        // 2. Aset Statis (CSS, JS, Gambar): Stale-While-Revalidate
+        // 2. Aset Statis (CSS, JS, Gambar): Network-First dengan fallback cache
         event.respondWith(
-            caches.match(request).then((cachedResponse) => {
-                const fetchPromise = fetch(request).then((networkResponse) => {
+            fetch(request)
+                .then((networkResponse) => {
                     if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
                         const responseToCache = networkResponse.clone();
                         caches.open(CACHE_NAME).then((cache) => {
@@ -100,10 +107,8 @@
                         });
                     }
                     return networkResponse;
-                }).catch(() => cachedResponse);
-
-                return cachedResponse || fetchPromise;
-            })
+                })
+                .catch(() => caches.match(request))
         );
     });
 })();

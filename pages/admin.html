@@ -30,8 +30,8 @@
             document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"><\/script>');
         }
     </script>
-    <link rel="stylesheet" href="../css/user.css?v=20261202_v122">
-    <link rel="stylesheet" href="../css/admin.css?v=20261202_v119">
+    <link rel="stylesheet" href="../css/user.css?v=20261205_v132">
+    <link rel="stylesheet" href="../css/admin.css?v=20261203_v126">
     <style>
         .brand-icon,
         .sidebar-brand .brand-icon {
@@ -1030,10 +1030,6 @@
                             title="Putuskan paksa seluruh sesi aktif user dan admin demi keamanan sistem">
                             <i class="fa-solid fa-power-off"></i> Logout Semua User &amp; Admin
                         </button>
-                        <button type="button" class="btn btn-secondary btn-sa-gold" onclick="runSecurityAuditCheck()"
-                            style="font-size:12px; padding:6px 14px;">
-                            <i class="fa-solid fa-shield-check"></i> Uji Integritas Keamanan
-                        </button>
                     </div>
                 </div>
 
@@ -1122,7 +1118,7 @@
                                     <th style="width:45px; text-align:center;">No.</th>
                                     <th>Akun Username</th>
                                     <th>Peran (Role)</th>
-                                    <th>Alamat IP (Simulasi)</th>
+                                    <th>Alamat IP</th>
                                     <th>Browser / Klien</th>
                                     <th>Waktu Login</th>
                                     <th>Status Sesi</th>
@@ -1829,6 +1825,50 @@
                                 KPI, Grafik, Peta &amp; Widget</div>
                         </div>
                     </button>
+                </div>
+
+                <!-- Panel Pratinjau Langsung (Live Preview Studio Tata Letak) -->
+                <div id="builderLivePreviewShell" class="glass-card builder-preview-shell" style="padding:18px 20px; margin-bottom:20px;">
+                    <div class="builder-preview-toolbar">
+                        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                            <span style="font-size:14px; font-weight:800; color:var(--text-main); display:inline-flex; align-items:center; gap:7px;">
+                                <i class="fa-solid fa-display" style="color:var(--gold);"></i> Pratinjau Tata Letak Langsung
+                            </span>
+                            <div class="builder-preview-mode-group">
+                                <button type="button" class="btn-preview-chip active" id="btnPreviewModeWireframe" onclick="setBuilderPreviewMode('wireframe')">
+                                    <i class="fa-solid fa-diagram-project"></i> Skema Visual
+                                </button>
+                                <button type="button" class="btn-preview-chip" id="btnPreviewModeLive" onclick="setBuilderPreviewMode('iframe')">
+                                    <i class="fa-solid fa-globe"></i> Halaman Live
+                                </button>
+                            </div>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <div class="builder-preview-vp-group">
+                                <button type="button" class="btn-preview-chip active" id="btnPreviewVpDesktop" onclick="setBuilderPreviewViewport('desktop')" title="Tampilan Desktop">
+                                    <i class="fa-solid fa-desktop"></i> Desktop
+                                </button>
+                                <button type="button" class="btn-preview-chip" id="btnPreviewVpTablet" onclick="setBuilderPreviewViewport('tablet')" title="Tampilan Tablet">
+                                    <i class="fa-solid fa-tablet-screen-button"></i> Tablet
+                                </button>
+                                <button type="button" class="btn-preview-chip" id="btnPreviewVpMobile" onclick="setBuilderPreviewViewport('mobile')" title="Tampilan Mobile">
+                                    <i class="fa-solid fa-mobile-screen-button"></i> Mobile
+                                </button>
+                            </div>
+                            <button type="button" class="btn btn-secondary" style="min-height:32px; padding:4px 10px; font-size:11.5px;" onclick="refreshBuilderLivePreview(true)" title="Muat Ulang Pratinjau">
+                                <i class="fa-solid fa-rotate"></i> Segarkan
+                            </button>
+                            <button type="button" class="btn btn-secondary" id="btnTogglePreviewCollapse" style="min-height:32px; padding:4px 10px; font-size:11.5px;" onclick="toggleBuilderPreviewCollapse()" title="Sembunyikan / Tampilkan Pratinjau">
+                                <i class="fa-solid fa-chevron-up"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="builderPreviewBody" class="builder-preview-body">
+                        <div id="builderWireframeStage" class="builder-preview-stage vp-desktop"></div>
+                        <div id="builderIframeStage" class="builder-preview-stage vp-desktop hidden">
+                            <iframe id="builderLiveIframe" class="builder-live-iframe" title="Pratinjau Halaman Live"></iframe>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Kontainer Workspace Studio Builder (Dirender Dinamis oleh JS) -->
@@ -2902,8 +2942,8 @@
     <!-- Toast Notifications -->
     <div id="toastBox" class="toast-box"></div>
 
-    <script src="../js/site-builder.js?v=20261130_v117"></script>
-    <script src="../js/admin.js?v=20261130_v117"></script>
+    <script src="../js/site-builder.js?v=20261207_v133"></script>
+    <script src="../js/admin.js?v=20261207_v133"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {

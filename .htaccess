@@ -1,0 +1,12 @@
+# SIMPEL UINSSC - Custom HTTP Error Pages
+ErrorDocument 400 /pages/error.html?code=400
+ErrorDocument 401 /pages/error.html?code=401
+ErrorDocument 403 /pages/error.html?code=403
+ErrorDocument 404 /pages/error.html?code=404
+ErrorDocument 405 /pages/error.html?code=405
+ErrorDocument 408 /pages/error.html?code=408
+ErrorDocument 429 /pages/error.html?code=429
+ErrorDocument 500 /pages/error.html?code=500
+ErrorDocument 502 /pages/error.html?code=502
+ErrorDocument 503 /pages/error.html?code=503
+ErrorDocument 504 /pages/error.html?code=504

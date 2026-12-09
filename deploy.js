@@ -15,6 +15,7 @@ const CONFIG = {
     SECRET_TOKEN: 'simpel_deploy_k3y_9f7a2d8b1c4e6a0d8e2c5b7a1f9e3d5b',
     ZIP_NAME: 'simpel_uinssc_deploy.zip',
     DEPLOY_ITEMS: [
+        '.htaccess',
         'pages',
         'css',
         'js',
@@ -26,9 +27,7 @@ const CONFIG = {
         'schema.sql',
         'sw.js',
         'manifest.json',
-        'api.php',
-        'server.js',
-        'package.json'
+        'api.php'
     ]
 };
 
@@ -104,6 +103,7 @@ async function runDeploy() {
         const blob = new Blob([fileBuffer], { type: 'application/zip' });
         const formData = new FormData();
         formData.append('package', blob, CONFIG.ZIP_NAME);
+        formData.append('prune', '1');
 
         const uploadRes = await fetch(CONFIG.SERVER_URL, {
             method: 'POST',
@@ -131,6 +131,12 @@ async function runDeploy() {
             console.log(`Pesan            : ${resJson.message}`);
             console.log(`Waktu Selesai    : ${resJson.timestamp}`);
             console.log(`Berkas Terekstrak: ${resJson.files_extracted} berkas`);
+            if (typeof resJson.files_pruned === 'number') {
+                console.log(`Berkas Usang Dihapus: ${resJson.files_pruned} berkas`);
+                if (Array.isArray(resJson.pruned_items) && resJson.pruned_items.length > 0) {
+                    resJson.pruned_items.forEach(item => console.log(`  - ${item}`));
+                }
+            }
             console.log(`Direktori Target : ${resJson.target_directory}`);
             console.log('\nSemua file telah diperbarui secara langsung di server tanpa perlu login aaPanel.');
         } else {

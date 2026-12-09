@@ -22,7 +22,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/user.css?v=20261202_v123">
+    <link rel="stylesheet" href="css/user.css?v=20261205_v132">
     <style>
         .brand-icon {
             background: transparent !important;
@@ -319,7 +319,7 @@
                     <!-- Anti-Bruteforce Lockout Alert Box -->
                     <div id="loginBruteforceAlertBox" style="display:none;"></div>
 
-                    <form id="loginForm" onsubmit="handleLogin(event)">
+                    <form id="loginForm" method="post" action="javascript:void(0)" onsubmit="handleLogin(event)">
                         <!-- Username -->
                         <div style="margin-bottom: 16px;">
                             <label for="loginUsername"
@@ -329,7 +329,7 @@
                             </label>
                             <div class="login-input-wrapper">
                                 <i class="fa-solid fa-user login-input-icon"></i>
-                                <input type="text" id="loginUsername" class="login-input"
+                                <input type="text" id="loginUsername" name="username" class="login-input"
                                     placeholder="Masukkan username pengguna" required autocomplete="username">
                             </div>
                         </div>
@@ -348,7 +348,7 @@
                             </div>
                             <div class="login-input-wrapper">
                                 <i class="fa-solid fa-lock login-input-icon"></i>
-                                <input type="password" id="loginPassword" class="login-input"
+                                <input type="password" id="loginPassword" name="password" class="login-input"
                                     placeholder="Masukkan kata sandi" required autocomplete="current-password">
                                 <button type="button" class="btn-toggle-password" onclick="togglePasswordVisibility()"
                                     id="btnTogglePass" title="Tampilkan / Sembunyikan Kata Sandi">
@@ -1546,7 +1546,21 @@
         function saveSessionAndRedirect(acc) {
             clearLoginLockout();
             fetch('api/auth.php?action=reset_attempts', { method: 'POST' }).catch(() => { });
+            try { sessionStorage.setItem('SIMPEL_TAB_ROLE', acc.role || 'user'); } catch (e) { }
+            const rememberChk = document.getElementById('rememberMe');
+            const typedUname = (document.getElementById('loginUsername')?.value || acc.username || '').trim();
+            const typedPass = (document.getElementById('loginPassword')?.value || '').trim();
+            try {
+                if (rememberChk && rememberChk.checked && typedUname && typedPass) {
+                    localStorage.setItem('SIMPEL_REMEMBER_CREDS_V1', btoa(unescape(encodeURIComponent(JSON.stringify({ u: typedUname, p: typedPass })))));
+                } else if (rememberChk && !rememberChk.checked) {
+                    localStorage.removeItem('SIMPEL_REMEMBER_CREDS_V1');
+                }
+            } catch (e) { }
+
+            const sessionKey = 'SESS-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
             const sessionData = {
+                sessionKey: sessionKey,
                 username: acc.username,
                 role: acc.role,
                 name: acc.name,
@@ -1563,8 +1577,22 @@
                 loginTime: new Date().toISOString(),
                 loginTimestamp: Date.now()
             };
+            const roleStorageKey = (acc.role === 'admin' || acc.role === 'superadmin') ? 'SIMPEL_ADMIN_SESSION' : 'SIMPEL_USER_SESSION';
+            localStorage.setItem(roleStorageKey, JSON.stringify(sessionData));
             localStorage.setItem('SIMPEL_AUTH_SESSION', JSON.stringify(sessionData));
+            try { sessionStorage.setItem('SIMPEL_TAB_SESSION', JSON.stringify(sessionData)); } catch (e) { }
             localStorage.setItem('SIMPEL_LAST_ACTIVITY_TIME', String(Date.now()));
+            fetch('api/auth.php?action=heartbeat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    sessionId: sessionKey,
+                    username: sessionData.username,
+                    nama: sessionData.name,
+                    role: sessionData.role,
+                    userAgent: navigator.userAgent || 'Browser'
+                })
+            }).catch(() => { });
 
             showLoginFeedback(`✅ Autentikasi Berhasil! Mengalihkan ke dashboard...`, '#22c55e');
             if (typeof Swal !== 'undefined') {
@@ -2288,6 +2316,18 @@
             checkMaintenanceBanner();
             handleLogoutReasonAlert();
             initLoginLockoutState();
+            try {
+                const remRaw = localStorage.getItem('SIMPEL_REMEMBER_CREDS_V1');
+                if (remRaw) {
+                    const rem = JSON.parse(decodeURIComponent(escape(atob(remRaw))));
+                    const uEl = document.getElementById('loginUsername');
+                    const pEl = document.getElementById('loginPassword');
+                    const rEl = document.getElementById('rememberMe');
+                    if (uEl && rem.u) uEl.value = rem.u;
+                    if (pEl && rem.p) pEl.value = rem.p;
+                    if (rEl) rEl.checked = true;
+                }
+            } catch (e) { }
         });
 
         function showDatabaseDisconnectWarning(containerSelector) {
@@ -2389,8 +2429,8 @@
         }
     </script>
     <!-- WebGL Zoom-Blur Campus Script -->
-    <script src="js/webgl-tour.js?v=20261130_v117"></script>
-    <script src="js/site-builder.js?v=20261130_v117"></script>
+    <script src="js/webgl-tour.js?v=20261203_v127"></script>
+    <script src="js/site-builder.js?v=20261203_v127"></script>
 </body>
 
 </html>

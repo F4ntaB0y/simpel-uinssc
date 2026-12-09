@@ -2393,12 +2393,12 @@ textarea {
 }
 
 .image-2 {
-    background: url('../assets/img/gedungCyber.png') 50% 50% no-repeat;
+    background: url('../assets/img/uinssc_siber.jpg') 50% 50% no-repeat;
     background-size: cover;
 }
 
 .image-3 {
-    background: url('../assets/img/uinssc_siber.jpg') 50% 50% no-repeat;
+    background: url('../assets/img/uinssc_fdk.jpg') 50% 50% no-repeat;
     background-size: cover;
 }
 
@@ -2748,7 +2748,7 @@ body.webgl-active .login-bg-tint {
 }
 
 [data-theme="light"] .login-bg-image {
-    filter: blur(5px) brightness(0.96) saturate(1.15);
+    filter: brightness(0.98) saturate(1.08);
 }
 
 .login-bg-tint {
@@ -5791,7 +5791,7 @@ body::before {
 }
 
 [data-theme="light"] body::before {
-    background-image: url('../assets/img/geom-bg-light.svg');
+    background-image: none;
 }
 
 main.container,

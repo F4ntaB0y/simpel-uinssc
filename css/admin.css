@@ -2613,6 +2613,282 @@
 }
 
 /* ==========================================================================
+   LIVE PREVIEW & DRAG-AND-DROP STUDIO TATA LETAK (SUPER ADMIN)
+   ========================================================================== */
+.builder-preview-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.builder-preview-mode-group,
+.builder-preview-vp-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(0, 0, 0, 0.22);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 3px;
+}
+
+[data-theme="light"] .builder-preview-mode-group,
+[data-theme="light"] .builder-preview-vp-group {
+    background: #f1f5f9;
+}
+
+.btn-preview-chip {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.2s ease;
+}
+
+.btn-preview-chip:hover {
+    color: var(--text-main);
+}
+
+.btn-preview-chip.active {
+    background: var(--gold);
+    color: #0b1912;
+}
+
+.builder-preview-body {
+    background: rgba(0, 0, 0, 0.24);
+    border: 1px dashed var(--border-color);
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    justify-content: center;
+    overflow-x: auto;
+}
+
+[data-theme="light"] .builder-preview-body {
+    background: #f8fafc;
+}
+
+.builder-preview-stage {
+    width: 100%;
+    transition: max-width 0.3s ease;
+    margin: 0 auto;
+}
+
+.builder-preview-stage.vp-desktop {
+    max-width: 100%;
+}
+
+.builder-preview-stage.vp-tablet {
+    max-width: 768px;
+}
+
+.builder-preview-stage.vp-mobile {
+    max-width: 390px;
+}
+
+.builder-live-iframe {
+    width: 100%;
+    height: 460px;
+    border: 1.5px solid var(--border-color);
+    border-radius: 12px;
+    background: #071911;
+}
+
+.wf-shell {
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+[data-theme="light"] .wf-shell {
+    background: #ffffff;
+}
+
+.wf-topbar {
+    height: 18px;
+    border-radius: 6px;
+    background: rgba(0, 90, 54, 0.55);
+    border: 1px solid rgba(16, 185, 129, 0.4);
+    display: flex;
+    align-items: center;
+    padding: 0 10px;
+    font-size: 10px;
+    font-weight: 700;
+    color: #a7f3d0;
+}
+
+.wf-navbar {
+    height: 30px;
+    border-radius: 8px;
+    background: rgba(212, 163, 67, 0.14);
+    border: 1px solid rgba(212, 163, 67, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--gold);
+}
+
+.wf-grid-2 {
+    display: grid;
+    grid-template-columns: 1.2fr 0.9fr;
+    gap: 10px;
+}
+
+.builder-preview-stage.vp-mobile .wf-grid-2 {
+    grid-template-columns: 1fr;
+}
+
+.wf-col-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.wf-block {
+    padding: 10px 12px;
+    border-radius: 9px;
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    background: rgba(16, 185, 129, 0.09);
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.wf-block.wf-gold {
+    border-color: rgba(212, 163, 67, 0.45);
+    background: rgba(212, 163, 67, 0.11);
+}
+
+.wf-block.wf-off {
+    opacity: 0.4;
+    border-style: dashed;
+}
+
+.wf-kpi-row {
+    display: grid;
+    gap: 8px;
+}
+
+.wf-kpi-row.cols-4 {
+    grid-template-columns: repeat(4, 1fr);
+}
+
+.wf-kpi-row.cols-2 {
+    grid-template-columns: repeat(2, 1fr);
+}
+
+.builder-preview-stage.vp-mobile .wf-kpi-row.cols-4 {
+    grid-template-columns: repeat(2, 1fr);
+}
+
+.wf-kpi-mini {
+    height: 36px;
+    border-radius: 8px;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10.5px;
+    font-weight: 800;
+    color: var(--text-main);
+}
+
+.builder-drag-handle {
+    color: var(--text-muted);
+    cursor: grab;
+    padding: 4px 6px;
+    border-radius: 6px;
+    font-size: 13px;
+    transition: color 0.15s ease, background 0.15s ease;
+}
+
+.builder-drag-handle:hover {
+    color: var(--gold);
+    background: rgba(212, 163, 67, 0.12);
+}
+
+.builder-block-row[draggable="true"] {
+    cursor: grab;
+}
+
+.builder-block-row.is-dragging {
+    opacity: 0.45;
+    border-color: var(--gold);
+}
+
+.builder-block-row.drag-over-target {
+    border-color: #10b981;
+    background: rgba(16, 185, 129, 0.12);
+    transform: scale(1.01);
+}
+
+.builder-style-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px;
+}
+
+.builder-style-box {
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    background: rgba(255, 255, 255, 0.02);
+}
+
+[data-theme="light"] .builder-style-box {
+    background: #f8fafc;
+}
+
+.builder-style-pills {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+}
+
+.btn-style-pill {
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-style-pill.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+}
+
+/* ==========================================================================
    OPTIMASI GESTUR & SMOOTH DRAGGING PETA LEAFLET ADMIN (RADAR & OVERVIEW)
    ========================================================================== */
 .leaflet-container {
@@ -2704,6 +2980,7 @@
 .btn-toggle-switch .switch-indicator::after {
     content: '';
     position: absolute;
+    left: 0;
     width: 12px;
     height: 12px;
     border-radius: 50%;

@@ -71,11 +71,13 @@ if ($method === 'GET') {
         echo json_encode([
             'status' => 'success',
             'source' => $pdo ? 'mysql' : 'file',
+            'serverTimeMs' => (int) round(microtime(true) * 1000),
             'data' => $foundData
         ]);
     } else {
         echo json_encode([
             'status' => 'empty',
+            'serverTimeMs' => (int) round(microtime(true) * 1000),
             'message' => 'Konfigurasi kustom belum tersimpan di server. Menggunakan bawaan.',
             'data' => null
         ]);
@@ -99,6 +101,9 @@ if ($method === 'POST') {
 
     $key = $inputData['key'] ?? 'SIMPEL_SITE_BUILDER_V1';
     $configPayload = isset($inputData['data']) ? $inputData['data'] : $inputData;
+    if ($key === 'SIMPEL_REVOKE_SESSIONS_BEFORE' && is_array($configPayload) && !empty($configPayload['timestamp'])) {
+        $configPayload['timestamp'] = (int) round(microtime(true) * 1000);
+    }
     $jsonString = json_encode($configPayload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
 
     $savedDb = false;

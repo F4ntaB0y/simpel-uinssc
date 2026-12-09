@@ -126,6 +126,7 @@ if ($openResult !== true) {
 $extractedCount = 0;
 $skippedCount = 0;
 $extractedFiles = [];
+$zipFileSet = [];
 
 for ($i = 0; $i < $zip->numFiles; $i++) {
     $rawFilename = $zip->getNameIndex($i);
@@ -142,6 +143,8 @@ for ($i = 0; $i < $zip->numFiles; $i++) {
     if (substr($filename, -1) === '/') {
         continue;
     }
+
+    $zipFileSet[$filename] = true;
 
     $destFile = $targetDir . '/' . $filename;
     $destSubDir = dirname($destFile);
@@ -182,6 +185,79 @@ $zip->close();
 // Hapus berkas temporary unggahan
 @unlink($uploadedFile);
 
+// 6b. Pembersihan berkas usang di server jika diminta (prune=1)
+$prunedFiles = [];
+if (($_POST['prune'] ?? '') === '1') {
+    $managedDirs = ['pages', 'css', 'js', 'api', 'assets'];
+    foreach ($managedDirs as $mDir) {
+        $absDir = $targetDir . '/' . $mDir;
+        if (!is_dir($absDir)) {
+            continue;
+        }
+        $it = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($absDir, RecursiveDirectoryIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($it as $item) {
+            $relPath = str_replace('\\', '/', substr($item->getPathname(), strlen($targetDir) + 1));
+            if ($item->isFile()) {
+                if (!isset($zipFileSet[$relPath])) {
+                    if (@unlink($item->getPathname())) {
+                        $prunedFiles[] = $relPath;
+                    }
+                }
+            } elseif ($item->isDir()) {
+                @rmdir($item->getPathname());
+            }
+        }
+    }
+
+    // Hapus berkas/folder non-produksi yang mungkin tertinggal di root server
+    $obsoleteRootItems = [
+        'server.js',
+        'package.json',
+        'package-lock.json',
+        'tsconfig.json',
+        'poster.html',
+        'poster_simpel_uinssc.pdf',
+        'poster_simpel_uinssc.png',
+        'Laporan_Kerja_Praktik_SIMPEL_UINSSC_BAB1.docx',
+        'test.js',
+        'test.bat',
+        'deploy.js',
+        'deploy.bat',
+        'start_project.bat',
+        'README.md',
+        'src',
+        'out',
+        'docs',
+        'node_modules'
+    ];
+    foreach ($obsoleteRootItems as $obs) {
+        $obsPath = $targetDir . '/' . $obs;
+        if (is_file($obsPath)) {
+            if (@unlink($obsPath)) {
+                $prunedFiles[] = $obs;
+            }
+        } elseif (is_dir($obsPath)) {
+            $itObs = new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator($obsPath, RecursiveDirectoryIterator::SKIP_DOTS),
+                RecursiveIteratorIterator::CHILD_FIRST
+            );
+            foreach ($itObs as $item) {
+                if ($item->isDir()) {
+                    @rmdir($item->getPathname());
+                } else {
+                    @unlink($item->getPathname());
+                }
+            }
+            if (@rmdir($obsPath)) {
+                $prunedFiles[] = $obs . '/';
+            }
+        }
+    }
+}
+
 // 7. Berikan Respons Sukses
 echo json_encode([
     'status' => 'success',
@@ -191,5 +267,7 @@ echo json_encode([
     'total_files_in_zip' => $zip->numFiles,
     'files_extracted' => $extractedCount,
     'files_skipped' => $skippedCount,
+    'files_pruned' => count($prunedFiles),
+    'pruned_items' => $prunedFiles,
     'sample_extracted' => $extractedFiles
 ]);

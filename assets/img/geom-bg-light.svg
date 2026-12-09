@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
-  <g fill="none" stroke-width="0.9">
-    <polygon points="60,6 114,60 60,114 6,60" stroke="#005a36" stroke-opacity="0.065"/>
-    <rect x="22" y="22" width="76" height="76" rx="2" stroke="#b07d23" stroke-opacity="0.065"/>
-    <circle cx="60" cy="60" r="18" stroke="#005a36" stroke-opacity="0.06"/>
-    <path d="M0,60 L120,60 M60,0 L60,120" stroke="#005a36" stroke-opacity="0.04"/>
-  </g>
-</svg>
