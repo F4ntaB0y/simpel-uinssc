@@ -104,8 +104,9 @@ if ($method === 'POST') {
                 status = VALUES(status)");
 
         foreach ($items as $index => $s) {
-            $id = !empty($s['id']) ? $s['id'] : 'STF-' . str_pad($index + 1, 2, '0', STR_PAD_LEFT);
-            $username = !empty($s['username']) ? $s['username'] : null;
+            if (!is_array($s)) continue;
+            $id = !empty($s['id']) ? trim((string)$s['id']) : 'STF-' . str_pad($index + 1, 2, '0', STR_PAD_LEFT);
+            $username = !empty($s['username']) ? trim((string)$s['username']) : strtolower($id);
             $rawPassword = !empty($s['password']) ? $s['password'] : 'petugas123';
             $password = password_get_info($rawPassword)['algo'] ? $rawPassword : password_hash($rawPassword, PASSWORD_DEFAULT);
             $nama = !empty($s['nama']) ? $s['nama'] : 'Nama Personil';

@@ -96,19 +96,31 @@ function loadStaffAccounts() {
     }
 }
 
-function saveStaffAccounts() {
+async function saveStaffAccounts(targetStaff = null) {
     localStorage.setItem(STORAGE_STAFF_KEY, JSON.stringify(staffAccounts));
+    const payload = targetStaff || staffAccounts;
     try {
-        fetch('../api/staff.php', {
+        const res = await fetch('../api/staff.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(staffAccounts)
+            body: JSON.stringify(payload)
         }).catch(() => fetch('../api/index.php?resource=staff', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(staffAccounts)
+            body: JSON.stringify(payload)
         }));
-    } catch (e) { }
+        if (!res || !res.ok) {
+            const errJson = res ? await res.json().catch(() => ({})) : {};
+            return { ok: false, message: errJson.message || 'Gagal menyimpan data personil ke server.' };
+        }
+        const json = await res.json().catch(() => ({}));
+        if (json && json.status && json.status !== 'success') {
+            return { ok: false, message: json.message || 'Gagal sinkronisasi data personil.' };
+        }
+        return { ok: true };
+    } catch (e) {
+        return { ok: false, message: e.message || 'Server tidak terjangkau.' };
+    }
 }
 
 // Admin Map & Chart State
@@ -3995,7 +4007,7 @@ function renderStaffTable() {
     }).join('');
 }
 
-function handleAddNewStaff(event) {
+async function handleAddNewStaff(event) {
     event.preventDefault();
     const nama = document.getElementById('staffNamaInput').value.trim();
     const role = document.getElementById('staffRoleSelect').value;
@@ -4029,9 +4041,16 @@ function handleAddNewStaff(event) {
     if (role === 'admin') prefix = 'ADM';
     if (role === 'mitra') prefix = 'MTR';
 
-    const sameRoleCount = staffAccounts.filter(s => s.role === role).length + 1;
-    const newId = `${prefix}-${String(sameRoleCount).padStart(2, '0')}`;
-    const username = usernameInput || (role === 'mitra' ? `mitra_${sameRoleCount}` : newId.toLowerCase());
+    // Hitung nomor urut tertinggi agar ID tidak pernah bentrok setelah ada penghapusan akun
+    const existingNums = staffAccounts
+        .map(s => {
+            const m = String(s.id || '').match(new RegExp(`^${prefix}-(\\d+)$`, 'i'));
+            return m ? parseInt(m[1], 10) : 0;
+        })
+        .filter(n => n > 0);
+    const nextNum = (existingNums.length ? Math.max(...existingNums) : 0) + 1;
+    const newId = `${prefix}-${String(nextNum).padStart(2, '0')}`;
+    const username = usernameInput || (role === 'mitra' ? `mitra_${nextNum}` : newId.toLowerCase());
     const password = passwordInput || (role === 'mitra' ? 'mitra123' : 'admin123');
 
     // Ambil wilayah terpilih dari checkbox form
@@ -4056,11 +4075,19 @@ function handleAddNewStaff(event) {
     };
 
     staffAccounts.push(newStaff);
-    saveStaffAccounts();
+    const saveRes = await saveStaffAccounts(newStaff);
+    if (!saveRes || !saveRes.ok) {
+        staffAccounts = staffAccounts.filter(s => s.id !== newId);
+        localStorage.setItem(STORAGE_STAFF_KEY, JSON.stringify(staffAccounts));
+        showToast((saveRes && saveRes.message) || 'Gagal menyimpan personil ke database server.', 'error');
+        return;
+    }
 
     document.getElementById('addStaffForm').reset();
     handleStaffRoleChange();
     renderStaffTable();
+    if (typeof renderStaffStats === 'function') renderStaffStats();
+    if (typeof populateTechnicianDropdowns === 'function') populateTechnicianDropdowns();
 
     let roleName = 'Petugas Lapangan';
     if (role === 'admin') roleName = 'Admin Sarpras';
