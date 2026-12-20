@@ -6706,6 +6706,173 @@ function clearAuditLogs() {
    2. MATRIKS SLA & BEBAN KERJA TEKNISI LAPANGAN
    ========================================================================== */
 
+const STORAGE_SLA_CONFIG_KEY = 'SIMPEL_SLA_CONFIG';
+const DEFAULT_SLA_CONFIG = {
+    daruratHours: 2,
+    tinggiHours: 24,
+    sedangHours: 48,
+    rendahHours: 72,
+    warningThresholdHours: 2,
+    mode: 'strictest' // 'strictest' | 'urgency' | 'category'
+};
+let slaConfigLoadedFromServer = false;
+
+function getSlaConfig() {
+    try {
+        const raw = localStorage.getItem(STORAGE_SLA_CONFIG_KEY);
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+                return {
+                    daruratHours: Math.max(1, parseInt(parsed.daruratHours, 10) || DEFAULT_SLA_CONFIG.daruratHours),
+                    tinggiHours: Math.max(1, parseInt(parsed.tinggiHours, 10) || DEFAULT_SLA_CONFIG.tinggiHours),
+                    sedangHours: Math.max(1, parseInt(parsed.sedangHours, 10) || DEFAULT_SLA_CONFIG.sedangHours),
+                    rendahHours: Math.max(1, parseInt(parsed.rendahHours, 10) || DEFAULT_SLA_CONFIG.rendahHours),
+                    warningThresholdHours: Math.max(1, parseInt(parsed.warningThresholdHours, 10) || DEFAULT_SLA_CONFIG.warningThresholdHours),
+                    mode: ['strictest', 'urgency', 'category'].includes(parsed.mode) ? parsed.mode : 'strictest'
+                };
+            }
+        }
+    } catch (e) {}
+    return { ...DEFAULT_SLA_CONFIG };
+}
+
+function syncSlaConfigFromServer(rerenderAfter = false) {
+    fetch(`../api/settings.php?key=${encodeURIComponent(STORAGE_SLA_CONFIG_KEY)}&t=${Date.now()}`)
+        .then(res => res.json())
+        .then(json => {
+            slaConfigLoadedFromServer = true;
+            if (json && json.status === 'success' && json.data && typeof json.data === 'object') {
+                localStorage.setItem(STORAGE_SLA_CONFIG_KEY, JSON.stringify(json.data));
+                if (rerenderAfter && currentAdminActiveView === 'sla') {
+                    renderSlaTrackerView();
+                }
+            }
+        })
+        .catch(() => {});
+}
+
+function openSlaConfigModal() {
+    const role = (currentAdminUser && currentAdminUser.role) || '';
+    if (role !== 'admin' && role !== 'superadmin') {
+        showToast('Hanya Admin dan Super Admin yang dapat mengatur target waktu SLA.', 'warning');
+        return;
+    }
+
+    const cfg = getSlaConfig();
+    if (typeof Swal === 'undefined') {
+        showToast('Komponen modal tidak tersedia.', 'error');
+        return;
+    }
+
+    Swal.fire({
+        title: 'Pengaturan Target Waktu SLA',
+        width: 560,
+        html: `
+            <div style="text-align:left; font-size:13px; color:var(--text-main);">
+                <p style="font-size:12px; color:var(--text-muted); margin:0 0 14px 0; line-height:1.5;">
+                    Atur batas waktu maksimal penyelesaian tiket (dalam jam) berdasarkan tingkat urgensi laporan maupun sinkronisasi kategori fasilitas.
+                </p>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px;">
+                    <div>
+                        <label style="display:block; font-weight:700; font-size:12px; margin-bottom:5px; color:#ef4444;">
+                            <i class="fa-solid fa-fire"></i> Urgensi Darurat (Jam)
+                        </label>
+                        <input id="swalSlaDarurat" type="number" min="1" max="720" value="${cfg.daruratHours}" class="swal2-input" style="margin:0; width:100%; height:38px; font-size:13px;">
+                    </div>
+                    <div>
+                        <label style="display:block; font-weight:700; font-size:12px; margin-bottom:5px; color:#f59e0b;">
+                            <i class="fa-solid fa-bolt"></i> Urgensi Tinggi (Jam)
+                        </label>
+                        <input id="swalSlaTinggi" type="number" min="1" max="720" value="${cfg.tinggiHours}" class="swal2-input" style="margin:0; width:100%; height:38px; font-size:13px;">
+                    </div>
+                    <div>
+                        <label style="display:block; font-weight:700; font-size:12px; margin-bottom:5px; color:#38bdf8;">
+                            <i class="fa-solid fa-clock"></i> Urgensi Sedang (Jam)
+                        </label>
+                        <input id="swalSlaSedang" type="number" min="1" max="720" value="${cfg.sedangHours}" class="swal2-input" style="margin:0; width:100%; height:38px; font-size:13px;">
+                    </div>
+                    <div>
+                        <label style="display:block; font-weight:700; font-size:12px; margin-bottom:5px; color:#22c55e;">
+                            <i class="fa-solid fa-hourglass-start"></i> Urgensi Rendah (Jam)
+                        </label>
+                        <input id="swalSlaRendah" type="number" min="1" max="720" value="${cfg.rendahHours}" class="swal2-input" style="margin:0; width:100%; height:38px; font-size:13px;">
+                    </div>
+                </div>
+                <div style="margin-bottom:14px;">
+                    <label style="display:block; font-weight:700; font-size:12px; margin-bottom:5px;">
+                        <i class="fa-solid fa-bell"></i> Ambang Peringatan "Mendekati Deadline" (Jam)
+                    </label>
+                    <input id="swalSlaWarn" type="number" min="1" max="72" value="${cfg.warningThresholdHours}" class="swal2-input" style="margin:0; width:100%; height:38px; font-size:13px;">
+                </div>
+                <div style="margin-bottom:10px;">
+                    <label style="display:block; font-weight:700; font-size:12px; margin-bottom:5px;">
+                        <i class="fa-solid fa-scale-balanced"></i> Prioritas Acuan Target SLA
+                    </label>
+                    <select id="swalSlaMode" class="swal2-select" style="margin:0; width:100%; height:40px; font-size:12.5px; border-radius:6px;">
+                        <option value="strictest" ${cfg.mode === 'strictest' ? 'selected' : ''}>Tercepat/Ketat (Nilai terkecil antara Urgensi &amp; Kategori)</option>
+                        <option value="urgency" ${cfg.mode === 'urgency' ? 'selected' : ''}>Gunakan Target Tingkat Urgensi saja</option>
+                        <option value="category" ${cfg.mode === 'category' ? 'selected' : ''}>Gunakan Target Kategori Fasilitas (Fallback ke Urgensi)</option>
+                    </select>
+                </div>
+                <div style="padding-top:8px; border-top:1px solid var(--border-color); display:flex; justify-content:space-between; align-items:center;">
+                    <span style="font-size:11.5px; color:var(--text-muted);">Atur SLA per jenis kerusakan di menu Kategori:</span>
+                    <button type="button" onclick="Swal.close(); switchAdminView('kategori');" style="background:transparent; border:1px solid var(--gold); color:var(--gold); border-radius:6px; padding:4px 10px; font-size:11.5px; font-weight:700; cursor:pointer;">
+                        <i class="fa-solid fa-tags"></i> Kelola Kategori
+                    </button>
+                </div>
+            </div>
+        `,
+        showCancelButton: true,
+        showDenyButton: true,
+        confirmButtonText: '<i class="fa-solid fa-floppy-disk"></i> Simpan Target SLA',
+        denyButtonText: 'Reset Default',
+        cancelButtonText: 'Batal',
+        confirmButtonColor: '#10b981',
+        denyButtonColor: '#64748b',
+        preConfirm: () => {
+            const daruratHours = parseInt(document.getElementById('swalSlaDarurat').value, 10);
+            const tinggiHours = parseInt(document.getElementById('swalSlaTinggi').value, 10);
+            const sedangHours = parseInt(document.getElementById('swalSlaSedang').value, 10);
+            const rendahHours = parseInt(document.getElementById('swalSlaRendah').value, 10);
+            const warningThresholdHours = parseInt(document.getElementById('swalSlaWarn').value, 10);
+            const mode = document.getElementById('swalSlaMode').value;
+
+            if ([daruratHours, tinggiHours, sedangHours, rendahHours, warningThresholdHours].some(v => !Number.isFinite(v) || v < 1)) {
+                Swal.showValidationMessage('Semua nilai target waktu SLA minimal 1 jam.');
+                return false;
+            }
+            return { daruratHours, tinggiHours, sedangHours, rendahHours, warningThresholdHours, mode };
+        }
+    }).then(async result => {
+        let nextConfig = null;
+        if (result.isConfirmed && result.value) {
+            nextConfig = result.value;
+        } else if (result.isDenied) {
+            nextConfig = { ...DEFAULT_SLA_CONFIG };
+        }
+        if (!nextConfig) return;
+
+        localStorage.setItem(STORAGE_SLA_CONFIG_KEY, JSON.stringify(nextConfig));
+        try {
+            const res = await fetch('../api/settings.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ key: STORAGE_SLA_CONFIG_KEY, data: nextConfig })
+            });
+            const json = await res.json();
+            if (!res.ok || json.status !== 'success') {
+                showToast(json.message || 'Tersimpan lokal, gagal sinkron ke server.', 'warning');
+            } else {
+                showToast('Pengaturan target waktu SLA berhasil disimpan ke server.', 'success');
+            }
+        } catch (e) {
+            showToast('Pengaturan SLA tersimpan lokal (server tidak terjangkau).', 'warning');
+        }
+        renderSlaTrackerView();
+    });
+}
+
 function parseSlaTimestamp(dateStr) {
     if (!dateStr) return NaN;
     const normalized = String(dateStr).trim().replace(' ', 'T');
@@ -6714,23 +6881,29 @@ function parseSlaTimestamp(dateStr) {
 }
 
 function getTicketSlaHours(report) {
+    const cfg = getSlaConfig();
     const urgensi = (report && report.urgensi) || '';
+
+    let urgencyHours = cfg.rendahHours;
+    if (urgensi === 'Darurat') urgencyHours = cfg.daruratHours;
+    else if (urgensi === 'Tinggi') urgencyHours = cfg.tinggiHours;
+    else if (urgensi === 'Sedang') urgencyHours = cfg.sedangHours;
+
+    if (cfg.mode === 'urgency') return urgencyHours;
+
     const kategori = (report && report.kategori ? String(report.kategori) : '').trim().toLowerCase();
     const matchedCat = Array.isArray(categoriesData)
         ? categoriesData.find(c => (c.name || '').trim().toLowerCase() === kategori)
         : null;
+    const catHours = matchedCat ? (parseInt(matchedCat.sla || matchedCat.sla_hours, 10) || 0) : 0;
 
-    let baseHours = matchedCat ? (parseInt(matchedCat.sla || matchedCat.sla_hours, 10) || 24) : 0;
-    if (!baseHours) {
-        if (urgensi === 'Darurat') baseHours = 2;
-        else if (urgensi === 'Tinggi') baseHours = 24;
-        else if (urgensi === 'Sedang') baseHours = 48;
-        else baseHours = 72;
+    if (cfg.mode === 'category') {
+        return catHours > 0 ? catHours : urgencyHours;
     }
 
-    if (urgensi === 'Darurat') return Math.min(baseHours, 2);
-    if (urgensi === 'Tinggi') return Math.min(baseHours, 24);
-    return baseHours;
+    // Mode 'strictest': ambil batas waktu tercepat antara target kategori & target urgensi
+    if (catHours > 0) return Math.min(catHours, urgencyHours);
+    return urgencyHours;
 }
 
 function formatDurationId(ms) {
@@ -6751,10 +6924,14 @@ function renderSlaTrackerView() {
     if (!Array.isArray(categoriesData) || categoriesData.length === 0) {
         try { loadCategories(); } catch (e) {}
     }
+    if (!slaConfigLoadedFromServer) {
+        syncSlaConfigFromServer(true);
+    }
 
+    const cfg = getSlaConfig();
     const nowMs = Date.now();
-    const twoHoursMs = 2 * 3600 * 1000;
-    const twelveHoursMs = 12 * 3600 * 1000;
+    const warnMs = cfg.warningThresholdHours * 3600 * 1000;
+    const twelveHoursMs = Math.max(warnMs * 2, 12 * 3600 * 1000);
 
     const technicians = staffAccounts.filter(s => s.role === 'petugas');
     const activeStaffCount = technicians.filter(s => s.status === 'Aktif').length;
@@ -6784,7 +6961,7 @@ function renderSlaTrackerView() {
         } else if (r.status === 'Diajukan' || r.status === 'Diproses') {
             const remainingMs = deadlineMs - nowMs;
             if (remainingMs > 0) compliantCount++;
-            if (remainingMs <= twoHoursMs) nearOrBreachedCount++;
+            if (remainingMs <= warnMs) nearOrBreachedCount++;
         } else {
             compliantCount++;
         }
@@ -6810,6 +6987,8 @@ function renderSlaTrackerView() {
         slaCompEl.style.color = compliancePct >= 90 ? '#22c55e' : (compliancePct >= 75 ? '#f59e0b' : '#ef4444');
     }
     if (slaCritEl) slaCritEl.innerText = nearOrBreachedCount;
+    const slaCritLabelEl = document.getElementById('slaCriticalLabel');
+    if (slaCritLabelEl) slaCritLabelEl.innerText = `Mendekati Batas Deadline (<${cfg.warningThresholdHours} Jam)`;
     if (slaAvgEl) slaAvgEl.innerText = avgResponseText;
     if (slaStaffEl) slaStaffEl.innerText = activeStaffCount;
 
@@ -6908,7 +7087,7 @@ function renderSlaTrackerView() {
                 let remainingBadge = '';
                 if (remainingMs <= 0) {
                     remainingBadge = `<span style="color:#ef4444; background:rgba(239,68,68,0.2); padding:3px 8px; border-radius:10px; font-weight:800; font-size:11px; animation:blinkRec 1.2s infinite;"><i class="fa-solid fa-triangle-exclamation"></i> Lewat ${formatDurationId(remainingMs)}</span>`;
-                } else if (remainingMs <= twoHoursMs) {
+                } else if (remainingMs <= warnMs) {
                     remainingBadge = `<span style="color:#ef4444; background:rgba(239,68,68,0.18); padding:3px 8px; border-radius:10px; font-weight:800; font-size:11px; animation:blinkRec 1.2s infinite;"><i class="fa-solid fa-fire"></i> Sisa ${formatDurationId(remainingMs)}</span>`;
                 } else if (remainingMs <= twelveHoursMs) {
                     remainingBadge = `<span style="color:#f59e0b; background:rgba(245,158,11,0.12); padding:2px 8px; border-radius:10px; font-weight:700; font-size:11px;"><i class="fa-solid fa-clock"></i> Sisa ${formatDurationId(remainingMs)}</span>`;

@@ -907,7 +907,11 @@
                             kapasitas kerja setiap petugas teknisi.
                         </p>
                     </div>
-                    <div style="display:flex; gap:8px; align-items:center;">
+                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-primary" onclick="openSlaConfigModal()"
+                            style="font-size:12px; padding:6px 14px;">
+                            <i class="fa-solid fa-sliders"></i> Atur Target SLA
+                        </button>
                         <button type="button" class="btn btn-secondary" onclick="renderSlaTrackerView()"
                             style="font-size:12px; padding:6px 14px;">
                             <i class="fa-solid fa-rotate"></i> Refresh Data SLA
@@ -930,7 +934,7 @@
                                 class="fa-solid fa-fire"></i></div>
                         <div class="kpi-box-info">
                             <span class="kpi-num" id="slaCriticalCount" style="color:#ef4444;">0</span>
-                            <span class="kpi-title">Mendekati Batas Deadline (&lt;2 Jam)</span>
+                            <span class="kpi-title" id="slaCriticalLabel">Mendekati Batas Deadline (&lt;2 Jam)</span>
                         </div>
                     </div>
                     <div class="kpi-box">
