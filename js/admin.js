@@ -7089,7 +7089,7 @@ function renderSlaTrackerView() {
     const queueTbody = document.getElementById('slaQueueTableBody');
     if (queueTbody) {
         if (!activeTickets.length) {
-            queueTbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:24px; color:var(--text-muted);"><i class="fa-solid fa-circle-check" style="color:#22c55e;"></i> Seluruh tiket laporan sarpras telah selesai ditangani. Tidak ada antrean SLA pending!</td></tr>`;
+            queueTbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:24px; color:var(--text-muted);"><i class="fa-solid fa-circle-check" style="color:#22c55e;"></i> Seluruh tiket laporan sarpras telah selesai ditangani. Tidak ada antrean SLA pending!</td></tr>`;
         } else {
             const urgencyWeight = { 'Darurat': 4, 'Tinggi': 3, 'Sedang': 2, 'Rendah': 1 };
             const enrichedTickets = activeTickets.map(r => {
@@ -7129,6 +7129,7 @@ function renderSlaTrackerView() {
                     <tr>
                         <td style="text-align:center; font-weight:700; color:var(--text-muted); font-size:12px;">${idx + 1}</td>
                         <td style="font-family:monospace; font-weight:700; color:var(--gold); white-space:nowrap;">${escapeHtml(r.id)}</td>
+                        <td style="font-size:12px; color:var(--text-muted); white-space:nowrap;">${escapeHtml(r.tanggalLapor || '-')}</td>
                         <td><strong>${escapeHtml(r.kategori)}</strong></td>
                         <td style="font-size:12px;">${escapeHtml(r.gedung)} (${escapeHtml(r.ruangan)})</td>
                         <td>${urgencyBadge}</td>
