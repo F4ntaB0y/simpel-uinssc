@@ -6753,7 +6753,7 @@ function syncSlaConfigFromServer(rerenderAfter = false) {
 }
 
 function openSlaConfigModal() {
-    const role = (currentAdminUser && currentAdminUser.role) || '';
+    const role = (typeof currentAdminRole !== 'undefined' ? currentAdminRole : '').toLowerCase();
     if (role !== 'admin' && role !== 'superadmin') {
         showToast('Hanya Admin dan Super Admin yang dapat mengatur target waktu SLA.', 'warning');
         return;
