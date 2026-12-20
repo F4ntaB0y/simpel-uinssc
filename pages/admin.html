@@ -1920,6 +1920,20 @@
                 </div>
 
                 <div class="form-group full-width">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                        <label style="margin-bottom:0;"><i class="fa-solid fa-stopwatch-20" style="color:#f59e0b;"></i>
+                            Target SLA Khusus Laporan Ini (Jam):</label>
+                        <button type="button" onclick="document.getElementById('modalSlaHoursInput').value='';"
+                            style="background:none; border:none; font-size:11px; color:var(--gold); font-weight:700; cursor:pointer;">
+                            <i class="fa-solid fa-rotate-left"></i> Reset Otomatis
+                        </button>
+                    </div>
+                    <input type="number" id="modalSlaHoursInput" min="1" max="720"
+                        placeholder="Kosongkan untuk mengikuti target SLA otomatis (kategori/urgensi)">
+                    <small id="modalSlaAutoHint" style="display:block; margin-top:4px; font-size:11px; color:var(--text-muted);"></small>
+                </div>
+
+                <div class="form-group full-width">
                     <label>Catatan Sarpras / Update Progress:</label>
                     <textarea id="modalCatatanInput" rows="3"
                         placeholder="Masukkan instruksi atau perkembangan perbaikan..."></textarea>
@@ -2947,7 +2961,7 @@
     <div id="toastBox" class="toast-box"></div>
 
     <script src="../js/site-builder.js?v=20261209_v135"></script>
-    <script src="../js/admin.js?v=20261221_v136"></script>
+    <script src="../js/admin.js?v=20261221_v137"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {

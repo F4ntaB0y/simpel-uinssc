@@ -17,6 +17,13 @@ require_once __DIR__ . '/../config/database.php';
 
 try {
     $pdo = getPdoConnection();
+    // Pastikan kolom sla_hours tersedia untuk target SLA manual per laporan
+    try {
+        $colCheck = $pdo->query("SHOW COLUMNS FROM reports LIKE 'sla_hours'");
+        if ($colCheck && !$colCheck->fetch()) {
+            $pdo->exec("ALTER TABLE reports ADD COLUMN sla_hours INT NULL DEFAULT NULL AFTER urgensi");
+        }
+    } catch (Exception $colEx) {}
 } catch (PDOException $e) {
     simpel_safe_error_response($e, 'Koneksi ke basis data gagal.', 500);
 }
@@ -305,6 +312,12 @@ if ($method === 'PUT' || $method === 'PATCH') {
         if (isset($inputData['urgensi'])) {
             $fields[] = 'urgensi = :urgensi';
             $params[':urgensi'] = trim($inputData['urgensi']);
+        }
+        if (array_key_exists('slaHours', $inputData)) {
+            $rawSla = $inputData['slaHours'];
+            $slaVal = ($rawSla !== null && $rawSla !== '' && intval($rawSla) > 0) ? intval($rawSla) : null;
+            $fields[] = 'sla_hours = :sla_hours';
+            $params[':sla_hours'] = $slaVal;
         }
 
         $fields[] = 'tanggalUpdate = :tanggalUpdate';

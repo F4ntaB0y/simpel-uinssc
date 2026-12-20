@@ -2168,6 +2168,17 @@ function openAdminModal(id) {
     populateTeknisiSelect(report.teknisi);
     document.getElementById('modalCatatanInput').value = report.catatanAdmin || '';
 
+    const slaInput = document.getElementById('modalSlaHoursInput');
+    const slaHint = document.getElementById('modalSlaAutoHint');
+    if (slaInput) {
+        const manualSlaVal = parseInt(report.slaHours ?? report.sla_hours, 10);
+        slaInput.value = (Number.isFinite(manualSlaVal) && manualSlaVal > 0) ? manualSlaVal : '';
+    }
+    if (slaHint && typeof getTicketSlaHours === 'function') {
+        const autoOnly = getTicketSlaHours({ ...report, slaHours: null, sla_hours: null });
+        slaHint.innerText = `Target SLA otomatis saat ini: ${autoOnly} Jam (isi angka jam di atas jika ingin mengatur target khusus untuk laporan ini).`;
+    }
+
     const reportLat = parseFloat(report.lat || -6.737400);
     const reportLng = parseFloat(report.lng || 108.553100);
 
@@ -2329,9 +2340,15 @@ function saveReportUpdates() {
         selectedTeknisi = input.value.trim() || 'Belum Ditunjuk';
     }
 
+    const slaInputEl = document.getElementById('modalSlaHoursInput');
+    const parsedManualSla = slaInputEl ? parseInt(slaInputEl.value, 10) : NaN;
+    const manualSlaHours = (Number.isFinite(parsedManualSla) && parsedManualSla > 0) ? parsedManualSla : null;
+
     reportsData[idx].status = document.getElementById('modalStatusSelect').value;
     reportsData[idx].teknisi = selectedTeknisi;
     reportsData[idx].catatanAdmin = document.getElementById('modalCatatanInput').value.trim();
+    reportsData[idx].slaHours = manualSlaHours;
+    reportsData[idx].sla_hours = manualSlaHours;
     reportsData[idx].foto = currentAdminFoto;
     reportsData[idx].tanggalUpdate = timeStr;
 
@@ -2347,7 +2364,8 @@ function saveReportUpdates() {
                 status: reportsData[idx].status,
                 teknisi: reportsData[idx].teknisi,
                 catatanAdmin: reportsData[idx].catatanAdmin,
-                urgensi: reportsData[idx].urgensi
+                urgensi: reportsData[idx].urgensi,
+                slaHours: manualSlaHours
             })
         }).catch(() => { });
     } catch (errPut) { }
@@ -6881,6 +6899,11 @@ function parseSlaTimestamp(dateStr) {
 }
 
 function getTicketSlaHours(report) {
+    const manualSla = parseInt(report && (report.slaHours ?? report.sla_hours), 10);
+    if (Number.isFinite(manualSla) && manualSla > 0) {
+        return manualSla;
+    }
+
     const cfg = getSlaConfig();
     const urgensi = (report && report.urgensi) || '';
 
@@ -7080,9 +7103,11 @@ function renderSlaTrackerView() {
             });
 
             queueTbody.innerHTML = enrichedTickets.map(({ report: r, slaHours, remainingMs }, idx) => {
-                const targetSlaText = r.urgensi === 'Darurat'
+                const isManualSla = Number.isFinite(parseInt(r.slaHours ?? r.sla_hours, 10)) && parseInt(r.slaHours ?? r.sla_hours, 10) > 0;
+                const manualTag = isManualSla ? ' <span style="font-size:10px; color:var(--gold); font-weight:700;">(Manual)</span>' : '';
+                const targetSlaText = (r.urgensi === 'Darurat'
                     ? `<span style="color:#ef4444; font-weight:800;">${slaHours} Jam (Kritis)</span>`
-                    : `${slaHours} Jam`;
+                    : `${slaHours} Jam`) + manualTag;
 
                 let remainingBadge = '';
                 if (remainingMs <= 0) {
