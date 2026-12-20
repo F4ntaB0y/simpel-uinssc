@@ -6706,22 +6706,111 @@ function clearAuditLogs() {
    2. MATRIKS SLA & BEBAN KERJA TEKNISI LAPANGAN
    ========================================================================== */
 
+function parseSlaTimestamp(dateStr) {
+    if (!dateStr) return NaN;
+    const normalized = String(dateStr).trim().replace(' ', 'T');
+    const parsed = new Date(normalized).getTime();
+    return Number.isFinite(parsed) ? parsed : NaN;
+}
+
+function getTicketSlaHours(report) {
+    const urgensi = (report && report.urgensi) || '';
+    const kategori = (report && report.kategori ? String(report.kategori) : '').trim().toLowerCase();
+    const matchedCat = Array.isArray(categoriesData)
+        ? categoriesData.find(c => (c.name || '').trim().toLowerCase() === kategori)
+        : null;
+
+    let baseHours = matchedCat ? (parseInt(matchedCat.sla || matchedCat.sla_hours, 10) || 24) : 0;
+    if (!baseHours) {
+        if (urgensi === 'Darurat') baseHours = 2;
+        else if (urgensi === 'Tinggi') baseHours = 24;
+        else if (urgensi === 'Sedang') baseHours = 48;
+        else baseHours = 72;
+    }
+
+    if (urgensi === 'Darurat') return Math.min(baseHours, 2);
+    if (urgensi === 'Tinggi') return Math.min(baseHours, 24);
+    return baseHours;
+}
+
+function formatDurationId(ms) {
+    const absMs = Math.abs(ms);
+    const totalMinutes = Math.floor(absMs / 60000);
+    if (totalMinutes < 1) return '< 1 Menit';
+    const days = Math.floor(totalMinutes / (60 * 24));
+    const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+    const mins = totalMinutes % 60;
+
+    if (days > 0) return hours > 0 ? `${days} Hari ${hours} Jam` : `${days} Hari`;
+    if (hours > 0) return mins > 0 ? `${hours} Jam ${mins} Menit` : `${hours} Jam`;
+    return `${mins} Menit`;
+}
+
 function renderSlaTrackerView() {
     loadStaffAccounts();
+    if (!Array.isArray(categoriesData) || categoriesData.length === 0) {
+        try { loadCategories(); } catch (e) {}
+    }
+
+    const nowMs = Date.now();
+    const twoHoursMs = 2 * 3600 * 1000;
+    const twelveHoursMs = 12 * 3600 * 1000;
+
     const technicians = staffAccounts.filter(s => s.role === 'petugas');
     const activeStaffCount = technicians.filter(s => s.status === 'Aktif').length;
 
     const permittedReports = getAdminPermittedReports();
     const activeTickets = permittedReports.filter(r => r.status === 'Diajukan' || r.status === 'Diproses');
-    const criticalTickets = activeTickets.filter(r => r.urgensi === 'Darurat' || r.urgensi === 'Tinggi');
+
+    // Hitung metrik SLA nyata dari timestamp laporan & target SLA kategori
+    let compliantCount = 0;
+    let evaluatedCount = 0;
+    let nearOrBreachedCount = 0;
+    let totalResponseMs = 0;
+    let respondedCount = 0;
+
+    permittedReports.forEach(r => {
+        const laporMs = parseSlaTimestamp(r.tanggalLapor);
+        if (!Number.isFinite(laporMs)) return;
+
+        const slaHours = getTicketSlaHours(r);
+        const deadlineMs = laporMs + (slaHours * 3600 * 1000);
+        const updateMs = parseSlaTimestamp(r.tanggalUpdate);
+
+        evaluatedCount++;
+        if (r.status === 'Selesai') {
+            const finishMs = Number.isFinite(updateMs) ? updateMs : nowMs;
+            if (finishMs <= deadlineMs) compliantCount++;
+        } else if (r.status === 'Diajukan' || r.status === 'Diproses') {
+            const remainingMs = deadlineMs - nowMs;
+            if (remainingMs > 0) compliantCount++;
+            if (remainingMs <= twoHoursMs) nearOrBreachedCount++;
+        } else {
+            compliantCount++;
+        }
+
+        const hasResponse = r.status !== 'Diajukan' || (r.teknisi && r.teknisi !== 'Belum Ditunjuk');
+        if (hasResponse && Number.isFinite(updateMs) && updateMs >= laporMs) {
+            totalResponseMs += (updateMs - laporMs);
+            respondedCount++;
+        }
+    });
+
+    const compliancePct = evaluatedCount > 0 ? ((compliantCount / evaluatedCount) * 100) : 100;
+    const avgResponseText = respondedCount > 0 ? formatDurationId(totalResponseMs / respondedCount) : 'Belum Ada Data';
 
     // Update SLA KPI Metrics
     const slaCompEl = document.getElementById('slaComplianceRate');
     const slaCritEl = document.getElementById('slaCriticalCount');
+    const slaAvgEl = document.getElementById('slaAvgResponse');
     const slaStaffEl = document.getElementById('slaActiveStaffCount');
 
-    if (slaCompEl) slaCompEl.innerText = `${Math.min(99.4, 94.2 + (technicians.length * 0.4)).toFixed(1)}%`;
-    if (slaCritEl) slaCritEl.innerText = criticalTickets.length;
+    if (slaCompEl) {
+        slaCompEl.innerText = `${compliancePct.toFixed(1)}%`;
+        slaCompEl.style.color = compliancePct >= 90 ? '#22c55e' : (compliancePct >= 75 ? '#f59e0b' : '#ef4444');
+    }
+    if (slaCritEl) slaCritEl.innerText = nearOrBreachedCount;
+    if (slaAvgEl) slaAvgEl.innerText = avgResponseText;
     if (slaStaffEl) slaStaffEl.innerText = activeStaffCount;
 
     // Render Workload Cards
@@ -6800,20 +6889,31 @@ function renderSlaTrackerView() {
         if (!activeTickets.length) {
             queueTbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:24px; color:var(--text-muted);"><i class="fa-solid fa-circle-check" style="color:#22c55e;"></i> Seluruh tiket laporan sarpras telah selesai ditangani. Tidak ada antrean SLA pending!</td></tr>`;
         } else {
-            // Sort by urgency priority
             const urgencyWeight = { 'Darurat': 4, 'Tinggi': 3, 'Sedang': 2, 'Rendah': 1 };
-            const sortedTickets = [...activeTickets].sort((a, b) => (urgencyWeight[b.urgensi] || 0) - (urgencyWeight[a.urgensi] || 0));
+            const enrichedTickets = activeTickets.map(r => {
+                const slaHours = getTicketSlaHours(r);
+                const laporMs = parseSlaTimestamp(r.tanggalLapor);
+                const remainingMs = Number.isFinite(laporMs) ? (laporMs + slaHours * 3600 * 1000) - nowMs : (slaHours * 3600 * 1000);
+                return { report: r, slaHours, remainingMs };
+            }).sort((a, b) => {
+                if (a.remainingMs !== b.remainingMs) return a.remainingMs - b.remainingMs;
+                return (urgencyWeight[b.report.urgensi] || 0) - (urgencyWeight[a.report.urgensi] || 0);
+            });
 
-            queueTbody.innerHTML = sortedTickets.map((r, idx) => {
-                let targetSlaText = '48 Jam Kerja';
-                let remainingBadge = '<span style="color:#22c55e; background:rgba(34,197,94,0.12); padding:2px 8px; border-radius:10px; font-weight:700; font-size:11px;"><i class="fa-solid fa-hourglass-start"></i> Sisa ~36 Jam</span>';
+            queueTbody.innerHTML = enrichedTickets.map(({ report: r, slaHours, remainingMs }, idx) => {
+                const targetSlaText = r.urgensi === 'Darurat'
+                    ? `<span style="color:#ef4444; font-weight:800;">${slaHours} Jam (Kritis)</span>`
+                    : `${slaHours} Jam`;
 
-                if (r.urgensi === 'Darurat') {
-                    targetSlaText = '<span style="color:#ef4444; font-weight:800;">2 Jam (Kritis)</span>';
-                    remainingBadge = '<span style="color:#ef4444; background:rgba(239,68,68,0.18); padding:3px 8px; border-radius:10px; font-weight:800; font-size:11px; animation:blinkRec 1.2s infinite;"><i class="fa-solid fa-triangle-exclamation"></i> Sisa &lt; 45 Menit!</span>';
-                } else if (r.urgensi === 'Tinggi') {
-                    targetSlaText = '24 Jam Kerja';
-                    remainingBadge = '<span style="color:#f59e0b; background:rgba(245,158,11,0.12); padding:2px 8px; border-radius:10px; font-weight:700; font-size:11px;"><i class="fa-solid fa-clock"></i> Sisa ~8 Jam</span>';
+                let remainingBadge = '';
+                if (remainingMs <= 0) {
+                    remainingBadge = `<span style="color:#ef4444; background:rgba(239,68,68,0.2); padding:3px 8px; border-radius:10px; font-weight:800; font-size:11px; animation:blinkRec 1.2s infinite;"><i class="fa-solid fa-triangle-exclamation"></i> Lewat ${formatDurationId(remainingMs)}</span>`;
+                } else if (remainingMs <= twoHoursMs) {
+                    remainingBadge = `<span style="color:#ef4444; background:rgba(239,68,68,0.18); padding:3px 8px; border-radius:10px; font-weight:800; font-size:11px; animation:blinkRec 1.2s infinite;"><i class="fa-solid fa-fire"></i> Sisa ${formatDurationId(remainingMs)}</span>`;
+                } else if (remainingMs <= twelveHoursMs) {
+                    remainingBadge = `<span style="color:#f59e0b; background:rgba(245,158,11,0.12); padding:2px 8px; border-radius:10px; font-weight:700; font-size:11px;"><i class="fa-solid fa-clock"></i> Sisa ${formatDurationId(remainingMs)}</span>`;
+                } else {
+                    remainingBadge = `<span style="color:#22c55e; background:rgba(34,197,94,0.12); padding:2px 8px; border-radius:10px; font-weight:700; font-size:11px;"><i class="fa-solid fa-hourglass-start"></i> Sisa ${formatDurationId(remainingMs)}</span>`;
                 }
 
                 let urgencyBadge = '<span class="urgency-badge urgency-rendah">Rendah</span>';
