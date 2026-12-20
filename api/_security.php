@@ -11,6 +11,7 @@ function simpel_start_session() {
             || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
             || ((int)($_SERVER['SERVER_PORT'] ?? 80) === 443);
 
+        @ini_set('session.gc_maxlifetime', '28800');
         @ini_set('session.use_strict_mode', '1');
         @ini_set('session.cookie_httponly', '1');
         @ini_set('session.cookie_samesite', 'Lax');

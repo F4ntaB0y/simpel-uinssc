@@ -111,6 +111,9 @@ async function saveStaffAccounts(targetStaff = null) {
         }));
         if (!res || !res.ok) {
             const errJson = res ? await res.json().catch(() => ({})) : {};
+            if (res && res.status === 401) {
+                return { ok: false, message: 'Sesi login server telah berakhir. Silakan logout dan login kembali sebagai Admin.' };
+            }
             return { ok: false, message: errJson.message || 'Gagal menyimpan data personil ke server.' };
         }
         const json = await res.json().catch(() => ({}));
@@ -789,6 +792,18 @@ function checkAdminAuth() {
         }
 
         currentAdminRole = sess.role;
+
+        // Verifikasi sesi PHP server-side agar tidak terjebak di sesi localStorage yang sudah kedaluwarsa
+        fetch(`../api/auth.php?action=check&_t=${Date.now()}`, { credentials: 'same-origin' })
+            .then(r => r.ok ? r.json() : null)
+            .then(j => {
+                if (j && j.status === 'success' && j.authenticated === false) {
+                    localStorage.removeItem('SIMPEL_ADMIN_SESSION');
+                    try { sessionStorage.removeItem('SIMPEL_TAB_SESSION'); } catch (e) {}
+                    window.location.href = '../index.html?reason=session_expired';
+                }
+            })
+            .catch(() => {});
 
         // Proteksi SOC & Mode Perbaikan untuk Admin Biasa (Live Server Verification & Polling)
         if (currentAdminRole !== 'superadmin') {
