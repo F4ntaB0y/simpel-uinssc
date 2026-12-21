@@ -204,7 +204,30 @@ function handleAdminFotoUpload(event) {
                     if (w > h) {
                         h = Math.round((h * maxDim) / w);
                         w = maxDim;
-                    } else {
+                    } else if (currentAdminRole === 'petugas') {
+                badgeName.innerText = 'Petugas Lapangan';
+                if (adminUserHandle) adminUserHandle.innerText = `@${sess.username || 'petugas'}`;
+                if (adminAvatarBox) adminAvatarBox.className = 'sidebar-user-avatar role-admin';
+                if (adminAvatarIcon) adminAvatarIcon.className = 'fa-solid fa-screwdriver-wrench';
+                if (badgeDisplay) {
+                    badgeDisplay.className = 'sidebar-user-row role-admin';
+                    badgeDisplay.removeAttribute('style');
+                }
+                if (superBanner) {
+                    superBanner.classList.add('hidden');
+                    superBanner.style.display = 'none';
+                }
+                if (resetBtn) resetBtn.style.display = 'none';
+
+                // Petugas Lapangan: Sembunyikan menu Admin & Super Admin, tampilkan hanya Dashboard Utama (Tiket Wilayah)
+                ['navGisSurveillance', 'navSlaTracker', 'sidebarStaffLink', 'sidebarCategoryLink',
+                 'sidebarSuperAdminDivider', 'sidebarSuperAdminHeader', 'sidebarGeofenceItem',
+                 'btnGeofenceConfig', 'sidebarCmsItem', 'btnCmsPortal', 'sidebarAuditItem',
+                 'sidebarSocItem', 'adminChartsSection'].forEach(elId => {
+                    const el = document.getElementById(elId);
+                    if (el) { el.classList.add('hidden'); el.style.display = 'none'; }
+                });
+            } else {
                         w = Math.round((w * maxDim) / h);
                         h = maxDim;
                     }
@@ -786,7 +809,7 @@ function checkAdminAuth() {
     updateLastActivityTimestamp();
     try {
         const sess = JSON.parse(sessionRaw);
-        if (sess.role !== 'admin' && sess.role !== 'superadmin') {
+        if (sess.role !== 'admin' && sess.role !== 'superadmin' && sess.role !== 'petugas') {
             window.location.href = '../index.html';
             return;
         }
@@ -942,6 +965,29 @@ function checkAdminAuth() {
                 // Super Admin Exclusive: Security Operations Center (SOC) War Room
                 const sidebarSoc = document.getElementById('sidebarSocItem');
                 if (sidebarSoc) { sidebarSoc.classList.remove('hidden'); sidebarSoc.style.display = ''; }
+            } else if (currentAdminRole === 'petugas') {
+                badgeName.innerText = 'Petugas Lapangan';
+                if (adminUserHandle) adminUserHandle.innerText = `@${sess.username || 'petugas'}`;
+                if (adminAvatarBox) adminAvatarBox.className = 'sidebar-user-avatar role-admin';
+                if (adminAvatarIcon) adminAvatarIcon.className = 'fa-solid fa-screwdriver-wrench';
+                if (badgeDisplay) {
+                    badgeDisplay.className = 'sidebar-user-row role-admin';
+                    badgeDisplay.removeAttribute('style');
+                }
+                if (superBanner) {
+                    superBanner.classList.add('hidden');
+                    superBanner.style.display = 'none';
+                }
+                if (resetBtn) resetBtn.style.display = 'none';
+
+                // Petugas Lapangan: Sembunyikan menu Admin & Super Admin, tampilkan hanya Dashboard Utama (Tiket Wilayah)
+                ['navGisSurveillance', 'navSlaTracker', 'sidebarStaffLink', 'sidebarCategoryLink',
+                 'sidebarSuperAdminDivider', 'sidebarSuperAdminHeader', 'sidebarGeofenceItem',
+                 'btnGeofenceConfig', 'sidebarCmsItem', 'btnCmsPortal', 'sidebarAuditItem',
+                 'sidebarSocItem', 'adminChartsSection'].forEach(elId => {
+                    const el = document.getElementById(elId);
+                    if (el) { el.classList.add('hidden'); el.style.display = 'none'; }
+                });
             } else {
                 badgeName.innerText = 'Admin Sarpras';
                 if (adminUserHandle) adminUserHandle.innerText = `@${sess.username || 'admin'}`;
@@ -1003,7 +1049,30 @@ function checkAdminAuth() {
             if (currentAdminRole === 'admin' && myAccount && Array.isArray(myAccount.wilayah) && myAccount.wilayah.length > 0) {
                 if (isAllZones) {
                     if (adminWilayahPillText) adminWilayahPillText.innerText = 'Cakupan: Seluruh 5 Kawasan Kampus';
-                } else {
+                } else if (currentAdminRole === 'petugas') {
+                badgeName.innerText = 'Petugas Lapangan';
+                if (adminUserHandle) adminUserHandle.innerText = `@${sess.username || 'petugas'}`;
+                if (adminAvatarBox) adminAvatarBox.className = 'sidebar-user-avatar role-admin';
+                if (adminAvatarIcon) adminAvatarIcon.className = 'fa-solid fa-screwdriver-wrench';
+                if (badgeDisplay) {
+                    badgeDisplay.className = 'sidebar-user-row role-admin';
+                    badgeDisplay.removeAttribute('style');
+                }
+                if (superBanner) {
+                    superBanner.classList.add('hidden');
+                    superBanner.style.display = 'none';
+                }
+                if (resetBtn) resetBtn.style.display = 'none';
+
+                // Petugas Lapangan: Sembunyikan menu Admin & Super Admin, tampilkan hanya Dashboard Utama (Tiket Wilayah)
+                ['navGisSurveillance', 'navSlaTracker', 'sidebarStaffLink', 'sidebarCategoryLink',
+                 'sidebarSuperAdminDivider', 'sidebarSuperAdminHeader', 'sidebarGeofenceItem',
+                 'btnGeofenceConfig', 'sidebarCmsItem', 'btnCmsPortal', 'sidebarAuditItem',
+                 'sidebarSocItem', 'adminChartsSection'].forEach(elId => {
+                    const el = document.getElementById(elId);
+                    if (el) { el.classList.add('hidden'); el.style.display = 'none'; }
+                });
+            } else {
                     const names = myAccount.wilayah.map(k => CAMPUS_ZONE_METAS[k]?.short || k);
                     if (adminWilayahPillText) adminWilayahPillText.innerText = `Wilayah: ${names.join(', ')}`;
                 }
@@ -2195,11 +2264,20 @@ function openAdminModal(id) {
     populateTeknisiSelect(report.teknisi);
     document.getElementById('modalCatatanInput').value = report.catatanAdmin || '';
 
+    const isPetugasMode = (currentAdminRole === 'petugas');
+    const teknisiSel = document.getElementById('modalTeknisiSelect');
+    const btnCustomTek = document.getElementById('btnToggleCustomTeknisi');
+    const bridgeCardEl = document.querySelector('.bridge-action-card');
+    if (teknisiSel) teknisiSel.disabled = isPetugasMode;
+    if (btnCustomTek) btnCustomTek.style.display = isPetugasMode ? 'none' : '';
+    if (bridgeCardEl) bridgeCardEl.style.display = isPetugasMode ? 'none' : '';
+
     const slaInput = document.getElementById('modalSlaHoursInput');
     const slaHint = document.getElementById('modalSlaAutoHint');
     if (slaInput) {
         const manualSlaVal = parseInt(report.slaHours ?? report.sla_hours, 10);
         slaInput.value = (Number.isFinite(manualSlaVal) && manualSlaVal > 0) ? manualSlaVal : '';
+        slaInput.disabled = (currentAdminRole === 'petugas');
     }
     if (slaHint && typeof getTicketSlaHours === 'function') {
         const autoOnly = getTicketSlaHours({ ...report, slaHours: null, sla_hours: null });
@@ -2304,6 +2382,29 @@ function openAdminModal(id) {
                 });
 
                 adminMarkerInstance = L.marker([reportLat, reportLng]).addTo(adminMapInstance);
+            } else if (currentAdminRole === 'petugas') {
+                badgeName.innerText = 'Petugas Lapangan';
+                if (adminUserHandle) adminUserHandle.innerText = `@${sess.username || 'petugas'}`;
+                if (adminAvatarBox) adminAvatarBox.className = 'sidebar-user-avatar role-admin';
+                if (adminAvatarIcon) adminAvatarIcon.className = 'fa-solid fa-screwdriver-wrench';
+                if (badgeDisplay) {
+                    badgeDisplay.className = 'sidebar-user-row role-admin';
+                    badgeDisplay.removeAttribute('style');
+                }
+                if (superBanner) {
+                    superBanner.classList.add('hidden');
+                    superBanner.style.display = 'none';
+                }
+                if (resetBtn) resetBtn.style.display = 'none';
+
+                // Petugas Lapangan: Sembunyikan menu Admin & Super Admin, tampilkan hanya Dashboard Utama (Tiket Wilayah)
+                ['navGisSurveillance', 'navSlaTracker', 'sidebarStaffLink', 'sidebarCategoryLink',
+                 'sidebarSuperAdminDivider', 'sidebarSuperAdminHeader', 'sidebarGeofenceItem',
+                 'btnGeofenceConfig', 'sidebarCmsItem', 'btnCmsPortal', 'sidebarAuditItem',
+                 'sidebarSocItem', 'adminChartsSection'].forEach(elId => {
+                    const el = document.getElementById(elId);
+                    if (el) { el.classList.add('hidden'); el.style.display = 'none'; }
+                });
             } else {
                 adminMapInstance.setView([reportLat, reportLng], 17);
                 adminMarkerInstance.setLatLng([reportLat, reportLng]);
@@ -2776,6 +2877,29 @@ function initAdminOverviewMap() {
                 modeBtn.style.background = 'rgba(197, 146, 53, 0.22)';
                 modeBtn.style.color = 'var(--gold)';
                 modeBtn.style.borderColor = 'var(--gold)';
+            } else if (currentAdminRole === 'petugas') {
+                badgeName.innerText = 'Petugas Lapangan';
+                if (adminUserHandle) adminUserHandle.innerText = `@${sess.username || 'petugas'}`;
+                if (adminAvatarBox) adminAvatarBox.className = 'sidebar-user-avatar role-admin';
+                if (adminAvatarIcon) adminAvatarIcon.className = 'fa-solid fa-screwdriver-wrench';
+                if (badgeDisplay) {
+                    badgeDisplay.className = 'sidebar-user-row role-admin';
+                    badgeDisplay.removeAttribute('style');
+                }
+                if (superBanner) {
+                    superBanner.classList.add('hidden');
+                    superBanner.style.display = 'none';
+                }
+                if (resetBtn) resetBtn.style.display = 'none';
+
+                // Petugas Lapangan: Sembunyikan menu Admin & Super Admin, tampilkan hanya Dashboard Utama (Tiket Wilayah)
+                ['navGisSurveillance', 'navSlaTracker', 'sidebarStaffLink', 'sidebarCategoryLink',
+                 'sidebarSuperAdminDivider', 'sidebarSuperAdminHeader', 'sidebarGeofenceItem',
+                 'btnGeofenceConfig', 'sidebarCmsItem', 'btnCmsPortal', 'sidebarAuditItem',
+                 'sidebarSocItem', 'adminChartsSection'].forEach(elId => {
+                    const el = document.getElementById(elId);
+                    if (el) { el.classList.add('hidden'); el.style.display = 'none'; }
+                });
             } else {
                 modeBtn.innerHTML = `<i class="fa-solid fa-location-dot"></i> Mode: Pin Marker (Klik Mode Heatmap)`;
                 modeBtn.style.background = 'rgba(255, 255, 255, 0.08)';
@@ -3801,7 +3925,7 @@ function handleStaffRoleChange() {
         if (lblBidang) lblBidang.innerText = 'Bidang / Usaha Kemitraan *';
         if (btnSubmit) btnSubmit.innerText = 'Tambah Akun Mitra';
     } else {
-        if (authBox) authBox.style.display = 'none';
+        if (authBox) authBox.style.display = 'block';
         if (lblNama) lblNama.innerText = 'Nama Lengkap & Gelar *';
         if (lblBidang) lblBidang.innerText = 'Spesialisasi / Bidang Kerja *';
         if (btnSubmit) btnSubmit.innerText = (role === 'admin') ? 'Tambah Akun Admin' : 'Tambah Petugas';
@@ -3971,8 +4095,8 @@ function renderStaffTable() {
         const waClean = (s.wa || '').replace(/[^0-9]/g, '');
         const waLink = waClean.startsWith('0') ? '62' + waClean.substring(1) : waClean;
 
-        const authCredentialInfo = (s.role === 'mitra')
-            ? `<div class="sa-gold-text" style="font-size:11px; margin-top:2px; font-family:monospace; display:inline-flex; align-items:center; gap:4px;"><i class="fa-solid fa-key" style="font-size:10px;"></i> Login: <b>${escapeHtml(s.username || s.id)}</b> (pwd: ${escapeHtml(s.password || 'mitra123')})</div>`
+        const authCredentialInfo = (s.role === 'mitra' || s.role === 'petugas')
+            ? `<div class="sa-gold-text" style="font-size:11px; margin-top:2px; font-family:monospace; display:inline-flex; align-items:center; gap:4px;"><i class="fa-solid fa-key" style="font-size:10px;"></i> Login: <b>${escapeHtml(s.username || s.id)}</b>${s.role === 'mitra' ? ` (pwd: ${escapeHtml(s.password || 'mitra123')})` : ''}</div>`
             : '';
 
         const wilayahBadges = renderStaffZonesBadges(s.wilayah);
@@ -4112,7 +4236,7 @@ async function handleAddNewStaff(event) {
         Swal.fire({
             icon: 'success',
             title: `${roleName} Berhasil Didaftarkan!`,
-            html: `Akun <b>${escapeHtml(nama)}</b> telah resmi didaftarkan sebagai <b>${roleName}</b> dengan ID <b>${newId}</b>.${role === 'mitra' ? `<br><div style="margin-top:10px; padding:10px; background:rgba(0,0,0,0.25); border-radius:8px; font-size:12px; font-family:monospace; color:#facc15;"><strong>Kredensial Login Mitra:</strong><br>Username: <b>${escapeHtml(username)}</b><br>Password: <b>${escapeHtml(password)}</b></div><small style="color:var(--text-muted); display:block; margin-top:6px;">Mitra dapat langsung login di halaman utama untuk melaporkan kerusakan sarpras.</small>` : ''}`,
+            html: `Akun <b>${escapeHtml(nama)}</b> telah resmi didaftarkan sebagai <b>${roleName}</b> dengan ID <b>${newId}</b>.<br><div style="margin-top:10px; padding:10px; background:rgba(0,0,0,0.25); border-radius:8px; font-size:12px; font-family:monospace; color:#facc15;"><strong>Kredensial Login ${escapeHtml(roleName)}:</strong><br>Username: <b>${escapeHtml(username)}</b><br>Password: <b>${escapeHtml(password)}</b></div><small style="color:var(--text-muted); display:block; margin-top:6px;">Gunakan kredensial di atas pada tab <b>Admin Lokal</b> di halaman login.</small>`,
             confirmButtonColor: '#005a36'
         });
     } else {
@@ -4270,7 +4394,7 @@ function toggleEditStaffAuthFields() {
     const role = document.getElementById('editStaffRoleSelect')?.value;
     const authBox = document.getElementById('editStaffAuthBox');
     if (authBox) {
-        authBox.style.display = (role === 'admin' || role === 'mitra') ? 'block' : 'none';
+        authBox.style.display = (role === 'admin' || role === 'mitra' || role === 'petugas') ? 'block' : 'none';
     }
     const roleBadgeEl = document.getElementById('editStaffRoleBadgePreview');
     if (roleBadgeEl) {
@@ -4333,12 +4457,12 @@ async function saveEditStaffChanges() {
     staff.wa = wa;
     staff.status = status;
     staff.wilayah = selectedZones;
-    if (role === 'admin' || role === 'mitra') {
+    if (role === 'admin' || role === 'mitra' || role === 'petugas') {
         if (username) staff.username = username;
         if (password) staff.password = password;
     }
 
-    saveStaffAccounts();
+    await saveStaffAccounts(staff);
     closeEditStaffModal();
     renderStaffTable();
     if (typeof renderStaffStats === 'function') renderStaffStats();
@@ -5153,6 +5277,29 @@ function saveAllGeofenceChanges() {
                     title: 'Polygon Belum Lengkap',
                     html: `Kawasan <b>${escapeHtml(zone.name)}</b> hanya memiliki ${zone.polygon ? zone.polygon.length : 0} titik.<br>Setiap kawasan memerlukan minimal <b>3 titik</b> untuk membentuk area polygon tertutup.`,
                     confirmButtonColor: '#005a36'
+                });
+            } else if (currentAdminRole === 'petugas') {
+                badgeName.innerText = 'Petugas Lapangan';
+                if (adminUserHandle) adminUserHandle.innerText = `@${sess.username || 'petugas'}`;
+                if (adminAvatarBox) adminAvatarBox.className = 'sidebar-user-avatar role-admin';
+                if (adminAvatarIcon) adminAvatarIcon.className = 'fa-solid fa-screwdriver-wrench';
+                if (badgeDisplay) {
+                    badgeDisplay.className = 'sidebar-user-row role-admin';
+                    badgeDisplay.removeAttribute('style');
+                }
+                if (superBanner) {
+                    superBanner.classList.add('hidden');
+                    superBanner.style.display = 'none';
+                }
+                if (resetBtn) resetBtn.style.display = 'none';
+
+                // Petugas Lapangan: Sembunyikan menu Admin & Super Admin, tampilkan hanya Dashboard Utama (Tiket Wilayah)
+                ['navGisSurveillance', 'navSlaTracker', 'sidebarStaffLink', 'sidebarCategoryLink',
+                 'sidebarSuperAdminDivider', 'sidebarSuperAdminHeader', 'sidebarGeofenceItem',
+                 'btnGeofenceConfig', 'sidebarCmsItem', 'btnCmsPortal', 'sidebarAuditItem',
+                 'sidebarSocItem', 'adminChartsSection'].forEach(elId => {
+                    const el = document.getElementById(elId);
+                    if (el) { el.classList.add('hidden'); el.style.display = 'none'; }
                 });
             } else {
                 showToast(`Kawasan ${zone.name} membutuhkan minimal 3 titik!`, 'error');
@@ -6923,6 +7070,29 @@ function openSlaConfigModal() {
             const json = await res.json();
             if (!res.ok || json.status !== 'success') {
                 showToast(json.message || 'Tersimpan lokal, gagal sinkron ke server.', 'warning');
+            } else if (currentAdminRole === 'petugas') {
+                badgeName.innerText = 'Petugas Lapangan';
+                if (adminUserHandle) adminUserHandle.innerText = `@${sess.username || 'petugas'}`;
+                if (adminAvatarBox) adminAvatarBox.className = 'sidebar-user-avatar role-admin';
+                if (adminAvatarIcon) adminAvatarIcon.className = 'fa-solid fa-screwdriver-wrench';
+                if (badgeDisplay) {
+                    badgeDisplay.className = 'sidebar-user-row role-admin';
+                    badgeDisplay.removeAttribute('style');
+                }
+                if (superBanner) {
+                    superBanner.classList.add('hidden');
+                    superBanner.style.display = 'none';
+                }
+                if (resetBtn) resetBtn.style.display = 'none';
+
+                // Petugas Lapangan: Sembunyikan menu Admin & Super Admin, tampilkan hanya Dashboard Utama (Tiket Wilayah)
+                ['navGisSurveillance', 'navSlaTracker', 'sidebarStaffLink', 'sidebarCategoryLink',
+                 'sidebarSuperAdminDivider', 'sidebarSuperAdminHeader', 'sidebarGeofenceItem',
+                 'btnGeofenceConfig', 'sidebarCmsItem', 'btnCmsPortal', 'sidebarAuditItem',
+                 'sidebarSocItem', 'adminChartsSection'].forEach(elId => {
+                    const el = document.getElementById(elId);
+                    if (el) { el.classList.add('hidden'); el.style.display = 'none'; }
+                });
             } else {
                 showToast('Pengaturan target waktu SLA berhasil disimpan ke server.', 'success');
             }
@@ -7158,7 +7328,30 @@ function renderSlaTrackerView() {
                     remainingBadge = `<span style="color:#ef4444; background:rgba(239,68,68,0.18); padding:3px 8px; border-radius:10px; font-weight:800; font-size:11px; animation:blinkRec 1.2s infinite;"><i class="fa-solid fa-fire"></i> Sisa ${formatDurationId(remainingMs)}</span>`;
                 } else if (remainingMs <= twelveHoursMs) {
                     remainingBadge = `<span style="color:#f59e0b; background:rgba(245,158,11,0.12); padding:2px 8px; border-radius:10px; font-weight:700; font-size:11px;"><i class="fa-solid fa-clock"></i> Sisa ${formatDurationId(remainingMs)}</span>`;
-                } else {
+                } else if (currentAdminRole === 'petugas') {
+                badgeName.innerText = 'Petugas Lapangan';
+                if (adminUserHandle) adminUserHandle.innerText = `@${sess.username || 'petugas'}`;
+                if (adminAvatarBox) adminAvatarBox.className = 'sidebar-user-avatar role-admin';
+                if (adminAvatarIcon) adminAvatarIcon.className = 'fa-solid fa-screwdriver-wrench';
+                if (badgeDisplay) {
+                    badgeDisplay.className = 'sidebar-user-row role-admin';
+                    badgeDisplay.removeAttribute('style');
+                }
+                if (superBanner) {
+                    superBanner.classList.add('hidden');
+                    superBanner.style.display = 'none';
+                }
+                if (resetBtn) resetBtn.style.display = 'none';
+
+                // Petugas Lapangan: Sembunyikan menu Admin & Super Admin, tampilkan hanya Dashboard Utama (Tiket Wilayah)
+                ['navGisSurveillance', 'navSlaTracker', 'sidebarStaffLink', 'sidebarCategoryLink',
+                 'sidebarSuperAdminDivider', 'sidebarSuperAdminHeader', 'sidebarGeofenceItem',
+                 'btnGeofenceConfig', 'sidebarCmsItem', 'btnCmsPortal', 'sidebarAuditItem',
+                 'sidebarSocItem', 'adminChartsSection'].forEach(elId => {
+                    const el = document.getElementById(elId);
+                    if (el) { el.classList.add('hidden'); el.style.display = 'none'; }
+                });
+            } else {
                     remainingBadge = `<span style="color:#22c55e; background:rgba(34,197,94,0.12); padding:2px 8px; border-radius:10px; font-weight:700; font-size:11px;"><i class="fa-solid fa-hourglass-start"></i> Sisa ${formatDurationId(remainingMs)}</span>`;
                 }
 
@@ -9755,6 +9948,29 @@ document.addEventListener('keydown', (e) => {
             if (e.shiftKey) {
                 e.preventDefault();
                 redoGeofenceChange();
+            } else if (currentAdminRole === 'petugas') {
+                badgeName.innerText = 'Petugas Lapangan';
+                if (adminUserHandle) adminUserHandle.innerText = `@${sess.username || 'petugas'}`;
+                if (adminAvatarBox) adminAvatarBox.className = 'sidebar-user-avatar role-admin';
+                if (adminAvatarIcon) adminAvatarIcon.className = 'fa-solid fa-screwdriver-wrench';
+                if (badgeDisplay) {
+                    badgeDisplay.className = 'sidebar-user-row role-admin';
+                    badgeDisplay.removeAttribute('style');
+                }
+                if (superBanner) {
+                    superBanner.classList.add('hidden');
+                    superBanner.style.display = 'none';
+                }
+                if (resetBtn) resetBtn.style.display = 'none';
+
+                // Petugas Lapangan: Sembunyikan menu Admin & Super Admin, tampilkan hanya Dashboard Utama (Tiket Wilayah)
+                ['navGisSurveillance', 'navSlaTracker', 'sidebarStaffLink', 'sidebarCategoryLink',
+                 'sidebarSuperAdminDivider', 'sidebarSuperAdminHeader', 'sidebarGeofenceItem',
+                 'btnGeofenceConfig', 'sidebarCmsItem', 'btnCmsPortal', 'sidebarAuditItem',
+                 'sidebarSocItem', 'adminChartsSection'].forEach(elId => {
+                    const el = document.getElementById(elId);
+                    if (el) { el.classList.add('hidden'); el.style.display = 'none'; }
+                });
             } else {
                 e.preventDefault();
                 undoGeofenceChange();
@@ -9982,6 +10198,29 @@ function showAdminPageTutorial(viewId, force = false) {
             const chk = document.getElementById('chkDontShowAdminTutorial');
             if (chk && chk.checked) {
                 localStorage.setItem(storageKey, '1');
+            } else if (currentAdminRole === 'petugas') {
+                badgeName.innerText = 'Petugas Lapangan';
+                if (adminUserHandle) adminUserHandle.innerText = `@${sess.username || 'petugas'}`;
+                if (adminAvatarBox) adminAvatarBox.className = 'sidebar-user-avatar role-admin';
+                if (adminAvatarIcon) adminAvatarIcon.className = 'fa-solid fa-screwdriver-wrench';
+                if (badgeDisplay) {
+                    badgeDisplay.className = 'sidebar-user-row role-admin';
+                    badgeDisplay.removeAttribute('style');
+                }
+                if (superBanner) {
+                    superBanner.classList.add('hidden');
+                    superBanner.style.display = 'none';
+                }
+                if (resetBtn) resetBtn.style.display = 'none';
+
+                // Petugas Lapangan: Sembunyikan menu Admin & Super Admin, tampilkan hanya Dashboard Utama (Tiket Wilayah)
+                ['navGisSurveillance', 'navSlaTracker', 'sidebarStaffLink', 'sidebarCategoryLink',
+                 'sidebarSuperAdminDivider', 'sidebarSuperAdminHeader', 'sidebarGeofenceItem',
+                 'btnGeofenceConfig', 'sidebarCmsItem', 'btnCmsPortal', 'sidebarAuditItem',
+                 'sidebarSocItem', 'adminChartsSection'].forEach(elId => {
+                    const el = document.getElementById(elId);
+                    if (el) { el.classList.add('hidden'); el.style.display = 'none'; }
+                });
             } else {
                 localStorage.removeItem(storageKey);
             }

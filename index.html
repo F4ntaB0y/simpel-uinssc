@@ -1279,7 +1279,7 @@
                         }
                         setBtnLoading('Autentikasi database berhasil...');
                         const sUser = authJson.user;
-                        const targetRedirect = (sUser.role === 'admin' || sUser.role === 'superadmin') ? 'pages/admin.html' : 'pages/user.html';
+                        const targetRedirect = (sUser.role === 'admin' || sUser.role === 'superadmin' || sUser.role === 'petugas') ? 'pages/admin.html' : 'pages/user.html';
                         saveSessionAndRedirect({
                             username: sUser.username || uname,
                             role: sUser.role,
@@ -1413,13 +1413,16 @@
                                 }
                                 resetBtnState();
                                 return;
-                            } else if (matchedAccount.role === 'admin') {
-                                setBtnLoading('Memverifikasi Akses Admin...');
+                            } else if (matchedAccount.role === 'admin' || matchedAccount.role === 'petugas') {
+                                setBtnLoading(matchedAccount.role === 'petugas' ? 'Memverifikasi Akses Petugas...' : 'Memverifikasi Akses Admin...');
                                 saveSessionAndRedirect({
                                     username: matchedAccount.username || matchedAccount.id,
-                                    role: 'admin',
+                                    role: matchedAccount.role,
                                     name: matchedAccount.nama,
                                     nimNip: matchedAccount.id,
+                                    bidang: matchedAccount.bidang || '',
+                                    wa: matchedAccount.wa || '',
+                                    wilayah: Array.isArray(matchedAccount.wilayah) ? matchedAccount.wilayah : [],
                                     redirect: 'pages/admin.html'
                                 });
                                 return;
@@ -1579,7 +1582,7 @@
                 loginTime: new Date().toISOString(),
                 loginTimestamp: Date.now()
             };
-            const roleStorageKey = (acc.role === 'admin' || acc.role === 'superadmin') ? 'SIMPEL_ADMIN_SESSION' : 'SIMPEL_USER_SESSION';
+            const roleStorageKey = (acc.role === 'admin' || acc.role === 'superadmin' || acc.role === 'petugas') ? 'SIMPEL_ADMIN_SESSION' : 'SIMPEL_USER_SESSION';
             localStorage.setItem(roleStorageKey, JSON.stringify(sessionData));
             localStorage.setItem('SIMPEL_AUTH_SESSION', JSON.stringify(sessionData));
             try { sessionStorage.setItem('SIMPEL_TAB_SESSION', JSON.stringify(sessionData)); } catch (e) { }
