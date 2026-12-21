@@ -92,7 +92,19 @@ if ($method === 'POST') {
     try {
         $pdo->beginTransaction();
 
-        $stmt = $pdo->prepare("INSERT INTO staff_accounts (id, username, password, nama, role, bidang, wa, wilayah, status)
+        $stmtWithPass = $pdo->prepare("INSERT INTO staff_accounts (id, username, password, nama, role, bidang, wa, wilayah, status)
+            VALUES (:id, :username, :password, :nama, :role, :bidang, :wa, :wilayah, :status)
+            ON DUPLICATE KEY UPDATE 
+                username = VALUES(username),
+                password = VALUES(password),
+                nama = VALUES(nama),
+                role = VALUES(role),
+                bidang = VALUES(bidang),
+                wa = VALUES(wa),
+                wilayah = VALUES(wilayah),
+                status = VALUES(status)");
+
+        $stmtNoPass = $pdo->prepare("INSERT INTO staff_accounts (id, username, password, nama, role, bidang, wa, wilayah, status)
             VALUES (:id, :username, :password, :nama, :role, :bidang, :wa, :wilayah, :status)
             ON DUPLICATE KEY UPDATE 
                 username = VALUES(username),
@@ -107,7 +119,8 @@ if ($method === 'POST') {
             if (!is_array($s)) continue;
             $id = !empty($s['id']) ? trim((string)$s['id']) : 'STF-' . str_pad($index + 1, 2, '0', STR_PAD_LEFT);
             $username = !empty($s['username']) ? trim((string)$s['username']) : strtolower($id);
-            $rawPassword = !empty($s['password']) ? $s['password'] : 'petugas123';
+            $hasExplicitPass = !empty($s['password']);
+            $rawPassword = $hasExplicitPass ? $s['password'] : 'petugas123';
             $password = password_get_info($rawPassword)['algo'] ? $rawPassword : password_hash($rawPassword, PASSWORD_DEFAULT);
             $nama = !empty($s['nama']) ? $s['nama'] : 'Nama Personil';
             $role = !empty($s['role']) ? $s['role'] : 'petugas';
@@ -119,7 +132,8 @@ if ($method === 'POST') {
 
             $status = !empty($s['status']) ? $s['status'] : 'Aktif';
 
-            $stmt->execute([
+            $targetStmt = $hasExplicitPass ? $stmtWithPass : $stmtNoPass;
+            $targetStmt->execute([
                 ':id' => $id,
                 ':username' => $username,
                 ':password' => $password,

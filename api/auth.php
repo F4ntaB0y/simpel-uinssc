@@ -428,6 +428,16 @@ if ($method === 'POST') {
             'wa' => '',
             'wilayah' => []
         ],
+        'petugas' => [
+            'id' => 'TKN-DEMO',
+            'username' => 'petugas',
+            'password' => 'UinsscPetugas#2026',
+            'nama' => 'Petugas Lapangan Sarpras',
+            'role' => 'petugas',
+            'bidang' => 'Teknisi Lapangan Sarpras',
+            'wa' => '',
+            'wilayah' => ['kampus_utama', 'gedung_cyber', 'gedung_seberang', 'pascasarjana_mahad', 'area_saladara']
+        ],
         'user' => [
             'id' => 'USR-DEMO',
             'username' => 'user',
