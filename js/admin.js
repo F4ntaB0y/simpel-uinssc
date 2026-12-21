@@ -3915,20 +3915,39 @@ function handleStaffRoleChange() {
     const roleSelect = document.getElementById('staffRoleSelect');
     const role = roleSelect ? roleSelect.value : 'petugas';
     const authBox = document.getElementById('staffAuthFieldsWrapper');
+    const authTitle = document.getElementById('staffAuthTitleText');
+    const authHint = document.getElementById('staffAuthHintText');
+    const unameInput = document.getElementById('staffUsernameInput');
+    const passInput = document.getElementById('staffPasswordInput');
     const lblNama = document.getElementById('lblStaffNama');
     const lblBidang = document.getElementById('lblStaffBidang');
     const btnSubmit = document.getElementById('btnSubmitAddStaffText');
 
+    if (authBox) authBox.style.display = 'block';
     if (role === 'mitra') {
-        if (authBox) authBox.style.display = 'block';
+        if (authTitle) authTitle.innerText = 'Kredensial Login Akun Mitra';
+        if (authHint) authHint.innerText = 'Akun ini dapat langsung dipakai Mitra untuk login di portal.';
+        if (unameInput) unameInput.placeholder = 'Contoh: mitra_kantin (opsional, auto ID)';
+        if (passInput) { passInput.placeholder = 'Default: mitra123'; if (!passInput.value || passInput.value === 'admin123') passInput.value = 'mitra123'; }
         if (lblNama) lblNama.innerText = 'Nama Mitra / Instansi / PIC *';
         if (lblBidang) lblBidang.innerText = 'Bidang / Usaha Kemitraan *';
         if (btnSubmit) btnSubmit.innerText = 'Tambah Akun Mitra';
-    } else {
-        if (authBox) authBox.style.display = 'block';
+    } else if (role === 'admin') {
+        if (authTitle) authTitle.innerText = 'Kredensial Login Akun Admin Sarpras';
+        if (authHint) authHint.innerText = 'Gunakan Username dan Password ini di tab Admin Lokal pada halaman login.';
+        if (unameInput) unameInput.placeholder = 'Contoh: admin_cyber (opsional, auto ADM-XX)';
+        if (passInput) { passInput.placeholder = 'Default: admin123'; if (!passInput.value || passInput.value === 'mitra123') passInput.value = 'admin123'; }
         if (lblNama) lblNama.innerText = 'Nama Lengkap & Gelar *';
         if (lblBidang) lblBidang.innerText = 'Spesialisasi / Bidang Kerja *';
-        if (btnSubmit) btnSubmit.innerText = (role === 'admin') ? 'Tambah Akun Admin' : 'Tambah Petugas';
+        if (btnSubmit) btnSubmit.innerText = 'Tambah Akun Admin';
+    } else {
+        if (authTitle) authTitle.innerText = 'Kredensial Login Akun Petugas Lapangan';
+        if (authHint) authHint.innerText = 'Gunakan Username dan Password ini di tab Admin Lokal pada halaman login untuk masuk sebagai Petugas.';
+        if (unameInput) unameInput.placeholder = 'Contoh: teknisi_andi (opsional, auto TKN-XX)';
+        if (passInput) { passInput.placeholder = 'Default: admin123'; if (!passInput.value || passInput.value === 'mitra123') passInput.value = 'admin123'; }
+        if (lblNama) lblNama.innerText = 'Nama Lengkap & Gelar *';
+        if (lblBidang) lblBidang.innerText = 'Spesialisasi / Bidang Kerja *';
+        if (btnSubmit) btnSubmit.innerText = 'Tambah Petugas';
     }
 }
 
@@ -10198,29 +10217,6 @@ function showAdminPageTutorial(viewId, force = false) {
             const chk = document.getElementById('chkDontShowAdminTutorial');
             if (chk && chk.checked) {
                 localStorage.setItem(storageKey, '1');
-            } else if (currentAdminRole === 'petugas') {
-                badgeName.innerText = 'Petugas Lapangan';
-                if (adminUserHandle) adminUserHandle.innerText = `@${sess.username || 'petugas'}`;
-                if (adminAvatarBox) adminAvatarBox.className = 'sidebar-user-avatar role-admin';
-                if (adminAvatarIcon) adminAvatarIcon.className = 'fa-solid fa-screwdriver-wrench';
-                if (badgeDisplay) {
-                    badgeDisplay.className = 'sidebar-user-row role-admin';
-                    badgeDisplay.removeAttribute('style');
-                }
-                if (superBanner) {
-                    superBanner.classList.add('hidden');
-                    superBanner.style.display = 'none';
-                }
-                if (resetBtn) resetBtn.style.display = 'none';
-
-                // Petugas Lapangan: Sembunyikan menu Admin & Super Admin, tampilkan hanya Dashboard Utama (Tiket Wilayah)
-                ['navGisSurveillance', 'navSlaTracker', 'sidebarStaffLink', 'sidebarCategoryLink',
-                 'sidebarSuperAdminDivider', 'sidebarSuperAdminHeader', 'sidebarGeofenceItem',
-                 'btnGeofenceConfig', 'sidebarCmsItem', 'btnCmsPortal', 'sidebarAuditItem',
-                 'sidebarSocItem', 'adminChartsSection'].forEach(elId => {
-                    const el = document.getElementById(elId);
-                    if (el) { el.classList.add('hidden'); el.style.display = 'none'; }
-                });
             } else {
                 localStorage.removeItem(storageKey);
             }

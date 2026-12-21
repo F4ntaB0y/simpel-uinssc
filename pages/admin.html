@@ -1263,33 +1263,33 @@
                                     style="font-size:13px; padding:9px 12px; width:100%;">
                             </div>
                             <div id="staffAuthFieldsWrapper" class="sa-summary-box"
-                                style="display:none; grid-column:1 / -1; padding:12px 14px;">
+                                style="display:block; grid-column:1 / -1; padding:12px 14px;">
                                 <div class="sa-gold-text"
                                     style="font-size:12px; font-weight:800; margin-bottom:8px; display:flex; align-items:center; gap:6px;">
-                                    <i class="fa-solid fa-key"></i> Kredensial Login Akun Mitra (Dibuatkan Super Admin)
+                                    <i class="fa-solid fa-key"></i> <span id="staffAuthTitleText">Kredensial Login Akun Petugas Lapangan</span>
                                 </div>
                                 <div
                                     style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px;">
                                     <div>
                                         <label
                                             style="font-size:11.5px; font-weight:700; display:block; margin-bottom:4px; color:var(--text-muted);">Username
-                                            Login Mitra</label>
+                                            Login</label>
                                         <input type="text" id="staffUsernameInput"
-                                            placeholder="Contoh: mitra_kantin (opsional, auto ID)"
+                                            placeholder="Contoh: teknisi_andi (opsional, auto TKN-XX)"
                                             style="font-size:12.5px; padding:8px 12px; width:100%;">
                                     </div>
                                     <div>
                                         <label
                                             style="font-size:11.5px; font-weight:700; display:block; margin-bottom:4px; color:var(--text-muted);">Kata
                                             Sandi (Password)</label>
-                                        <input type="text" id="staffPasswordInput" placeholder="Default: mitra123"
-                                            value="mitra123" style="font-size:12.5px; padding:8px 12px; width:100%;">
+                                        <input type="text" id="staffPasswordInput" placeholder="Default: admin123"
+                                            value="admin123" style="font-size:12.5px; padding:8px 12px; width:100%;">
                                     </div>
                                 </div>
-                                <small
-                                    style="display:block; margin-top:6px; font-size:11px; color:var(--text-muted);">Akun
-                                    ini dapat langsung dipakai Mitra untuk login di halaman portal dan melaporkan
-                                    sarpras.</small>
+                                <small id="staffAuthHintText"
+                                    style="display:block; margin-top:6px; font-size:11px; color:var(--text-muted);">Gunakan
+                                    Username dan Password ini di tab Admin Lokal pada halaman login untuk masuk sebagai
+                                    Petugas.</small>
                             </div>
 
                             <!-- Input Wilayah Penugasan (Multi-Wilayah) -->
@@ -2962,7 +2962,7 @@
     <div id="toastBox" class="toast-box"></div>
 
     <script src="../js/site-builder.js?v=20261209_v135"></script>
-    <script src="../js/admin.js?v=20261221_v141"></script>
+    <script src="../js/admin.js?v=20261221_v142"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
